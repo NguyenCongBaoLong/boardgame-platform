@@ -1,0 +1,377 @@
+/* ===== UNO! Table & Vibrant Classic Cards ===== */
+.uno-theme-bg {
+  background: radial-gradient(circle at top, #1e293b 0%, #0f172a 75%);
+}
+
+.uno-shell {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 0.65rem 0.75rem 0.75rem;
+  background: radial-gradient(circle at top, #1e293b 0%, #0f172a 80%);
+}
+
+.uno-frame {
+  width: 100%;
+  max-width: 620px;
+  min-height: calc(100vh - 1.4rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.uno-opponents-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.uno-opp-card {
+  background: #ffffff;
+  border: 2.5px solid #18181b;
+  border-radius: 14px;
+  box-shadow: 0 3px 0 #18181b;
+  padding: 0.45rem 0.7rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28rem;
+  min-width: 112px;
+}
+
+.uno-opp-card.is-turn {
+  border-color: #facc15;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.45), 0 3px 0 #18181b;
+}
+
+.uno-opp-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.84rem;
+}
+
+.uno-count-pill {
+  background: #f1f5f9;
+  border: 1.5px solid #18181b;
+  border-radius: 999px;
+  padding: 0 6px;
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+
+.uno-badge-called {
+  background: #dc2626;
+  color: #fef08a;
+  border: 2px solid #18181b;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+
+.uno-catch-btn {
+  border: 2px solid #18181b;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 900;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.uno-table-arena {
+  flex: 1;
+  min-height: 235px;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #1e293b, #0f172a);
+  border: 3px solid var(--uno-active-color, #dc2626);
+  box-shadow:
+    0 0 28px color-mix(in srgb, var(--uno-active-color, #dc2626) 35%, transparent),
+    inset 0 0 0 3px rgba(255, 255, 255, 0.08);
+  padding: 0.9rem 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.uno-arena-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.uno-color-pill,
+.uno-dir-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: rgba(255, 255, 255, 0.95);
+  color: #18181b;
+  border: 2px solid #18181b;
+  border-radius: 999px;
+  padding: 0.2rem 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.uno-color-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #18181b;
+}
+
+.uno-piles-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 1rem;
+}
+
+.uno-draw-deck {
+  position: relative;
+  width: 102px;
+  height: 148px;
+  border-radius: 14px;
+  border: 3.5px solid #ffffff;
+  background: #18181b;
+  box-shadow: 0 5px 0 #09090b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 130ms ease;
+}
+
+.uno-draw-deck.can-draw {
+  box-shadow: 0 0 0 4px #facc15, 0 6px 0 #09090b;
+}
+
+.uno-draw-deck.can-draw:hover:not(:disabled) {
+  transform: translateY(-4px);
+}
+
+.uno-deck-oval {
+  width: 78px;
+  height: 108px;
+  border-radius: 50%;
+  background: #dc2626;
+  border: 3px solid #fef08a;
+  transform: rotate(-18deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fef08a;
+  font-weight: 900;
+  font-size: 1.25rem;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 0 #18181b;
+}
+
+.uno-discard-wrap {
+  cursor: pointer;
+}
+
+.uno-penalty-banner {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 2px solid #dc2626;
+  border-radius: 12px;
+  padding: 0.45rem 0.75rem;
+  text-align: center;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.uno-shout-btn {
+  border: 3px solid #18181b;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #facc15, #f97316);
+  color: #18181b;
+  font-weight: 900;
+  font-size: 0.92rem;
+  padding: 0.5rem 0.9rem;
+  box-shadow: 0 4px 0 #18181b;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.uno-hint-light {
+  color: #cbd5e1 !important;
+}
+
+/* Classic Vibrant UNO Card */
+.uno-card {
+  position: relative;
+  flex-shrink: 0;
+  width: 102px;
+  height: 148px;
+  padding: 5px;
+  border-radius: 13px;
+  border: 2.5px solid #18181b;
+  background: #ffffff;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  transition: transform 130ms ease, box-shadow 130ms ease, opacity 130ms ease;
+  --uno-bg: #dc2626;
+}
+
+.uno-card.in-hand {
+  margin-left: var(--ek-card-overlap, -34px);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.uno-card.in-hand:first-child {
+  margin-left: 0;
+}
+
+.uno-card.in-hand:hover:not(:disabled) {
+  transform: translateY(-10px);
+}
+
+.uno-card.in-hand.is-playable {
+  box-shadow: 0 0 0 2.5px #fef08a, 0 5px 12px rgba(0, 0, 0, 0.45);
+}
+
+.uno-card.in-hand.is-dimmed {
+  opacity: 0.62;
+}
+
+.uno-card.in-hand.is-selected {
+  transform: translateY(-18px);
+  z-index: 25;
+  opacity: 1;
+  box-shadow: 0 0 0 3.5px #facc15, 0 10px 18px rgba(0, 0, 0, 0.55);
+}
+
+.uno-card.in-hand.is-dragging {
+  transform: translateY(-28px) scale(1.06);
+  z-index: 45;
+  opacity: 1;
+  cursor: grabbing;
+  box-shadow: 0 0 0 4px #38bdf8, 0 12px 24px rgba(0, 0, 0, 0.6);
+}
+
+@media (max-width: 430px) {
+  .uno-card.in-hand {
+    width: 86px;
+    height: 130px;
+  }
+}
+
+.uno-card.color-red {
+  --uno-bg: #dc2626;
+}
+.uno-card.color-yellow {
+  --uno-bg: #eab308;
+}
+.uno-card.color-green {
+  --uno-bg: #16a34a;
+}
+.uno-card.color-blue {
+  --uno-bg: #2563eb;
+}
+.uno-card.color-wild {
+  --uno-bg: #18181b;
+}
+
+.uno-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--uno-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.uno-card.color-wild .uno-card-inner {
+  background: conic-gradient(#dc2626 0 90deg, #eab308 90deg 180deg, #16a34a 180deg 270deg, #2563eb 270deg 360deg);
+}
+
+.uno-corner {
+  position: absolute;
+  font-size: 0.85rem;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 1.5px 0 #18181b;
+  line-height: 1;
+  z-index: 2;
+}
+
+.uno-corner.top-left {
+  top: 5px;
+  left: 6px;
+}
+
+.uno-corner.bottom-right {
+  bottom: 5px;
+  right: 6px;
+  transform: rotate(180deg);
+}
+
+.uno-oval {
+  width: 72%;
+  height: 76%;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2.5px solid #18181b;
+  transform: rotate(-18deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.08);
+}
+
+.uno-center-symbol {
+  transform: rotate(18deg);
+  font-size: 1.95rem;
+  font-weight: 900;
+  color: var(--uno-bg);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+  line-height: 1;
+}
+
+/* Wild Color Picker */
+.uno-color-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.uno-color-choice-btn {
+  border: 3px solid #18181b;
+  border-radius: 14px;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 1rem;
+  padding: 0.9rem;
+  text-shadow: 0 1.5px 0 #18181b;
+  box-shadow: 0 4px 0 #18181b;
+  cursor: pointer;
+}
+
+.uno-zoom-stage {
+  width: 205px;
+  height: 295px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.uno-zoom-stage .uno-card {
+  transform: scale(1.9);
+  pointer-events: none;
+}

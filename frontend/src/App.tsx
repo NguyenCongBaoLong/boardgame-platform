@@ -3,9 +3,12 @@ import { BangTable } from './components/BangTable';
 import { BangWaitingRoom } from './components/BangWaitingRoom';
 import { GameTable } from './components/GameTable';
 import { LobbyScreen } from './components/LobbyScreen';
+import { UnoTable } from './components/UnoTable';
+import { UnoWaitingRoom } from './components/UnoWaitingRoom';
 import { WaitingRoom } from './components/WaitingRoom';
 import { BangHubClient } from './services/bangHubClient';
 import { GameHubClient } from './services/gameHubClient';
+import { UnoHubClient } from './services/unoHubClient';
 import {
   clearRoomSession,
   createRoom,
@@ -17,21 +20,26 @@ import {
 } from './services/roomApi';
 import type { BangPlayerViewState } from './types/bang';
 import type { HubActionResult, PlayerViewState } from './types/game';
+import type { UnoPlayerViewState } from './types/uno';
 import './App.css';
 import './bang.css';
+import './uno.css';
 
 export function App() {
   const ekHubRef = useRef<GameHubClient | null>(null);
   const bangHubRef = useRef<BangHubClient | null>(null);
+  const unoHubRef = useRef<UnoHubClient | null>(null);
 
   const [ekState, setEkState] = useState<PlayerViewState | null>(null);
   const [bangState, setBangState] = useState<BangPlayerViewState | null>(null);
+  const [unoState, setUnoState] = useState<UnoPlayerViewState | null>(null);
   const [signalRConnected, setSignalRConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   if (!ekHubRef.current) ekHubRef.current = new GameHubClient();
   if (!bangHubRef.current) bangHubRef.current = new BangHubClient();
+  if (!unoHubRef.current) unoHubRef.current = new UnoHubClient();
 
   const connectWithSession = useCallback(async (session: StoredGameSession) => {
     setBusy(true);
@@ -39,8 +47,10 @@ export function App() {
     try {
       await ekHubRef.current!.disconnect();
       await bangHubRef.current!.disconnect();
+      await unoHubRef.current!.disconnect();
       setEkState(null);
       setBangState(null);
+      setUnoState(null);
 
       if (session.gameType === 'bang') {
         const result = await bangHubRef.current!.connect(
@@ -56,6 +66,21 @@ export function App() {
           setBangState(null);
           setErrorMessage(result.error ?? 'Không thể kết nối vào phòng BANG!.');
           await bangHubRef.current!.disconnect();
+        }
+      } else if (session.gameType === 'uno') {
+        const result = await unoHubRef.current!.connect(
+          session,
+          (nextState) => {
+            setUnoState(nextState);
+            setErrorMessage(null);
+          },
+          (connected) => setSignalRConnected(connected)
+        );
+        if (!result.ok) {
+          clearRoomSession();
+          setUnoState(null);
+          setErrorMessage(result.error ?? 'Không thể kết nối vào phòng UNO!.');
+          await unoHubRef.current!.disconnect();
         }
       } else {
         const result = await ekHubRef.current!.connect(
@@ -78,6 +103,7 @@ export function App() {
       clearRoomSession();
       setEkState(null);
       setBangState(null);
+      setUnoState(null);
     } finally {
       setBusy(false);
     }
@@ -91,6 +117,7 @@ export function App() {
     return () => {
       void ekHubRef.current?.disconnect();
       void bangHubRef.current?.disconnect();
+      void unoHubRef.current?.disconnect();
     };
   }, [connectWithSession]);
 
@@ -124,8 +151,10 @@ export function App() {
     clearRoomSession();
     await ekHubRef.current?.disconnect();
     await bangHubRef.current?.disconnect();
+    await unoHubRef.current?.disconnect();
     setEkState(null);
     setBangState(null);
+    setUnoState(null);
     setSignalRConnected(false);
     setErrorMessage(null);
   };
@@ -137,6 +166,44 @@ export function App() {
       setErrorMessage(null);
     }
   };
+
+  // UNO! Views
+  if (unoState) {
+    if (unoState.phase === 'WaitingForPlayers') {
+      return (
+        <UnoWaitingRoom
+          state={unoState}
+          signalRConnected={signalRConnected}
+          errorMessage={errorMessage}
+          onStartGame={async () => handleHubResult(await unoHubRef.current!.startGame())}
+          onAddBot={async () => handleHubResult(await unoHubRef.current!.addBot())}
+          onRemoveBot={async (botId) =>
+            handleHubResult(await unoHubRef.current!.removeBot(botId))
+          }
+          onLeaveRoom={handleLeaveRoom}
+        />
+      );
+    }
+
+    return (
+      <UnoTable
+        state={unoState}
+        signalRConnected={signalRConnected}
+        errorMessage={errorMessage}
+        onPlayCard={async (cardId, color) =>
+          handleHubResult(await unoHubRef.current!.playCard(cardId, color))
+        }
+        onDrawCard={async () => handleHubResult(await unoHubRef.current!.drawCard())}
+        onPassTurn={async () => handleHubResult(await unoHubRef.current!.passTurn())}
+        onCallUno={async () => handleHubResult(await unoHubRef.current!.callUno())}
+        onCatchUno={async (targetId) =>
+          handleHubResult(await unoHubRef.current!.catchUno(targetId))
+        }
+        onRestartGame={async () => handleHubResult(await unoHubRef.current!.restartGame())}
+        onLeaveRoom={handleLeaveRoom}
+      />
+    );
+  }
 
   // BANG! Views
   if (bangState) {

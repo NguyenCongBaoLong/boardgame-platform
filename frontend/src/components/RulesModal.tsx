@@ -8,11 +8,13 @@ interface RulesModalProps {
 
 type EkTab = 'basics' | 'cards' | 'controls';
 type BangTab = 'roles' | 'turn' | 'cards' | 'characters';
+type UnoTab = 'basics' | 'cards';
 
 export function RulesModal({ initialGame, onClose }: RulesModalProps) {
   const [game, setGame] = useState<GameKind>(initialGame);
   const [ekTab, setEkTab] = useState<EkTab>('basics');
   const [bangTab, setBangTab] = useState<BangTab>('roles');
+  const [unoTab, setUnoTab] = useState<UnoTab>('basics');
 
   return (
     <div className="ek-modal-backdrop" onClick={onClose}>
@@ -31,7 +33,7 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
         </header>
 
         {/* Game Switcher */}
-        <div className="rules-game-switch" role="tablist">
+        <div className="rules-game-switch rules-three-cols" role="tablist">
           <button
             type="button"
             role="tab"
@@ -39,7 +41,7 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
             className={`rules-game-btn${game === 'exploding-kittens' ? ' is-active' : ''}`}
             onClick={() => setGame('exploding-kittens')}
           >
-            💣 Mèo Nổ (2–5 người)
+            💣 Mèo Nổ
           </button>
           <button
             type="button"
@@ -48,7 +50,16 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
             className={`rules-game-btn${game === 'bang' ? ' is-active' : ''}`}
             onClick={() => setGame('bang')}
           >
-            🤠 BANG! (4–7 người)
+            🤠 BANG!
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={game === 'uno'}
+            className={`rules-game-btn${game === 'uno' ? ' is-active' : ''}`}
+            onClick={() => setGame('uno')}
+          >
+            🎨 UNO!
           </button>
         </div>
 
@@ -77,7 +88,7 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
               Mẹo thao tác
             </button>
           </div>
-        ) : (
+        ) : game === 'bang' ? (
           <div className="rules-subtabs">
             <button
               type="button"
@@ -106,6 +117,23 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
               onClick={() => setBangTab('characters')}
             >
               8 Nhân vật
+            </button>
+          </div>
+        ) : (
+          <div className="rules-subtabs">
+            <button
+              type="button"
+              className={`rules-subtab${unoTab === 'basics' ? ' is-active' : ''}`}
+              onClick={() => setUnoTab('basics')}
+            >
+              Cách chơi & Luật UNO!
+            </button>
+            <button
+              type="button"
+              className={`rules-subtab${unoTab === 'cards' ? ' is-active' : ''}`}
+              onClick={() => setUnoTab('cards')}
+            >
+              Lá bài đặc biệt
             </button>
           </div>
         )}
@@ -362,6 +390,52 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>El Gringo (3 HP):</strong> Mỗi khi bị người khác làm mất 1 HP, <strong>cướp ngẫu nhiên 1 lá</strong> từ tay họ.</li>
                 <li><strong>Suzy Lafayette (4 HP):</strong> Ngay khi <strong>hết bài trên tay</strong>, lập tức rút 1 lá mới.</li>
                 <li><strong>Slab the Killer (4 HP):</strong> Đối thủ cần tới <strong>2 lá Missed!</strong> (hoặc Barrel + Missed!) để né BANG! của bạn.</li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'uno' && unoTab === 'basics' && (
+            <div className="rules-section">
+              <h3>🎯 Mục tiêu (2–8 người chơi)</h3>
+              <p>
+                Mỗi người được chia <strong>7 lá bài</strong>. Ai đánh hết toàn bộ bài trên tay đầu
+                tiên (0 lá) sẽ chiến thắng!
+              </p>
+
+              <h3>🔄 Cách đánh trong lượt</h3>
+              <ol>
+                <li>
+                  Đánh 1 lá bài <strong>cùng màu</strong>, <strong>cùng số/ký hiệu</strong> với lá
+                  trên cùng chồng bài bỏ, hoặc đánh lá <strong>Đổi màu (Wild / +4)</strong>.
+                </li>
+                <li>
+                  Nếu không có lá đánh được, chạm bộ bài để <strong>rút 1 lá</strong>. Nếu lá vừa
+                  rút đánh được ngay, bạn có thể đánh luôn hoặc bấm <em>Bỏ qua lượt</em>.
+                </li>
+              </ol>
+
+              <h3>📣 Luật hô UNO! & Bắt lỗi (+2)</h3>
+              <ul>
+                <li>
+                  Khi còn <strong>1 hoặc 2 lá</strong> trên tay, nhớ bấm nút <strong>📣 UNO!</strong>.
+                </li>
+                <li>
+                  Nếu bạn chỉ còn 1 lá mà <strong>quên bấm UNO!</strong>, bất kỳ đối thủ nào cũng có
+                  thể bấm <strong>🚨 Bắt UNO (+2)</strong> khiến bạn bị phạt rút ngay 2 lá!
+                </li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'uno' && unoTab === 'cards' && (
+            <div className="rules-section">
+              <h3>⚡ Các lá bài chức năng</h3>
+              <ul className="rules-list-cards">
+                <li><strong>⊘ Cấm lượt (Skip):</strong> Người kế tiếp bị mất lượt.</li>
+                <li><strong>⇄ Đảo chiều (Reverse):</strong> Đổi chiều vòng chơi (khi chơi 2 người, Reverse có tác dụng như Skip — bạn được đi tiếp!).</li>
+                <li><strong>+2 (Draw Two):</strong> Ép người kế tiếp rút 2 lá — <strong>hỗ trợ chồng +2 cộng dồn</strong> (+2 → +4 → +6...)!</li>
+                <li><strong>🎨 Đổi màu (Wild):</strong> Đánh bất kỳ lúc nào và chọn 1 trong 4 màu mới.</li>
+                <li><strong>+4 (Wild Draw Four):</strong> Chọn màu mới, ép người kế tiếp rút ngay 4 lá và mất lượt!</li>
               </ul>
             </div>
           )}

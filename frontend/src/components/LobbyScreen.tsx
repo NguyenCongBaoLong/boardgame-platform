@@ -104,7 +104,17 @@ export function LobbyScreen({
             aria-pressed={selectedGame === 'bang'}
           >
             <span className="game-choice-title">🤠 BANG!</span>
-            <span className="game-choice-meta">Cao bồi Miền Tây · 4–7 người · 8 nhân vật</span>
+            <span className="game-choice-meta">Miền Tây · 4–7 người · 8 nhân vật</span>
+          </button>
+
+          <button
+            type="button"
+            className={`game-choice-card${selectedGame === 'uno' ? ' is-active' : ''}`}
+            onClick={() => setSelectedGame('uno')}
+            aria-pressed={selectedGame === 'uno'}
+          >
+            <span className="game-choice-title">🎨 UNO!</span>
+            <span className="game-choice-meta">Kinh điển · 2–8 người · Có máy AI</span>
           </button>
         </div>
 
@@ -113,7 +123,8 @@ export function LobbyScreen({
           className="secondary-button rules-open-wide"
           onClick={() => setShowRules(true)}
         >
-          📖 Xem luật chơi {selectedGame === 'bang' ? 'BANG!' : 'Mèo Nổ'}
+          📖 Xem luật chơi{' '}
+          {selectedGame === 'bang' ? 'BANG!' : selectedGame === 'uno' ? 'UNO!' : 'Mèo Nổ'}
         </button>
 
         <section className="health-panel" aria-live="polite">

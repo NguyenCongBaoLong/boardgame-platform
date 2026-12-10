@@ -9,15 +9,18 @@ public sealed class RoomCleanupBackgroundService : BackgroundService
 
     private readonly RoomManager _roomManager;
     private readonly BangRoomManager _bangRoomManager;
+    private readonly UnoRoomManager _unoRoomManager;
     private readonly ILogger<RoomCleanupBackgroundService> _logger;
 
     public RoomCleanupBackgroundService(
         RoomManager roomManager,
         BangRoomManager bangRoomManager,
+        UnoRoomManager unoRoomManager,
         ILogger<RoomCleanupBackgroundService> logger)
     {
         _roomManager = roomManager;
         _bangRoomManager = bangRoomManager;
+        _unoRoomManager = unoRoomManager;
         _logger = logger;
     }
 
@@ -30,7 +33,8 @@ public sealed class RoomCleanupBackgroundService : BackgroundService
             {
                 var evictedEk = await _roomManager.EvictIdleRoomsAsync(IdleRoomTimeout, stoppingToken);
                 var evictedBang = await _bangRoomManager.EvictIdleRoomsAsync(IdleRoomTimeout, stoppingToken);
-                var total = evictedEk + evictedBang;
+                var evictedUno = await _unoRoomManager.EvictIdleRoomsAsync(IdleRoomTimeout, stoppingToken);
+                var total = evictedEk + evictedBang + evictedUno;
                 if (total > 0)
                 {
                     _logger.LogInformation("Evicted {Count} idle room(s) from memory.", total);

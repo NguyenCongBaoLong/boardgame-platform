@@ -5,6 +5,7 @@ using BoardGame.Api.Persistence;
 using BoardGame.Api.Services;
 using BoardGame.Engine;
 using BoardGame.Engine.Bang;
+using BoardGame.Engine.Uno;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -58,11 +59,13 @@ if (!string.IsNullOrWhiteSpace(databaseUrl))
 {
     builder.Services.AddSingleton<IRoomSnapshotStore>(_ => new PostgresRoomSnapshotStore(databaseUrl));
     builder.Services.AddSingleton<IBangSnapshotStore>(_ => new PostgresBangSnapshotStore(databaseUrl));
+    builder.Services.AddSingleton<IUnoSnapshotStore>(_ => new PostgresUnoSnapshotStore(databaseUrl));
 }
 else
 {
     builder.Services.AddSingleton<IRoomSnapshotStore, InMemoryRoomSnapshotStore>();
     builder.Services.AddSingleton<IBangSnapshotStore, InMemoryBangSnapshotStore>();
+    builder.Services.AddSingleton<IUnoSnapshotStore, InMemoryUnoSnapshotStore>();
 }
 
 builder.Services.AddSingleton<IRandomProvider, SystemRandomProvider>();
@@ -70,16 +73,20 @@ builder.Services.AddSingleton<ExplodingKittensEngine>();
 builder.Services.AddSingleton<RoomManager>();
 builder.Services.AddSingleton<BangEngine>();
 builder.Services.AddSingleton<BangRoomManager>();
+builder.Services.AddSingleton<UnoEngine>();
+builder.Services.AddSingleton<UnoRoomManager>();
 builder.Services.AddHostedService<RoomCleanupBackgroundService>();
 
 var app = builder.Build();
 
 var snapshotStore = app.Services.GetRequiredService<IRoomSnapshotStore>();
 var bangSnapshotStore = app.Services.GetRequiredService<IBangSnapshotStore>();
+var unoSnapshotStore = app.Services.GetRequiredService<IUnoSnapshotStore>();
 try
 {
     await snapshotStore.InitializeAsync();
     await bangSnapshotStore.InitializeAsync();
+    await unoSnapshotStore.InitializeAsync();
     app.Logger.LogInformation("Snapshot persistence initialized using provider: {Provider}", snapshotStore.ProviderName);
 }
 catch (Exception ex)
@@ -99,7 +106,7 @@ app.MapGet("/health", (IRoomSnapshotStore store) => Results.Ok(new
 {
     status = "ok",
     service = "BoardGame.Api",
-    games = new[] { EngineDescriptor.ExplodingKittens.GameCode, "bang" },
+    games = new[] { EngineDescriptor.ExplodingKittens.GameCode, "bang", "uno" },
     game = EngineDescriptor.ExplodingKittens.GameCode,
     storage = store.ProviderName,
     timestampUtc = DateTimeOffset.UtcNow
@@ -148,5 +155,27 @@ app.MapPost("/api/bang/rooms/{roomCode}/join", async (
 });
 
 app.MapHub<BangHub>("/hubs/bang");
+
+app.MapPost("/api/uno/rooms", async (CreateRoomRequest request, UnoRoomManager roomManager, CancellationToken ct) =>
+{
+    var (auth, error) = await roomManager.CreateRoomAsync(request.DisplayName, ct);
+    return error is not null
+        ? Results.BadRequest(new { error })
+        : Results.Ok(auth);
+});
+
+app.MapPost("/api/uno/rooms/{roomCode}/join", async (
+    string roomCode,
+    JoinRoomRequest request,
+    UnoRoomManager roomManager,
+    CancellationToken ct) =>
+{
+    var (auth, error) = await roomManager.JoinRoomAsync(roomCode, request.DisplayName, ct);
+    return error is not null
+        ? Results.BadRequest(new { error })
+        : Results.Ok(auth);
+});
+
+app.MapHub<UnoHub>("/hubs/uno");
 
 app.Run();
