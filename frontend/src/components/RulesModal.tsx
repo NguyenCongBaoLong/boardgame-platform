@@ -72,6 +72,15 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
           >
             🥷 Ninja
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={game === 'nana'}
+            className={`rules-game-btn${game === 'nana' ? ' is-active' : ''}`}
+            onClick={() => setGame('nana')}
+          >
+            🍀 Nana
+          </button>
         </div>
 
         {/* Sub-tabs */}
@@ -147,7 +156,7 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
               Lá bài đặc biệt
             </button>
           </div>
-        ) : (
+        ) : game === 'ninja' ? (
           <div className="rules-subtabs">
             <button
               type="button"
@@ -164,7 +173,7 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
               5 Pha Đêm & Lá đặc biệt
             </button>
           </div>
-        )}
+        ) : null}
 
         {/* Scrollable Rules Content */}
         <div className="rules-body">
@@ -501,6 +510,41 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>4. 🗡️ Blind Assassin:</strong> Ám sát mù 1 người (cẩn thận giết nhầm đồng đội!).</li>
                 <li><strong>5. 🥷 Shinobi:</strong> Soi Gia tộc 1 người rồi quyết định <strong>Giết hoặc Tha</strong> ngay tại chỗ!</li>
                 <li><strong>🛡️ Mirror Monk / 🩸 Martyr / 🧠 Mastermind:</strong> Tự phản đòn giết ngược sát thủ, nhận Token khi hy sinh, hoặc giúp phe thắng vòng nếu sống tới Bình minh!</li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'nana' && (
+            <div className="rules-section">
+              <h3>🍀 Luật chơi Nana / Trio (3–6 người chơi)</h3>
+              <p>
+                Bộ bài gồm <strong>36 lá</strong> đánh số từ <strong>1 đến 12</strong> (mỗi số có
+                đúng 3 lá). Bài trên tay mỗi người luôn được{' '}
+                <strong>xếp tự động từ nhỏ đến lớn</strong>; các lá dư úp giữa bàn.
+              </p>
+
+              <h3>🔄 Trong lượt của bạn</h3>
+              <ol>
+                <li>
+                  Lật lần lượt từng lá bài từ 1 trong 3 nguồn: <strong>1 ô úp giữa bàn</strong>,
+                  hoặc yêu cầu bất kỳ ai (kể cả chính mình) lật lá{' '}
+                  <strong>⬇️ Nhỏ nhất</strong> hoặc <strong>⬆️ Lớn nhất</strong> đang úp trên tay.
+                </li>
+                <li>
+                  Nếu lá thứ 2 <strong>trùng số</strong> với lá thứ 1 → tiếp tục tìm lá thứ 3! Gom
+                  đủ <strong>3 lá giống nhau</strong> sẽ ghi được <strong>1 bộ Trio</strong>.
+                </li>
+                <li>
+                  Nếu lật <strong>lệch số</strong> → tất cả lá vừa lật sẽ hiện 1.8 giây cho mọi
+                  người ghi nhớ rồi tự úp lại và chuyển lượt.
+                </li>
+              </ol>
+
+              <h3>🏆 3 Cách chiến thắng ngay lập tức</h3>
+              <ul className="rules-list-cards">
+                <li><strong>🍀 Bộ 3 số 7:</strong> Gom được Trio số 7 là <strong>thắng ngay lập tức</strong>!</li>
+                <li><strong>🎯 Đủ 3 bộ Trio:</strong> Gom đủ 3 bộ 3 bất kỳ.</li>
+                <li><strong>✨ 2 bộ Trio kết nối thành 7:</strong> Tổng hoặc hiệu 2 bộ Trio của bạn bằng <strong>7</strong> (VD: <code>2 + 5 = 7</code>, <code>11 − 4 = 7</code>)!</li>
               </ul>
             </div>
           )}

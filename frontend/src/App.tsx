@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { LobbyScreen } from './components/LobbyScreen';
 import { BangHubClient } from './services/bangHubClient';
 import { GameHubClient } from './services/gameHubClient';
+import { NanaHubClient } from './services/nanaHubClient';
 import { NinjaHubClient } from './services/ninjaHubClient';
 import { UnoHubClient } from './services/unoHubClient';
 import {
@@ -15,6 +16,7 @@ import {
 } from './services/roomApi';
 import type { BangPlayerViewState } from './types/bang';
 import type { HubActionResult, PlayerViewState } from './types/game';
+import type { NanaPlayerViewState } from './types/nana';
 import type { NinjaPlayerViewState } from './types/ninja';
 import type { UnoPlayerViewState } from './types/uno';
 import './App.css';
@@ -44,6 +46,12 @@ const NinjaWaitingRoom = lazy(() =>
 const NinjaTable = lazy(() =>
   import('./components/NinjaTable').then((m) => ({ default: m.NinjaTable }))
 );
+const NanaWaitingRoom = lazy(() =>
+  import('./components/NanaWaitingRoom').then((m) => ({ default: m.NanaWaitingRoom }))
+);
+const NanaTable = lazy(() =>
+  import('./components/NanaTable').then((m) => ({ default: m.NanaTable }))
+);
 
 function LoadingFallback() {
   return <div className="lazy-loading-screen">🎲 Đang tải bàn chơi...</div>;
@@ -54,11 +62,13 @@ export function App() {
   const bangHubRef = useRef<BangHubClient | null>(null);
   const unoHubRef = useRef<UnoHubClient | null>(null);
   const ninjaHubRef = useRef<NinjaHubClient | null>(null);
+  const nanaHubRef = useRef<NanaHubClient | null>(null);
 
   const [ekState, setEkState] = useState<PlayerViewState | null>(null);
   const [bangState, setBangState] = useState<BangPlayerViewState | null>(null);
   const [unoState, setUnoState] = useState<UnoPlayerViewState | null>(null);
   const [ninjaState, setNinjaState] = useState<NinjaPlayerViewState | null>(null);
+  const [nanaState, setNanaState] = useState<NanaPlayerViewState | null>(null);
   const [signalRConnected, setSignalRConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -67,6 +77,7 @@ export function App() {
   if (!bangHubRef.current) bangHubRef.current = new BangHubClient();
   if (!unoHubRef.current) unoHubRef.current = new UnoHubClient();
   if (!ninjaHubRef.current) ninjaHubRef.current = new NinjaHubClient();
+  if (!nanaHubRef.current) nanaHubRef.current = new NanaHubClient();
 
   const connectWithSession = useCallback(async (session: StoredGameSession) => {
     setBusy(true);
@@ -76,10 +87,12 @@ export function App() {
       await bangHubRef.current!.disconnect();
       await unoHubRef.current!.disconnect();
       await ninjaHubRef.current!.disconnect();
+      await nanaHubRef.current!.disconnect();
       setEkState(null);
       setBangState(null);
       setUnoState(null);
       setNinjaState(null);
+      setNanaState(null);
 
       if (session.gameType === 'bang') {
         const result = await bangHubRef.current!.connect(
@@ -126,6 +139,21 @@ export function App() {
           setErrorMessage(result.error ?? 'Không thể kết nối vào phòng Ninja.');
           await ninjaHubRef.current!.disconnect();
         }
+      } else if (session.gameType === 'nana') {
+        const result = await nanaHubRef.current!.connect(
+          session,
+          (nextState) => {
+            setNanaState(nextState);
+            setErrorMessage(null);
+          },
+          (connected) => setSignalRConnected(connected)
+        );
+        if (!result.ok) {
+          clearRoomSession();
+          setNanaState(null);
+          setErrorMessage(result.error ?? 'Không thể kết nối vào phòng Nana.');
+          await nanaHubRef.current!.disconnect();
+        }
       } else {
         const result = await ekHubRef.current!.connect(
           session,
@@ -149,6 +177,7 @@ export function App() {
       setBangState(null);
       setUnoState(null);
       setNinjaState(null);
+      setNanaState(null);
     } finally {
       setBusy(false);
     }
@@ -164,6 +193,7 @@ export function App() {
       void bangHubRef.current?.disconnect();
       void unoHubRef.current?.disconnect();
       void ninjaHubRef.current?.disconnect();
+      void nanaHubRef.current?.disconnect();
     };
   }, [connectWithSession]);
 
@@ -199,10 +229,12 @@ export function App() {
     await bangHubRef.current?.disconnect();
     await unoHubRef.current?.disconnect();
     await ninjaHubRef.current?.disconnect();
+    await nanaHubRef.current?.disconnect();
     setEkState(null);
     setBangState(null);
     setUnoState(null);
     setNinjaState(null);
+    setNanaState(null);
     setSignalRConnected(false);
     setErrorMessage(null);
   };
@@ -214,6 +246,40 @@ export function App() {
       setErrorMessage(null);
     }
   };
+
+  if (nanaState) {
+    return (
+      <Suspense fallback={<LoadingFallback />}>
+        {nanaState.phase === 'WaitingForPlayers' ? (
+          <NanaWaitingRoom
+            state={nanaState}
+            signalRConnected={signalRConnected}
+            errorMessage={errorMessage}
+            onStartGame={async () => handleHubResult(await nanaHubRef.current!.startGame())}
+            onAddBot={async () => handleHubResult(await nanaHubRef.current!.addBot())}
+            onRemoveBot={async (botId) =>
+              handleHubResult(await nanaHubRef.current!.removeBot(botId))
+            }
+            onLeaveRoom={handleLeaveRoom}
+          />
+        ) : (
+          <NanaTable
+            state={nanaState}
+            signalRConnected={signalRConnected}
+            errorMessage={errorMessage}
+            onRevealCenter={async (slotIdx) =>
+              handleHubResult(await nanaHubRef.current!.revealCenter(slotIdx))
+            }
+            onRevealPlayerExtreme={async (targetId, highest) =>
+              handleHubResult(await nanaHubRef.current!.revealPlayerExtreme(targetId, highest))
+            }
+            onRestartGame={async () => handleHubResult(await nanaHubRef.current!.restartGame())}
+            onLeaveRoom={handleLeaveRoom}
+          />
+        )}
+      </Suspense>
+    );
+  }
 
   if (ninjaState) {
     return (

@@ -1,0 +1,316 @@
+/* ===== Nana (Trio) — Pastel Japanese Storybook Theme ===== */
+.na-theme-bg {
+  background: radial-gradient(circle at top, #ccfbf1 0%, #99f6e4 55%, #fef3c7 100%);
+}
+
+.na-shell {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 0.65rem 0.75rem 1rem;
+  background: radial-gradient(circle at top, #ccfbf1 0%, #e0f2fe 55%, #fef3c7 100%);
+}
+
+.na-frame {
+  width: 100%;
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.na-opponents-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.5rem;
+}
+
+.na-opp-card {
+  background: #ffffff;
+  border: 2.5px solid #2b1e16;
+  border-radius: 14px;
+  box-shadow: 0 3px 0 #2b1e16;
+  padding: 0.55rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.na-opp-card.is-turn {
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.3), 0 3px 0 #2b1e16;
+}
+
+.na-opp-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.86rem;
+}
+
+.na-count-pill {
+  background: #f0fdfa;
+  border: 1.5px solid #2b1e16;
+  border-radius: 999px;
+  padding: 0 7px;
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+
+.na-trios-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  min-height: 22px;
+}
+
+.na-no-trio {
+  font-size: 0.75rem;
+  color: #78716c;
+}
+
+.na-trio-badge {
+  border: 1.5px solid #2b1e16;
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+
+.na-ask-row {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.na-ask-btn {
+  flex: 1;
+  border: 2px solid #2b1e16;
+  border-radius: 9px;
+  background: #fef08a;
+  color: #2b1e16;
+  font-size: 0.74rem;
+  font-weight: 900;
+  padding: 0.3rem 0.45rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.na-ask-btn:hover:not(:disabled) {
+  background: #fde047;
+}
+
+.na-ask-btn.is-self {
+  background: #a7f3d0;
+}
+
+/* Center Arena */
+.na-table-arena {
+  background: rgba(255, 255, 255, 0.88);
+  border: 3px solid #2b1e16;
+  border-radius: 18px;
+  box-shadow: 0 5px 0 #2b1e16;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.na-status-banner {
+  text-align: center;
+  font-size: 0.88rem;
+  color: #2b1e16;
+}
+
+.na-mismatch-text {
+  color: #dc2626;
+}
+
+.na-revealed-strip {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.na-revealed-card {
+  border: 2.5px solid #2b1e16;
+  border-radius: 12px;
+  padding: 0.4rem 0.7rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  box-shadow: 0 3px 0 #2b1e16;
+}
+
+.na-rev-icon {
+  font-size: 1.25rem;
+}
+
+.na-rev-num {
+  font-size: 1.2rem;
+  font-weight: 900;
+}
+
+.na-rev-src {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #44403c;
+}
+
+.na-center-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 0.55rem;
+  max-width: 440px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.na-center-slot,
+.na-center-empty {
+  height: 92px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.na-center-empty {
+  border: 2px dashed #cbd5e1;
+  color: #94a3b8;
+  font-weight: 900;
+}
+
+.na-center-slot.is-facedown {
+  border: 2.5px solid #2b1e16;
+  background: linear-gradient(145deg, #14b8a6, #0f766e);
+  color: #ffffff;
+  box-shadow: 0 3px 0 #2b1e16;
+  cursor: pointer;
+}
+
+.na-center-slot.can-flip:hover:not(:disabled) {
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 3px #facc15, 0 5px 0 #2b1e16;
+}
+
+.na-center-slot.is-faceup {
+  border: 2.5px solid #2b1e16;
+  box-shadow: 0 3px 0 #2b1e16;
+}
+
+.na-back-clover {
+  font-size: 1.5rem;
+}
+
+.na-slot-icon {
+  font-size: 1.4rem;
+}
+
+.na-slot-num {
+  font-size: 1.35rem;
+  font-weight: 900;
+}
+
+/* My Sorted Hand */
+.na-my-hand-panel {
+  background: rgba(255, 255, 255, 0.92);
+  border: 2.5px solid #2b1e16;
+  border-radius: 16px;
+  box-shadow: 0 4px 0 #2b1e16;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.na-my-hand-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+}
+
+.na-hand-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.na-hand-card {
+  position: relative;
+  width: 78px;
+  height: 112px;
+  border-radius: 12px;
+  border: 2.5px solid #2b1e16;
+  box-shadow: 0 3px 0 #2b1e16;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  cursor: default;
+  transition: transform 120ms ease;
+}
+
+.na-hand-card.is-seven {
+  border-color: #d97706;
+  box-shadow: 0 0 0 2px #fde047, 0 3px 0 #2b1e16;
+}
+
+.na-hand-card.is-edge-playable {
+  cursor: pointer;
+  box-shadow: 0 0 0 2.5px #0d9488, 0 4px 0 #2b1e16;
+}
+
+.na-hand-card.is-edge-playable:hover:not(:disabled) {
+  transform: translateY(-6px);
+}
+
+.na-hand-card.is-revealed {
+  opacity: 0.65;
+  transform: translateY(-8px);
+}
+
+.na-card-corner {
+  align-self: flex-start;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.na-card-icon {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.na-card-big {
+  font-size: 1.35rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.na-edge-tag {
+  background: #0f766e;
+  color: #ffffff;
+  border-radius: 6px;
+  padding: 1px 4px;
+  font-size: 0.54rem;
+  font-weight: 900;
+}
+
+.na-edge-tag.revealed {
+  background: #dc2626;
+}
+
+.na-link-hint {
+  font-size: 0.54rem;
+  font-weight: 800;
+  color: #57534e;
+}

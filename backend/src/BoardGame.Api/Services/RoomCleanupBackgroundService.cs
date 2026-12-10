@@ -13,10 +13,12 @@ public sealed class RoomCleanupBackgroundService : BackgroundService
     private readonly BangRoomManager _bangRoomManager;
     private readonly UnoRoomManager _unoRoomManager;
     private readonly NinjaRoomManager _ninjaRoomManager;
+    private readonly NanaRoomManager _nanaRoomManager;
     private readonly IRoomSnapshotStore _ekStore;
     private readonly IBangSnapshotStore _bangStore;
     private readonly IUnoSnapshotStore _unoStore;
     private readonly INinjaSnapshotStore _ninjaStore;
+    private readonly INanaSnapshotStore _nanaStore;
     private readonly ILogger<RoomCleanupBackgroundService> _logger;
 
     public RoomCleanupBackgroundService(
@@ -24,20 +26,24 @@ public sealed class RoomCleanupBackgroundService : BackgroundService
         BangRoomManager bangRoomManager,
         UnoRoomManager unoRoomManager,
         NinjaRoomManager ninjaRoomManager,
+        NanaRoomManager nanaRoomManager,
         IRoomSnapshotStore ekStore,
         IBangSnapshotStore bangStore,
         IUnoSnapshotStore unoStore,
         INinjaSnapshotStore ninjaStore,
+        INanaSnapshotStore nanaStore,
         ILogger<RoomCleanupBackgroundService> logger)
     {
         _roomManager = roomManager;
         _bangRoomManager = bangRoomManager;
         _unoRoomManager = unoRoomManager;
         _ninjaRoomManager = ninjaRoomManager;
+        _nanaRoomManager = nanaRoomManager;
         _ekStore = ekStore;
         _bangStore = bangStore;
         _unoStore = unoStore;
         _ninjaStore = ninjaStore;
+        _nanaStore = nanaStore;
         _logger = logger;
     }
 
@@ -56,7 +62,8 @@ public sealed class RoomCleanupBackgroundService : BackgroundService
                 var evictedBang = await _bangRoomManager.EvictIdleRoomsAsync(IdleRoomTimeout, stoppingToken);
                 var evictedUno = await _unoRoomManager.EvictIdleRoomsAsync(IdleRoomTimeout, stoppingToken);
                 var evictedNinja = await _ninjaRoomManager.EvictIdleRoomsAsync(IdleRoomTimeout, stoppingToken);
-                var total = evictedEk + evictedBang + evictedUno + evictedNinja;
+                var evictedNana = await _nanaRoomManager.EvictIdleRoomsAsync(IdleRoomTimeout, stoppingToken);
+                var total = evictedEk + evictedBang + evictedUno + evictedNinja + evictedNana;
                 if (total > 0)
                 {
                     _logger.LogInformation("Evicted {Count} idle room(s) from memory.", total);
@@ -86,7 +93,8 @@ public sealed class RoomCleanupBackgroundService : BackgroundService
                 await _ekStore.PurgeOldSnapshotsAsync(SnapshotRetention, ct) +
                 await _bangStore.PurgeOldSnapshotsAsync(SnapshotRetention, ct) +
                 await _unoStore.PurgeOldSnapshotsAsync(SnapshotRetention, ct) +
-                await _ninjaStore.PurgeOldSnapshotsAsync(SnapshotRetention, ct);
+                await _ninjaStore.PurgeOldSnapshotsAsync(SnapshotRetention, ct) +
+                await _nanaStore.PurgeOldSnapshotsAsync(SnapshotRetention, ct);
 
             if (purged > 0)
             {
