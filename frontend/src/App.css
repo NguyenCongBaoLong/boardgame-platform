@@ -1025,6 +1025,10 @@ button:disabled {
 /* Overlapping fan layout in player's hand — matches reference screenshot! */
 .ek-card.in-hand {
   margin-left: -36px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .ek-card.in-hand:first-child {

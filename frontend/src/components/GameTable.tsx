@@ -76,6 +76,7 @@ export function GameTable({
   const [showLogModal, setShowLogModal] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const handStripRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const longPressTimerRef = useRef<number | null>(null);
   const dragSessionRef = useRef<{
@@ -83,7 +84,8 @@ export function GameTable({
     pointerId: number;
     startX: number;
     startY: number;
-    isDragging: boolean;
+    lastX: number;
+    mode: 'pending' | 'dragging' | 'scrolling';
   } | null>(null);
   const suppressClickRef = useRef(false);
 
@@ -230,95 +232,120 @@ export function GameTable({
     }
   };
 
+  // Global window pointer listeners so mobile touch dragging never drops when DOM nodes reorder
+  useEffect(() => {
+    const handleWindowPointerMove = (e: PointerEvent) => {
+      const session = dragSessionRef.current;
+      if (!session || session.pointerId !== e.pointerId) return;
+
+      if (session.mode === 'pending') {
+        const dx = Math.abs(e.clientX - session.startX);
+        const dy = Math.abs(e.clientY - session.startY);
+        if (dx > 10 || dy > 10) {
+          // Swiping immediately before long-press -> scroll the hand strip smoothly
+          clearLongPressTimer();
+          session.mode = 'scrolling';
+          suppressClickRef.current = true;
+        } else {
+          return;
+        }
+      }
+
+      if (session.mode === 'scrolling') {
+        const deltaX = e.clientX - session.lastX;
+        session.lastX = e.clientX;
+        if (handStripRef.current) {
+          handStripRef.current.scrollLeft -= deltaX;
+        }
+        return;
+      }
+
+      // session.mode === 'dragging': reorder card based on pointer X
+      if (handStripRef.current) {
+        const stripRect = handStripRef.current.getBoundingClientRect();
+        if (e.clientX < stripRect.left + 36) {
+          handStripRef.current.scrollLeft -= 8;
+        } else if (e.clientX > stripRect.right - 36) {
+          handStripRef.current.scrollLeft += 8;
+        }
+      }
+
+      setHandOrderIds((prev) => {
+        const fromIndex = prev.indexOf(session.cardId);
+        if (fromIndex === -1) return prev;
+
+        let targetIndex = fromIndex;
+        for (let i = 0; i < prev.length; i++) {
+          const el = cardRefs.current[prev[i]];
+          if (!el) continue;
+          const rect = el.getBoundingClientRect();
+          const centerX = rect.left + rect.width / 2;
+          if (i < fromIndex && e.clientX < centerX) {
+            targetIndex = i;
+            break;
+          }
+          if (i > fromIndex && e.clientX > centerX) {
+            targetIndex = i;
+          }
+        }
+
+        if (targetIndex === fromIndex) return prev;
+        const next = [...prev];
+        const [moved] = next.splice(fromIndex, 1);
+        next.splice(targetIndex, 0, moved);
+        return next;
+      });
+    };
+
+    const handleWindowPointerEnd = (e: PointerEvent) => {
+      const session = dragSessionRef.current;
+      if (!session || session.pointerId !== e.pointerId) return;
+
+      clearLongPressTimer();
+      const wasInteractiveGesture = session.mode !== 'pending';
+      dragSessionRef.current = null;
+      setDraggingCardId(null);
+
+      if (wasInteractiveGesture) {
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 50);
+      }
+    };
+
+    window.addEventListener('pointermove', handleWindowPointerMove, { passive: true });
+    window.addEventListener('pointerup', handleWindowPointerEnd);
+    window.addEventListener('pointercancel', handleWindowPointerEnd);
+    return () => {
+      window.removeEventListener('pointermove', handleWindowPointerMove);
+      window.removeEventListener('pointerup', handleWindowPointerEnd);
+      window.removeEventListener('pointercancel', handleWindowPointerEnd);
+    };
+  }, []);
+
   const handleCardPointerDown = (cardId: string, e: ReactPointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
 
     clearLongPressTimer();
-    const targetEl = e.currentTarget;
     dragSessionRef.current = {
       cardId,
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      isDragging: false,
+      lastX: e.clientX,
+      mode: 'pending',
     };
 
     longPressTimerRef.current = window.setTimeout(() => {
       const session = dragSessionRef.current;
-      if (!session || session.cardId !== cardId) return;
-      session.isDragging = true;
+      if (!session || session.cardId !== cardId || session.mode !== 'pending') return;
+      session.mode = 'dragging';
       suppressClickRef.current = true;
       setDraggingCardId(cardId);
-      try {
-        targetEl.setPointerCapture(session.pointerId);
-      } catch {
-        // Ignore if pointer capture is unavailable
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate(15);
       }
-    }, 220);
-  };
-
-  const handleCardPointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    const session = dragSessionRef.current;
-    if (!session || session.pointerId !== e.pointerId) return;
-
-    if (!session.isDragging) {
-      const dx = Math.abs(e.clientX - session.startX);
-      const dy = Math.abs(e.clientY - session.startY);
-      if (dx > 12 || dy > 12) {
-        // User is scrolling horizontally or swiping, cancel long-press reorder
-        clearLongPressTimer();
-        dragSessionRef.current = null;
-      }
-      return;
-    }
-
-    // Reorder dragged card smoothly based on pointer X relative to card centers
-    setHandOrderIds((prev) => {
-      const fromIndex = prev.indexOf(session.cardId);
-      if (fromIndex === -1) return prev;
-
-      let targetIndex = fromIndex;
-      for (let i = 0; i < prev.length; i++) {
-        const el = cardRefs.current[prev[i]];
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        if (i < fromIndex && e.clientX < centerX) {
-          targetIndex = i;
-          break;
-        }
-        if (i > fromIndex && e.clientX > centerX) {
-          targetIndex = i;
-        }
-      }
-
-      if (targetIndex === fromIndex) return prev;
-      const next = [...prev];
-      const [moved] = next.splice(fromIndex, 1);
-      next.splice(targetIndex, 0, moved);
-      return next;
-    });
-  };
-
-  const endCardDrag = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    clearLongPressTimer();
-    const session = dragSessionRef.current;
-    if (session && session.pointerId === e.pointerId) {
-      if (session.isDragging) {
-        try {
-          if (e.currentTarget.hasPointerCapture(session.pointerId)) {
-            e.currentTarget.releasePointerCapture(session.pointerId);
-          }
-        } catch {
-          // Ignore
-        }
-        window.setTimeout(() => {
-          suppressClickRef.current = false;
-        }, 0);
-      }
-      dragSessionRef.current = null;
-      setDraggingCardId(null);
-    }
+    }, 180);
   };
 
   const runAction = async (fn: () => Promise<void>) => {
@@ -582,9 +609,12 @@ export function GameTable({
           </div>
         </section>
 
-        {/* Bottom Overlapping Player Hand (supports long-press drag to reorder!) */}
+        {/* Bottom Overlapping Player Hand (supports long-press drag to reorder on PC + Mobile!) */}
         <section className="ek-hand-dock" aria-label="Bài của bạn">
-          <div className={`ek-hand-strip${draggingCardId ? ' is-reordering' : ''}`}>
+          <div
+            ref={handStripRef}
+            className={`ek-hand-strip${draggingCardId ? ' is-reordering' : ''}`}
+          >
             {orderedHand.length === 0 ? (
               <div className="ek-empty-hand-msg">Bạn không còn lá bài nào trên tay.</div>
             ) : (
@@ -600,9 +630,7 @@ export function GameTable({
                   }}
                   onClick={() => handleToggleCard(card)}
                   onPointerDown={(e) => handleCardPointerDown(card.id, e)}
-                  onPointerMove={handleCardPointerMove}
-                  onPointerUp={endCardDrag}
-                  onPointerCancel={endCardDrag}
+                  onContextMenu={(e) => e.preventDefault()}
                 />
               ))
             )}

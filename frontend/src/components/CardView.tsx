@@ -1,4 +1,4 @@
-import type { PointerEventHandler } from 'react';
+import type { MouseEventHandler, PointerEventHandler } from 'react';
 import { CARD_META, type Card } from '../types/game';
 import { CardArtwork } from './CardArtwork';
 
@@ -12,9 +12,7 @@ interface CardViewProps {
   cardRef?: (el: HTMLButtonElement | null) => void;
   onClick?: () => void;
   onPointerDown?: PointerEventHandler<HTMLButtonElement>;
-  onPointerMove?: PointerEventHandler<HTMLButtonElement>;
-  onPointerUp?: PointerEventHandler<HTMLButtonElement>;
-  onPointerCancel?: PointerEventHandler<HTMLButtonElement>;
+  onContextMenu?: MouseEventHandler<HTMLButtonElement>;
 }
 
 export function CardView({
@@ -27,9 +25,7 @@ export function CardView({
   cardRef,
   onClick,
   onPointerDown,
-  onPointerMove,
-  onPointerUp,
-  onPointerCancel,
+  onContextMenu,
 }: CardViewProps) {
   const meta = CARD_META[card.type];
   const interactive = (Boolean(onClick) || Boolean(onPointerDown)) && !disabled;
@@ -50,9 +46,7 @@ export function CardView({
         .join(' ')}
       onClick={onClick}
       onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerCancel}
+      onContextMenu={onContextMenu}
       disabled={!interactive}
       aria-pressed={selected}
       title={`${meta.title}: ${meta.shortDesc}`}
