@@ -189,12 +189,6 @@ export function GameTable({
     return Math.max(-(cardWidth - 20), computed);
   }, [orderedHand.length, handContainerWidth]);
 
-  const activeFocusCard = useMemo(() => {
-    const id = selectedCardIds[selectedCardIds.length - 1] ?? previewCardId;
-    if (!id) return null;
-    return orderedHand.find((c) => c.id === id) ?? null;
-  }, [selectedCardIds, previewCardId, orderedHand]);
-
   const myNopeCards = useMemo(
     () => state.myHand.filter((c) => c.type === 'Nope'),
     [state.myHand]
@@ -697,25 +691,15 @@ export function GameTable({
             )}
           </div>
 
-          <div className="ek-hand-footer-bar">
-            {activeFocusCard ? (
-              <button
-                type="button"
-                className="ek-zoom-pill"
-                onClick={() => setZoomedCard(activeFocusCard)}
-              >
-                🔍 Phóng to: {CARD_META[activeFocusCard.type].title}
-              </button>
-            ) : (
-              orderedHand.length > 1 && (
-                <span className="ek-reorder-hint">
-                  {draggingCardId
-                    ? '↔️ Đang kéo — di chuyển trái/phải để đổi vị trí'
-                    : '💡 Chạm để nhấc bài & xem phóng to · Nhấn giữ để sắp xếp'}
-                </span>
-              )
-            )}
-          </div>
+          {orderedHand.length > 1 && (
+            <div className="ek-hand-footer-bar">
+              <span className="ek-reorder-hint">
+                {draggingCardId
+                  ? '↔️ Đang kéo — di chuyển trái/phải để đổi vị trí'
+                  : '💡 Chạm vào lá bài để phóng to & chọn · Nhấn giữ để sắp xếp'}
+              </span>
+            </div>
+          )}
         </section>
       </div>
 
