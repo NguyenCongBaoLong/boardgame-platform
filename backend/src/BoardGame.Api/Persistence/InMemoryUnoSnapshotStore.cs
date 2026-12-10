@@ -30,4 +30,7 @@ public sealed class InMemoryUnoSnapshotStore : IUnoSnapshotStore
         if (!_snapshots.TryGetValue(roomCode, out var json)) return Task.FromResult<UnoGameState?>(null);
         return Task.FromResult(JsonSerializer.Deserialize<UnoGameState>(json, SerializerOptions));
     }
+
+    public Task<int> PurgeOldSnapshotsAsync(TimeSpan maxAge, CancellationToken cancellationToken = default) =>
+        Task.FromResult(0);
 }

@@ -33,4 +33,7 @@ public sealed class InMemoryBangSnapshotStore : IBangSnapshotStore
         }
         return Task.FromResult(JsonSerializer.Deserialize<BangGameState>(json, SerializerOptions));
     }
+
+    public Task<int> PurgeOldSnapshotsAsync(TimeSpan maxAge, CancellationToken cancellationToken = default) =>
+        Task.FromResult(0);
 }

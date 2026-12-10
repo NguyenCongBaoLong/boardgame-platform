@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { NinjaPlayerViewState } from '../types/ninja';
 import { RulesModal } from './RulesModal';
+import '../ninja.css';
 
 interface NinjaWaitingRoomProps {
   state: NinjaPlayerViewState;

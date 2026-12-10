@@ -1650,3 +1650,63 @@ button:disabled {
   padding: 0.45rem 0.65rem;
   line-height: 1.38;
 }
+
+/* Shared Multi-Game Lobby Selector & Lazy Loading Screen */
+.game-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.7rem;
+}
+
+.game-choice-card {
+  appearance: none;
+  border: 2.5px solid #2b1e16;
+  border-radius: 14px;
+  background: #f6e7cc;
+  padding: 0.85rem 0.9rem;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  box-shadow: 0 3px 0 #2b1e16;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.game-choice-card:hover {
+  transform: translateY(-2px);
+}
+
+.game-choice-card.is-active {
+  background: #fef08a;
+  box-shadow: 0 0 0 3px #f97316, 0 4px 0 #2b1e16;
+}
+
+.game-choice-title {
+  font-size: 0.98rem;
+  font-weight: 900;
+  color: #2b1e16;
+}
+
+.game-choice-meta {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #6b4f3a;
+}
+
+.rules-three-cols {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+.rules-four-cols {
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)) !important;
+}
+
+.lazy-loading-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #2b1e16;
+}

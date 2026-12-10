@@ -71,6 +71,14 @@ public sealed class PostgresUnoSnapshotStore : IUnoSnapshotStore, IAsyncDisposab
         return JsonSerializer.Deserialize<UnoGameState>(json, SerializerOptions);
     }
 
+    public async Task<int> PurgeOldSnapshotsAsync(TimeSpan maxAge, CancellationToken cancellationToken = default)
+    {
+        const string sql = "DELETE FROM uno_room_snapshots WHERE updated_at < @cutoff;";
+        await using var cmd = _dataSource.CreateCommand(sql);
+        cmd.Parameters.AddWithValue("cutoff", DateTimeOffset.UtcNow - maxAge);
+        return await cmd.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     public void Dispose() => _dataSource.Dispose();
     public ValueTask DisposeAsync() => _dataSource.DisposeAsync();
 

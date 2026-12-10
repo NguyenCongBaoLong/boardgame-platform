@@ -8,6 +8,7 @@ import {
 } from '../types/uno';
 import { RulesModal } from './RulesModal';
 import { UnoCardView } from './UnoCardView';
+import '../uno.css';
 
 interface UnoTableProps {
   state: UnoPlayerViewState;

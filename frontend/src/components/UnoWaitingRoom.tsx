@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { UnoPlayerViewState } from '../types/uno';
 import { RulesModal } from './RulesModal';
+import '../uno.css';
 
 interface UnoWaitingRoomProps {
   state: UnoPlayerViewState;

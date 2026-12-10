@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { BangPlayerViewState } from '../types/bang';
 import { RulesModal } from './RulesModal';
+import '../bang.css';
 
 interface BangWaitingRoomProps {
   state: BangPlayerViewState;

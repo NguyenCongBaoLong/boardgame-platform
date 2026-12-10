@@ -1,4 +1,4 @@
-using BoardGame.Api.Services;
+using BoardGame.Api.Persistence;
 
 namespace BoardGame.Api.Services;
 
@@ -6,11 +6,17 @@ public sealed class RoomCleanupBackgroundService : BackgroundService
 {
     private static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan IdleRoomTimeout = TimeSpan.FromHours(2);
+    private static readonly TimeSpan SnapshotRetention = TimeSpan.FromDays(7);
+    private const int DbPurgeEveryNTicks = 24; // Every 6 hours
 
     private readonly RoomManager _roomManager;
     private readonly BangRoomManager _bangRoomManager;
     private readonly UnoRoomManager _unoRoomManager;
     private readonly NinjaRoomManager _ninjaRoomManager;
+    private readonly IRoomSnapshotStore _ekStore;
+    private readonly IBangSnapshotStore _bangStore;
+    private readonly IUnoSnapshotStore _unoStore;
+    private readonly INinjaSnapshotStore _ninjaStore;
     private readonly ILogger<RoomCleanupBackgroundService> _logger;
 
     public RoomCleanupBackgroundService(
@@ -18,20 +24,32 @@ public sealed class RoomCleanupBackgroundService : BackgroundService
         BangRoomManager bangRoomManager,
         UnoRoomManager unoRoomManager,
         NinjaRoomManager ninjaRoomManager,
+        IRoomSnapshotStore ekStore,
+        IBangSnapshotStore bangStore,
+        IUnoSnapshotStore unoStore,
+        INinjaSnapshotStore ninjaStore,
         ILogger<RoomCleanupBackgroundService> logger)
     {
         _roomManager = roomManager;
         _bangRoomManager = bangRoomManager;
         _unoRoomManager = unoRoomManager;
         _ninjaRoomManager = ninjaRoomManager;
+        _ekStore = ekStore;
+        _bangStore = bangStore;
+        _unoStore = unoStore;
+        _ninjaStore = ninjaStore;
         _logger = logger;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await RunSnapshotPurgeAsync(stoppingToken);
+
+        var tickCount = 0;
         using var timer = new PeriodicTimer(SweepInterval);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
+            tickCount++;
             try
             {
                 var evictedEk = await _roomManager.EvictIdleRoomsAsync(IdleRoomTimeout, stoppingToken);
@@ -43,6 +61,11 @@ public sealed class RoomCleanupBackgroundService : BackgroundService
                 {
                     _logger.LogInformation("Evicted {Count} idle room(s) from memory.", total);
                 }
+
+                if (tickCount % DbPurgeEveryNTicks == 0)
+                {
+                    await RunSnapshotPurgeAsync(stoppingToken);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -50,8 +73,33 @@ public sealed class RoomCleanupBackgroundService : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error during idle room memory cleanup.");
+                _logger.LogError(ex, "Error during room cleanup sweep.");
             }
+        }
+    }
+
+    private async Task RunSnapshotPurgeAsync(CancellationToken ct)
+    {
+        try
+        {
+            var purged =
+                await _ekStore.PurgeOldSnapshotsAsync(SnapshotRetention, ct) +
+                await _bangStore.PurgeOldSnapshotsAsync(SnapshotRetention, ct) +
+                await _unoStore.PurgeOldSnapshotsAsync(SnapshotRetention, ct) +
+                await _ninjaStore.PurgeOldSnapshotsAsync(SnapshotRetention, ct);
+
+            if (purged > 0)
+            {
+                _logger.LogInformation("Purged {Count} expired room snapshot(s) older than {Days} days.", purged, SnapshotRetention.TotalDays);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore shutdown
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to purge expired room snapshots.");
         }
     }
 }

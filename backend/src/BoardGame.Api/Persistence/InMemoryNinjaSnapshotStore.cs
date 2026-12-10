@@ -30,4 +30,7 @@ public sealed class InMemoryNinjaSnapshotStore : INinjaSnapshotStore
         if (!_snapshots.TryGetValue(roomCode, out var json)) return Task.FromResult<NinjaGameState?>(null);
         return Task.FromResult(JsonSerializer.Deserialize<NinjaGameState>(json, SerializerOptions));
     }
+
+    public Task<int> PurgeOldSnapshotsAsync(TimeSpan maxAge, CancellationToken cancellationToken = default) =>
+        Task.FromResult(0);
 }

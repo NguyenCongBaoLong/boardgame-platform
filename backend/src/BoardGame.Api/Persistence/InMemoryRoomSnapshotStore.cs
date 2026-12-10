@@ -36,4 +36,7 @@ public sealed class InMemoryRoomSnapshotStore : IRoomSnapshotStore
         var state = JsonSerializer.Deserialize<GameState>(json, SerializerOptions);
         return Task.FromResult(state);
     }
+
+    public Task<int> PurgeOldSnapshotsAsync(TimeSpan maxAge, CancellationToken cancellationToken = default) =>
+        Task.FromResult(0);
 }

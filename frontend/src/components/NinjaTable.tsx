@@ -8,6 +8,7 @@ import {
 } from '../types/ninja';
 import { NinjaCardView } from './NinjaCardView';
 import { RulesModal } from './RulesModal';
+import '../ninja.css';
 
 interface NinjaTableProps {
   state: NinjaPlayerViewState;

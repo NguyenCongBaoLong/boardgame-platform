@@ -8,6 +8,7 @@ import {
 } from '../types/bang';
 import { BangCardView } from './BangCardView';
 import { RulesModal } from './RulesModal';
+import '../bang.css';
 
 interface BangTableProps {
   state: BangPlayerViewState;
