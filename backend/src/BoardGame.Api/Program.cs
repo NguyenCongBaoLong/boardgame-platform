@@ -90,6 +90,7 @@ builder.Services.AddSingleton<NinjaRoomManager>();
 builder.Services.AddSingleton<NanaEngine>();
 builder.Services.AddSingleton<NanaRoomManager>();
 builder.Services.AddSingleton<AvalonRoomManager>();
+builder.Services.AddSingleton<SplendorRoomManager>();
 builder.Services.AddHostedService<RoomCleanupBackgroundService>();
 
 var app = builder.Build();
@@ -262,6 +263,28 @@ app.MapPost("/api/avalon/rooms/{roomCode}/join", async (
 });
 
 app.MapHub<AvalonHub>("/hubs/avalon");
+
+app.MapPost("/api/splendor/rooms", async (CreateRoomRequest request, SplendorRoomManager roomManager, CancellationToken ct) =>
+{
+    var (auth, error) = await roomManager.CreateRoomAsync(request.DisplayName, ct);
+    return error is not null
+        ? Results.BadRequest(new { error })
+        : Results.Ok(auth);
+});
+
+app.MapPost("/api/splendor/rooms/{roomCode}/join", async (
+    string roomCode,
+    JoinRoomRequest request,
+    SplendorRoomManager roomManager,
+    CancellationToken ct) =>
+{
+    var (auth, error) = await roomManager.JoinRoomAsync(roomCode, request.DisplayName, ct);
+    return error is not null
+        ? Results.BadRequest(new { error })
+        : Results.Ok(auth);
+});
+
+app.MapHub<SplendorHub>("/hubs/splendor");
 app.MapHub<RoomCommHub>("/hubs/comm");
 
 app.Run();

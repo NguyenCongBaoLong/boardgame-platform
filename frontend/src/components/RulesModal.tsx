@@ -90,6 +90,15 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
           >
             🏰 Avalon
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={game === 'splendor'}
+            className={`rules-game-btn${game === 'splendor' ? ' is-active' : ''}`}
+            onClick={() => setGame('splendor')}
+          >
+            💎 Splendor
+          </button>
         </div>
 
         {/* Sub-tabs */}
@@ -594,6 +603,31 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>🔮 Morgana (Ác):</strong> Giả dạng thành Merlin trong mắt Percival.</li>
                 <li><strong>👑 Mordred (Ác, 7+ người):</strong> Ẩn mình khỏi tầm nhìn của Merlin.</li>
                 <li><strong>🌑 Oberon (Ác, 10 người):</strong> Phe Ác đơn độc, không biết đồng đội và đồng đội cũng không biết mình.</li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'splendor' && (
+            <div className="rules-section">
+              <h3>💎 Luật chơi Splendor (2–4 người chơi)</h3>
+              <p>
+                Hóa thân thành thương nhân đá quý thời Phục Hưng, tích lũy mỏ đá và mời gọi Quý tộc
+                để đạt <strong>15 điểm Uy tín</strong> trước!
+              </p>
+
+              <h3>🔄 4 Hành động chọn 1 trong lượt</h3>
+              <ol>
+                <li><strong>Lấy 3 viên đá khác màu</strong> (trong 5 màu cơ bản).</li>
+                <li><strong>Lấy 2 viên đá cùng màu</strong> (chỉ khi chồng màu đó còn <strong>≥ 4 viên</strong>).</li>
+                <li><strong>Đặt cọc 1 thẻ</strong> (trên bàn hoặc úp trên đỉnh chồng bài, tối đa 3 thẻ) và nhận <strong>1 đồng 🪙 Vàng</strong> (dùng thay thế bất kỳ màu nào).</li>
+                <li><strong>Mua 1 thẻ Phát triển</strong> (trên bàn hoặc trong tay đặt cọc). Mỗi thẻ đã mua giúp <strong>giảm giá vĩnh viễn 1 viên</strong> màu tương ứng cho mọi lần mua sau!</li>
+              </ol>
+
+              <h3>👑 Quy tắc đặc biệt & Chiến thắng</h3>
+              <ul className="rules-list-cards">
+                <li><strong>Giới hạn 10 viên đá:</strong> Cuối lượt nếu giữ quá 10 viên phải trả bớt về đúng 10.</li>
+                <li><strong>Quý tộc (+3 điểm):</strong> Tự động ghé thăm cuối lượt khi bạn đủ số lượng thẻ Bonus yêu cầu (tối đa 1 Quý tộc/lượt).</li>
+                <li><strong>Vòng cuối công bằng:</strong> Khi có người chạm <strong>≥ 15 điểm</strong>, chơi hết vòng đó để mọi người có cùng số lượt. Ai cao điểm nhất thắng (bằng điểm thì ai mua ít thẻ hơn thắng!).</li>
               </ul>
             </div>
           )}

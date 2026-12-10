@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { LobbyScreen } from './components/LobbyScreen';
 import { AvalonHubClient } from './services/avalonHubClient';
+import { SplendorHubClient } from './services/splendorHubClient';
 import { BangHubClient } from './services/bangHubClient';
 import { GameHubClient } from './services/gameHubClient';
 import { NanaHubClient } from './services/nanaHubClient';
@@ -16,6 +17,7 @@ import {
   type StoredGameSession,
 } from './services/roomApi';
 import type { AvalonPlayerViewState } from './types/avalon';
+import type { SplendorPlayerViewState } from './types/splendor';
 import type { BangPlayerViewState } from './types/bang';
 import type { HubActionResult, PlayerViewState } from './types/game';
 import type { NanaPlayerViewState } from './types/nana';
@@ -60,6 +62,12 @@ const AvalonWaitingRoom = lazy(() =>
 const AvalonTable = lazy(() =>
   import('./components/AvalonTable').then((m) => ({ default: m.AvalonTable }))
 );
+const SplendorWaitingRoom = lazy(() =>
+  import('./components/SplendorWaitingRoom').then((m) => ({ default: m.SplendorWaitingRoom }))
+);
+const SplendorTable = lazy(() =>
+  import('./components/SplendorTable').then((m) => ({ default: m.SplendorTable }))
+);
 const RoomChatWidget = lazy(() =>
   import('./components/RoomChatWidget').then((m) => ({ default: m.RoomChatWidget }))
 );
@@ -75,6 +83,7 @@ export function App() {
   const ninjaHubRef = useRef<NinjaHubClient | null>(null);
   const nanaHubRef = useRef<NanaHubClient | null>(null);
   const avalonHubRef = useRef<AvalonHubClient | null>(null);
+  const splendorHubRef = useRef<SplendorHubClient | null>(null);
 
   const [ekState, setEkState] = useState<PlayerViewState | null>(null);
   const [bangState, setBangState] = useState<BangPlayerViewState | null>(null);
@@ -82,6 +91,7 @@ export function App() {
   const [ninjaState, setNinjaState] = useState<NinjaPlayerViewState | null>(null);
   const [nanaState, setNanaState] = useState<NanaPlayerViewState | null>(null);
   const [avalonState, setAvalonState] = useState<AvalonPlayerViewState | null>(null);
+  const [splendorState, setSplendorState] = useState<SplendorPlayerViewState | null>(null);
   const [activeSession, setActiveSession] = useState<StoredGameSession | null>(null);
   const [signalRConnected, setSignalRConnected] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -93,6 +103,7 @@ export function App() {
   if (!ninjaHubRef.current) ninjaHubRef.current = new NinjaHubClient();
   if (!nanaHubRef.current) nanaHubRef.current = new NanaHubClient();
   if (!avalonHubRef.current) avalonHubRef.current = new AvalonHubClient();
+  if (!splendorHubRef.current) splendorHubRef.current = new SplendorHubClient();
 
   const connectWithSession = useCallback(async (session: StoredGameSession) => {
     setBusy(true);
@@ -104,12 +115,14 @@ export function App() {
       await ninjaHubRef.current!.disconnect();
       await nanaHubRef.current!.disconnect();
       await avalonHubRef.current!.disconnect();
+      await splendorHubRef.current!.disconnect();
       setEkState(null);
       setBangState(null);
       setUnoState(null);
       setNinjaState(null);
       setNanaState(null);
       setAvalonState(null);
+      setSplendorState(null);
       setActiveSession(session);
 
       if (session.gameType === 'bang') {
@@ -192,6 +205,22 @@ export function App() {
           setErrorMessage(result.error ?? 'Không thể kết nối vào phòng Avalon.');
           await avalonHubRef.current!.disconnect();
         }
+      } else if (session.gameType === 'splendor') {
+        const result = await splendorHubRef.current!.connect(
+          session,
+          (nextState) => {
+            setSplendorState(nextState);
+            setErrorMessage(null);
+          },
+          (connected) => setSignalRConnected(connected)
+        );
+        if (!result.ok) {
+          clearRoomSession();
+          setSplendorState(null);
+          setActiveSession(null);
+          setErrorMessage(result.error ?? 'Không thể kết nối vào phòng Splendor.');
+          await splendorHubRef.current!.disconnect();
+        }
       } else {
         const result = await ekHubRef.current!.connect(
           session,
@@ -218,6 +247,7 @@ export function App() {
       setNinjaState(null);
       setNanaState(null);
       setAvalonState(null);
+      setSplendorState(null);
       setActiveSession(null);
     } finally {
       setBusy(false);
@@ -236,6 +266,7 @@ export function App() {
       void ninjaHubRef.current?.disconnect();
       void nanaHubRef.current?.disconnect();
       void avalonHubRef.current?.disconnect();
+      void splendorHubRef.current?.disconnect();
     };
   }, [connectWithSession]);
 
@@ -273,12 +304,14 @@ export function App() {
     await ninjaHubRef.current?.disconnect();
     await nanaHubRef.current?.disconnect();
     await avalonHubRef.current?.disconnect();
+    await splendorHubRef.current?.disconnect();
     setEkState(null);
     setBangState(null);
     setUnoState(null);
     setNinjaState(null);
     setNanaState(null);
     setAvalonState(null);
+    setSplendorState(null);
     setActiveSession(null);
     setSignalRConnected(false);
     setErrorMessage(null);
@@ -301,6 +334,57 @@ export function App() {
       />
     </Suspense>
   ) : null;
+
+  if (splendorState) {
+    return (
+      <>
+        <Suspense fallback={<LoadingFallback />}>
+          {splendorState.phase === 'WaitingForPlayers' ? (
+            <SplendorWaitingRoom
+              state={splendorState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onStartGame={async () => handleHubResult(await splendorHubRef.current!.startGame())}
+              onAddBot={async () => handleHubResult(await splendorHubRef.current!.addBot())}
+              onRemoveBot={async (botId) =>
+                handleHubResult(await splendorHubRef.current!.removeBot(botId))
+              }
+              onLeaveRoom={handleLeaveRoom}
+            />
+          ) : (
+            <SplendorTable
+              state={splendorState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onTakeDifferentGems={async (gems) =>
+                handleHubResult(await splendorHubRef.current!.takeDifferentGems(gems))
+              }
+              onTakeTwoSameGems={async (gem) =>
+                handleHubResult(await splendorHubRef.current!.takeTwoSameGems(gem))
+              }
+              onReserveCard={async (cardId, tier) =>
+                handleHubResult(await splendorHubRef.current!.reserveCard(cardId, tier))
+              }
+              onBuyCard={async (cardId) =>
+                handleHubResult(await splendorHubRef.current!.buyCard(cardId))
+              }
+              onDiscardToken={async (gem) =>
+                handleHubResult(await splendorHubRef.current!.discardToken(gem))
+              }
+              onChooseNoble={async (nobleId) =>
+                handleHubResult(await splendorHubRef.current!.chooseNoble(nobleId))
+              }
+              onRestartGame={async () =>
+                handleHubResult(await splendorHubRef.current!.restartGame())
+              }
+              onLeaveRoom={handleLeaveRoom}
+            />
+          )}
+        </Suspense>
+        {chatOverlay}
+      </>
+    );
+  }
 
   if (avalonState) {
     return (

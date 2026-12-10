@@ -146,6 +146,16 @@ export function LobbyScreen({
             <span className="game-choice-title">🏰 Avalon</span>
             <span className="game-choice-meta">Ẩn vai Camelot · 5–10 người · Có máy AI</span>
           </button>
+
+          <button
+            type="button"
+            className={`game-choice-card${selectedGame === 'splendor' ? ' is-active' : ''}`}
+            onClick={() => setSelectedGame('splendor')}
+            aria-pressed={selectedGame === 'splendor'}
+          >
+            <span className="game-choice-title">💎 Splendor</span>
+            <span className="game-choice-meta">Đá quý chiến thuật · 2–4 người · Có máy AI</span>
+          </button>
         </div>
 
         <button
@@ -164,7 +174,9 @@ export function LobbyScreen({
                   ? 'Nana (Trio)'
                   : selectedGame === 'avalon'
                     ? 'Avalon'
-                    : 'Mèo Nổ'}
+                    : selectedGame === 'splendor'
+                      ? 'Splendor'
+                      : 'Mèo Nổ'}
         </button>
 
         <section className="health-panel" aria-live="polite">
