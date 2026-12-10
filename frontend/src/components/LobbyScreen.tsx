@@ -116,6 +116,16 @@ export function LobbyScreen({
             <span className="game-choice-title">🎨 UNO!</span>
             <span className="game-choice-meta">Kinh điển · 2–8 người · Có máy AI</span>
           </button>
+
+          <button
+            type="button"
+            className={`game-choice-card${selectedGame === 'ninja' ? ' is-active' : ''}`}
+            onClick={() => setSelectedGame('ninja')}
+            aria-pressed={selectedGame === 'ninja'}
+          >
+            <span className="game-choice-title">🥷 Night of the Ninja</span>
+            <span className="game-choice-meta">Ẩn vai Draft · 4–11 người · Có máy AI</span>
+          </button>
         </div>
 
         <button
@@ -124,7 +134,13 @@ export function LobbyScreen({
           onClick={() => setShowRules(true)}
         >
           📖 Xem luật chơi{' '}
-          {selectedGame === 'bang' ? 'BANG!' : selectedGame === 'uno' ? 'UNO!' : 'Mèo Nổ'}
+          {selectedGame === 'bang'
+            ? 'BANG!'
+            : selectedGame === 'uno'
+              ? 'UNO!'
+              : selectedGame === 'ninja'
+                ? 'Night of the Ninja'
+                : 'Mèo Nổ'}
         </button>
 
         <section className="health-panel" aria-live="polite">

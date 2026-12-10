@@ -3,11 +3,14 @@ import { BangTable } from './components/BangTable';
 import { BangWaitingRoom } from './components/BangWaitingRoom';
 import { GameTable } from './components/GameTable';
 import { LobbyScreen } from './components/LobbyScreen';
+import { NinjaTable } from './components/NinjaTable';
+import { NinjaWaitingRoom } from './components/NinjaWaitingRoom';
 import { UnoTable } from './components/UnoTable';
 import { UnoWaitingRoom } from './components/UnoWaitingRoom';
 import { WaitingRoom } from './components/WaitingRoom';
 import { BangHubClient } from './services/bangHubClient';
 import { GameHubClient } from './services/gameHubClient';
+import { NinjaHubClient } from './services/ninjaHubClient';
 import { UnoHubClient } from './services/unoHubClient';
 import {
   clearRoomSession,
@@ -20,19 +23,23 @@ import {
 } from './services/roomApi';
 import type { BangPlayerViewState } from './types/bang';
 import type { HubActionResult, PlayerViewState } from './types/game';
+import type { NinjaPlayerViewState } from './types/ninja';
 import type { UnoPlayerViewState } from './types/uno';
 import './App.css';
 import './bang.css';
 import './uno.css';
+import './ninja.css';
 
 export function App() {
   const ekHubRef = useRef<GameHubClient | null>(null);
   const bangHubRef = useRef<BangHubClient | null>(null);
   const unoHubRef = useRef<UnoHubClient | null>(null);
+  const ninjaHubRef = useRef<NinjaHubClient | null>(null);
 
   const [ekState, setEkState] = useState<PlayerViewState | null>(null);
   const [bangState, setBangState] = useState<BangPlayerViewState | null>(null);
   const [unoState, setUnoState] = useState<UnoPlayerViewState | null>(null);
+  const [ninjaState, setNinjaState] = useState<NinjaPlayerViewState | null>(null);
   const [signalRConnected, setSignalRConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -40,6 +47,7 @@ export function App() {
   if (!ekHubRef.current) ekHubRef.current = new GameHubClient();
   if (!bangHubRef.current) bangHubRef.current = new BangHubClient();
   if (!unoHubRef.current) unoHubRef.current = new UnoHubClient();
+  if (!ninjaHubRef.current) ninjaHubRef.current = new NinjaHubClient();
 
   const connectWithSession = useCallback(async (session: StoredGameSession) => {
     setBusy(true);
@@ -48,9 +56,11 @@ export function App() {
       await ekHubRef.current!.disconnect();
       await bangHubRef.current!.disconnect();
       await unoHubRef.current!.disconnect();
+      await ninjaHubRef.current!.disconnect();
       setEkState(null);
       setBangState(null);
       setUnoState(null);
+      setNinjaState(null);
 
       if (session.gameType === 'bang') {
         const result = await bangHubRef.current!.connect(
@@ -82,6 +92,21 @@ export function App() {
           setErrorMessage(result.error ?? 'Không thể kết nối vào phòng UNO!.');
           await unoHubRef.current!.disconnect();
         }
+      } else if (session.gameType === 'ninja') {
+        const result = await ninjaHubRef.current!.connect(
+          session,
+          (nextState) => {
+            setNinjaState(nextState);
+            setErrorMessage(null);
+          },
+          (connected) => setSignalRConnected(connected)
+        );
+        if (!result.ok) {
+          clearRoomSession();
+          setNinjaState(null);
+          setErrorMessage(result.error ?? 'Không thể kết nối vào phòng Ninja.');
+          await ninjaHubRef.current!.disconnect();
+        }
       } else {
         const result = await ekHubRef.current!.connect(
           session,
@@ -104,6 +129,7 @@ export function App() {
       setEkState(null);
       setBangState(null);
       setUnoState(null);
+      setNinjaState(null);
     } finally {
       setBusy(false);
     }
@@ -118,6 +144,7 @@ export function App() {
       void ekHubRef.current?.disconnect();
       void bangHubRef.current?.disconnect();
       void unoHubRef.current?.disconnect();
+      void ninjaHubRef.current?.disconnect();
     };
   }, [connectWithSession]);
 
@@ -152,9 +179,11 @@ export function App() {
     await ekHubRef.current?.disconnect();
     await bangHubRef.current?.disconnect();
     await unoHubRef.current?.disconnect();
+    await ninjaHubRef.current?.disconnect();
     setEkState(null);
     setBangState(null);
     setUnoState(null);
+    setNinjaState(null);
     setSignalRConnected(false);
     setErrorMessage(null);
   };
@@ -166,6 +195,46 @@ export function App() {
       setErrorMessage(null);
     }
   };
+
+  // Night of the Ninja Views
+  if (ninjaState) {
+    if (ninjaState.phase === 'WaitingForPlayers') {
+      return (
+        <NinjaWaitingRoom
+          state={ninjaState}
+          signalRConnected={signalRConnected}
+          errorMessage={errorMessage}
+          onStartGame={async () => handleHubResult(await ninjaHubRef.current!.startGame())}
+          onAddBot={async () => handleHubResult(await ninjaHubRef.current!.addBot())}
+          onRemoveBot={async (botId) =>
+            handleHubResult(await ninjaHubRef.current!.removeBot(botId))
+          }
+          onLeaveRoom={handleLeaveRoom}
+        />
+      );
+    }
+
+    return (
+      <NinjaTable
+        state={ninjaState}
+        signalRConnected={signalRConnected}
+        errorMessage={errorMessage}
+        onSubmitDraftPick={async (cardId) =>
+          handleHubResult(await ninjaHubRef.current!.submitDraftPick(cardId))
+        }
+        onPlayNightCard={async (cardId, t1, t2) =>
+          handleHubResult(await ninjaHubRef.current!.playNightCard(cardId, t1, t2))
+        }
+        onPassNightStep={async () => handleHubResult(await ninjaHubRef.current!.passNightStep())}
+        onResolveShinobiDecision={async (kill) =>
+          handleHubResult(await ninjaHubRef.current!.resolveShinobiDecision(kill))
+        }
+        onStartNextRound={async () => handleHubResult(await ninjaHubRef.current!.startNextRound())}
+        onRestartGame={async () => handleHubResult(await ninjaHubRef.current!.restartGame())}
+        onLeaveRoom={handleLeaveRoom}
+      />
+    );
+  }
 
   // UNO! Views
   if (unoState) {

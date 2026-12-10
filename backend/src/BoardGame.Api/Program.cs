@@ -5,6 +5,7 @@ using BoardGame.Api.Persistence;
 using BoardGame.Api.Services;
 using BoardGame.Engine;
 using BoardGame.Engine.Bang;
+using BoardGame.Engine.Ninja;
 using BoardGame.Engine.Uno;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -60,12 +61,14 @@ if (!string.IsNullOrWhiteSpace(databaseUrl))
     builder.Services.AddSingleton<IRoomSnapshotStore>(_ => new PostgresRoomSnapshotStore(databaseUrl));
     builder.Services.AddSingleton<IBangSnapshotStore>(_ => new PostgresBangSnapshotStore(databaseUrl));
     builder.Services.AddSingleton<IUnoSnapshotStore>(_ => new PostgresUnoSnapshotStore(databaseUrl));
+    builder.Services.AddSingleton<INinjaSnapshotStore>(_ => new PostgresNinjaSnapshotStore(databaseUrl));
 }
 else
 {
     builder.Services.AddSingleton<IRoomSnapshotStore, InMemoryRoomSnapshotStore>();
     builder.Services.AddSingleton<IBangSnapshotStore, InMemoryBangSnapshotStore>();
     builder.Services.AddSingleton<IUnoSnapshotStore, InMemoryUnoSnapshotStore>();
+    builder.Services.AddSingleton<INinjaSnapshotStore, InMemoryNinjaSnapshotStore>();
 }
 
 builder.Services.AddSingleton<IRandomProvider, SystemRandomProvider>();
@@ -75,6 +78,8 @@ builder.Services.AddSingleton<BangEngine>();
 builder.Services.AddSingleton<BangRoomManager>();
 builder.Services.AddSingleton<UnoEngine>();
 builder.Services.AddSingleton<UnoRoomManager>();
+builder.Services.AddSingleton<NinjaEngine>();
+builder.Services.AddSingleton<NinjaRoomManager>();
 builder.Services.AddHostedService<RoomCleanupBackgroundService>();
 
 var app = builder.Build();
@@ -82,11 +87,13 @@ var app = builder.Build();
 var snapshotStore = app.Services.GetRequiredService<IRoomSnapshotStore>();
 var bangSnapshotStore = app.Services.GetRequiredService<IBangSnapshotStore>();
 var unoSnapshotStore = app.Services.GetRequiredService<IUnoSnapshotStore>();
+var ninjaSnapshotStore = app.Services.GetRequiredService<INinjaSnapshotStore>();
 try
 {
     await snapshotStore.InitializeAsync();
     await bangSnapshotStore.InitializeAsync();
     await unoSnapshotStore.InitializeAsync();
+    await ninjaSnapshotStore.InitializeAsync();
     app.Logger.LogInformation("Snapshot persistence initialized using provider: {Provider}", snapshotStore.ProviderName);
 }
 catch (Exception ex)
@@ -106,7 +113,7 @@ app.MapGet("/health", (IRoomSnapshotStore store) => Results.Ok(new
 {
     status = "ok",
     service = "BoardGame.Api",
-    games = new[] { EngineDescriptor.ExplodingKittens.GameCode, "bang", "uno" },
+    games = new[] { EngineDescriptor.ExplodingKittens.GameCode, "bang", "uno", "ninja" },
     game = EngineDescriptor.ExplodingKittens.GameCode,
     storage = store.ProviderName,
     timestampUtc = DateTimeOffset.UtcNow
@@ -177,5 +184,27 @@ app.MapPost("/api/uno/rooms/{roomCode}/join", async (
 });
 
 app.MapHub<UnoHub>("/hubs/uno");
+
+app.MapPost("/api/ninja/rooms", async (CreateRoomRequest request, NinjaRoomManager roomManager, CancellationToken ct) =>
+{
+    var (auth, error) = await roomManager.CreateRoomAsync(request.DisplayName, ct);
+    return error is not null
+        ? Results.BadRequest(new { error })
+        : Results.Ok(auth);
+});
+
+app.MapPost("/api/ninja/rooms/{roomCode}/join", async (
+    string roomCode,
+    JoinRoomRequest request,
+    NinjaRoomManager roomManager,
+    CancellationToken ct) =>
+{
+    var (auth, error) = await roomManager.JoinRoomAsync(roomCode, request.DisplayName, ct);
+    return error is not null
+        ? Results.BadRequest(new { error })
+        : Results.Ok(auth);
+});
+
+app.MapHub<NinjaHub>("/hubs/ninja");
 
 app.Run();

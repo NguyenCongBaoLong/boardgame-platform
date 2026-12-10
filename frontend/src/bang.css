@@ -9,6 +9,10 @@
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
 }
 
+.rules-four-cols {
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)) !important;
+}
+
 .game-choice-card {
   appearance: none;
   border: 2.5px solid #2b1e16;

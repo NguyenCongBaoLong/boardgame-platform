@@ -1,0 +1,357 @@
+/* ===== Night of the Ninja — Japanese Moonlit Indigo & Crimson Theme ===== */
+.nj-theme-bg {
+  background: radial-gradient(circle at top, #1e1b4b 0%, #090d1f 75%);
+}
+
+.nj-shell {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 0.65rem 0.75rem 1rem;
+  background: radial-gradient(circle at top, #1e1b4b 0%, #090d1f 80%);
+  color: #f8fafc;
+}
+
+.nj-frame {
+  width: 100%;
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.nj-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.nj-step-pill {
+  background: rgba(30, 41, 59, 0.85);
+  color: #94a3b8;
+  border: 1.5px solid #475569;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.nj-step-pill.is-active {
+  background: #facc15;
+  color: #18181b;
+  border-color: #18181b;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.45);
+}
+
+/* My Secret House Card */
+.nj-my-house {
+  border-radius: 14px;
+  border: 2.5px solid #facc15;
+  padding: 0.65rem 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.nj-my-house.tone-lotus {
+  background: linear-gradient(135deg, #1d4ed8, #1e3a8a);
+}
+
+.nj-my-house.tone-crane {
+  background: linear-gradient(135deg, #b91c1c, #7f1d1d);
+}
+
+.nj-my-house.tone-ronin {
+  background: linear-gradient(135deg, #a16207, #713f12);
+}
+
+.nj-my-house-label {
+  font-size: 0.72rem;
+  color: #e2e8f0;
+  font-weight: 700;
+}
+
+.nj-my-house-value {
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 2px;
+}
+
+.nj-rank-badge {
+  background: #fef08a;
+  color: #18181b;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 0.76rem;
+  font-weight: 900;
+}
+
+.nj-my-house-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.nj-honor-pill {
+  background: rgba(15, 23, 42, 0.7);
+  border: 1.5px solid #facc15;
+  color: #fef08a;
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  font-weight: 900;
+  font-size: 0.85rem;
+}
+
+/* Players Grid */
+.nj-players-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.5rem;
+}
+
+.nj-player-card {
+  background: rgba(30, 41, 59, 0.92);
+  border: 2px solid #475569;
+  border-radius: 13px;
+  padding: 0.55rem 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.nj-player-card.is-active {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35);
+}
+
+.nj-player-card.is-killed {
+  opacity: 0.62;
+  border-color: #ef4444;
+}
+
+.nj-player-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  font-size: 0.86rem;
+}
+
+.nj-honor-mini {
+  color: #fde047;
+  font-weight: 900;
+  font-size: 0.78rem;
+}
+
+.nj-player-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: #cbd5e1;
+}
+
+.nj-draft-tag {
+  font-weight: 800;
+  color: #fde047;
+}
+
+.nj-house-chip,
+.nj-intel-chip {
+  border-radius: 8px;
+  padding: 2px 7px;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.nj-house-chip.tone-lotus,
+.nj-intel-chip.tone-lotus {
+  background: rgba(37, 99, 235, 0.35);
+  border: 1px solid #60a5fa;
+  color: #bfdbfe;
+}
+
+.nj-house-chip.tone-crane,
+.nj-intel-chip.tone-crane {
+  background: rgba(220, 38, 38, 0.35);
+  border: 1px solid #f87171;
+  color: #fecaca;
+}
+
+.nj-house-chip.tone-ronin,
+.nj-intel-chip.tone-ronin {
+  background: rgba(202, 138, 4, 0.35);
+  border: 1px solid #facc15;
+  color: #fef08a;
+}
+
+/* Center Arena */
+.nj-arena {
+  background: rgba(15, 23, 42, 0.88);
+  border: 2px solid #475569;
+  border-radius: 16px;
+  padding: 1rem;
+}
+
+.nj-draft-box h2,
+.nj-dawn-box h2 {
+  margin: 0 0 0.65rem;
+  font-size: 1.05rem;
+  color: #fef08a;
+}
+
+.nj-dawn-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.7rem;
+}
+
+.nj-night-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.nj-night-status p {
+  margin: 0.2rem 0 0;
+  font-size: 0.86rem;
+  color: #cbd5e1;
+}
+
+.nj-wait-text {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 0.88rem;
+}
+
+/* Hand & Ninja Cards */
+.nj-hand-box {
+  background: rgba(15, 23, 42, 0.82);
+  border: 2px solid #334155;
+  border-radius: 16px;
+  padding: 0.85rem 1rem;
+}
+
+.nj-hand-box h3 {
+  margin: 0 0 0.65rem;
+  font-size: 0.92rem;
+  color: #e2e8f0;
+}
+
+.nj-cards-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7rem;
+}
+
+.nj-card {
+  width: 142px;
+  min-height: 172px;
+  border-radius: 14px;
+  border: 2.5px solid #475569;
+  background: #1e293b;
+  color: #f8fafc;
+  padding: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.38rem;
+  cursor: pointer;
+  transition: transform 130ms ease, box-shadow 130ms ease;
+}
+
+.nj-card.is-playable {
+  border-color: #facc15;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.38);
+}
+
+.nj-card.is-playable:hover:not(:disabled) {
+  transform: translateY(-5px);
+}
+
+.nj-card.tone-info {
+  background: linear-gradient(180deg, #1e3a8a, #0f172a);
+}
+
+.nj-card.tone-trick {
+  background: linear-gradient(180deg, #6b21a8, #1e1b4b);
+}
+
+.nj-card.tone-kill {
+  background: linear-gradient(180deg, #991b1b, #270909);
+}
+
+.nj-card.tone-passive {
+  background: linear-gradient(180deg, #0f766e, #042f2e);
+}
+
+.nj-card-top {
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.nj-phase-badge {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+
+.nj-card-icon {
+  font-size: 2.1rem;
+  line-height: 1;
+}
+
+.nj-card-title {
+  font-size: 0.88rem;
+  font-weight: 900;
+}
+
+.nj-card-desc {
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  line-height: 1.25;
+}
+
+.nj-shinobi-reveal {
+  border-radius: 12px;
+  padding: 0.85rem;
+  text-align: center;
+  font-size: 1.05rem;
+  color: #ffffff;
+}
+
+.nj-shinobi-reveal.tone-lotus {
+  background: #1d4ed8;
+}
+
+.nj-shinobi-reveal.tone-crane {
+  background: #b91c1c;
+}
+
+.nj-shinobi-reveal.tone-ronin {
+  background: #a16207;
+}
+
+.nj-shinobi-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.nj-selected-swap {
+  background: #16a34a !important;
+}

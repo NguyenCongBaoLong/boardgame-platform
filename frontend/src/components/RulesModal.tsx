@@ -9,12 +9,14 @@ interface RulesModalProps {
 type EkTab = 'basics' | 'cards' | 'controls';
 type BangTab = 'roles' | 'turn' | 'cards' | 'characters';
 type UnoTab = 'basics' | 'cards';
+type NinjaTab = 'basics' | 'cards';
 
 export function RulesModal({ initialGame, onClose }: RulesModalProps) {
   const [game, setGame] = useState<GameKind>(initialGame);
   const [ekTab, setEkTab] = useState<EkTab>('basics');
   const [bangTab, setBangTab] = useState<BangTab>('roles');
   const [unoTab, setUnoTab] = useState<UnoTab>('basics');
+  const [ninjaTab, setNinjaTab] = useState<NinjaTab>('basics');
 
   return (
     <div className="ek-modal-backdrop" onClick={onClose}>
@@ -33,7 +35,7 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
         </header>
 
         {/* Game Switcher */}
-        <div className="rules-game-switch rules-three-cols" role="tablist">
+        <div className="rules-game-switch rules-four-cols" role="tablist">
           <button
             type="button"
             role="tab"
@@ -60,6 +62,15 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
             onClick={() => setGame('uno')}
           >
             🎨 UNO!
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={game === 'ninja'}
+            className={`rules-game-btn${game === 'ninja' ? ' is-active' : ''}`}
+            onClick={() => setGame('ninja')}
+          >
+            🥷 Ninja
           </button>
         </div>
 
@@ -119,7 +130,7 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
               8 Nhân vật
             </button>
           </div>
-        ) : (
+        ) : game === 'uno' ? (
           <div className="rules-subtabs">
             <button
               type="button"
@@ -134,6 +145,23 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
               onClick={() => setUnoTab('cards')}
             >
               Lá bài đặc biệt
+            </button>
+          </div>
+        ) : (
+          <div className="rules-subtabs">
+            <button
+              type="button"
+              className={`rules-subtab${ninjaTab === 'basics' ? ' is-active' : ''}`}
+              onClick={() => setNinjaTab('basics')}
+            >
+              Gia tộc & Tính điểm
+            </button>
+            <button
+              type="button"
+              className={`rules-subtab${ninjaTab === 'cards' ? ' is-active' : ''}`}
+              onClick={() => setNinjaTab('cards')}
+            >
+              5 Pha Đêm & Lá đặc biệt
             </button>
           </div>
         )}
@@ -436,6 +464,43 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>+2 (Draw Two):</strong> Ép người kế tiếp rút 2 lá — <strong>hỗ trợ chồng +2 cộng dồn</strong> (+2 → +4 → +6...)!</li>
                 <li><strong>🎨 Đổi màu (Wild):</strong> Đánh bất kỳ lúc nào và chọn 1 trong 4 màu mới.</li>
                 <li><strong>+4 (Wild Draw Four):</strong> Chọn màu mới, ép người kế tiếp rút ngay 4 lá và mất lượt!</li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'ninja' && ninjaTab === 'basics' && (
+            <div className="rules-section">
+              <h3>🏯 Gia tộc & Mục tiêu (4–11 người chơi)</h3>
+              <ul>
+                <li>
+                  Mỗi vòng chia bí mật <strong>🌸 Gia tộc Sen (Lotus)</strong> đấu với{' '}
+                  <strong>🦢 Gia tộc Hạc (Crane)</strong> (Rank 1–5, số càng nhỏ cấp càng cao). Số
+                  người lẻ có thêm <strong>⚔️ Ronin</strong> trung lập.
+                </li>
+                <li>
+                  <strong>Draft 2 bước:</strong> Chia 3 lá Ninja → giữ 1, chuyền 2 → giữ 1, bỏ 1
+                  (mỗi người cầm 2 lá bước vào Đêm).
+                </li>
+                <li>
+                  <strong>Bình minh & Tính điểm:</strong> Gia tộc nào có người sống sót mang{' '}
+                  <strong>Rank nhỏ nhất</strong> sẽ thắng vòng — <strong>cả gia tộc</strong> (kể cả
+                  người đã chết) đều nhận Token Danh dự (2–4đ). Ronin sống sót cũng nhận Token! Ai
+                  đạt <strong>10 🏆</strong> đầu tiên thắng cả trận.
+                </li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'ninja' && ninjaTab === 'cards' && (
+            <div className="rules-section">
+              <h3>🌙 5 Pha Đêm (chạy tuần tự 1 → 5)</h3>
+              <ul className="rules-list-cards">
+                <li><strong>1. 🕵️ Spy:</strong> Xem bí mật Gia tộc của 1 người (lưu vào sổ tay tình báo riêng của bạn).</li>
+                <li><strong>2. 🔮 Mystic:</strong> Xem bí mật Gia tộc & 1 lá bài Ninja của 1 người.</li>
+                <li><strong>3. 🎭 Trickster:</strong> <em>Shapeshifter</em> tráo Gia tộc 2 người; <em>Troublemaker</em> ép 1 người lật công khai Gia tộc.</li>
+                <li><strong>4. 🗡️ Blind Assassin:</strong> Ám sát mù 1 người (cẩn thận giết nhầm đồng đội!).</li>
+                <li><strong>5. 🥷 Shinobi:</strong> Soi Gia tộc 1 người rồi quyết định <strong>Giết hoặc Tha</strong> ngay tại chỗ!</li>
+                <li><strong>🛡️ Mirror Monk / 🩸 Martyr / 🧠 Mastermind:</strong> Tự phản đòn giết ngược sát thủ, nhận Token khi hy sinh, hoặc giúp phe thắng vòng nếu sống tới Bình minh!</li>
               </ul>
             </div>
           )}
