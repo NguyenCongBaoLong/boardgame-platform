@@ -99,6 +99,15 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
           >
             💎 Splendor
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={game === 'skull'}
+            className={`rules-game-btn${game === 'skull' ? ' is-active' : ''}`}
+            onClick={() => setGame('skull')}
+          >
+            💀 Skull
+          </button>
         </div>
 
         {/* Sub-tabs */}
@@ -628,6 +637,32 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>Giới hạn 10 viên đá:</strong> Cuối lượt nếu giữ quá 10 viên phải trả bớt về đúng 10.</li>
                 <li><strong>Quý tộc (+3 điểm):</strong> Tự động ghé thăm cuối lượt khi bạn đủ số lượng thẻ Bonus yêu cầu (tối đa 1 Quý tộc/lượt).</li>
                 <li><strong>Vòng cuối công bằng:</strong> Khi có người chạm <strong>≥ 15 điểm</strong>, chơi hết vòng đó để mọi người có cùng số lượt. Ai cao điểm nhất thắng (bằng điểm thì ai mua ít thẻ hơn thắng!).</li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'skull' && (
+            <div className="rules-section">
+              <h3>💀 Luật chơi Skull (3–6 người chơi)</h3>
+              <p>
+                Mỗi người chơi sở hữu <strong>4 thẻ tròn</strong>: <strong>3 🌸 Hoa Hồng</strong> và{' '}
+                <strong>1 💀 Đầu Lâu</strong>. Mục tiêu là thắng <strong>2 lần thử thách</strong>{' '}
+                (hoặc trở thành người sống sót cuối cùng)!
+              </p>
+
+              <h3>🔄 4 Bước trong mỗi vòng</h3>
+              <ol>
+                <li><strong>🌹 Đặt mở màn:</strong> Tất cả người chơi cùng úp bí mật 1 thẻ xuống chồng của mình.</li>
+                <li><strong>🎯 Đặt thêm hoặc Cược:</strong> Đến lượt, bạn chọn <strong>úp thêm 1 thẻ</strong> vào chồng của mình, HOẶC <strong>Cược</strong> số bông Hoa bạn tự tin lật được mà không dính Đầu Lâu!</li>
+                <li><strong>🔥 Đấu giá:</strong> Khi đã có người cược, lần lượt mọi người phải <strong>Tăng mức cược</strong> hoặc <strong>Bỏ cược (Pass)</strong>. Người giữ mức cược cao nhất trở thành người thử thách.</li>
+                <li><strong>⚔️ Lật thẻ:</strong> Người thử thách <strong>BẮT BUỘC phải lật hết chồng thẻ của chính mình trước</strong> (từ trên xuống), sau đó mới được chọn lật lá trên cùng của người khác.</li>
+              </ol>
+
+              <h3>🏆 Thắng / Thua thử thách</h3>
+              <ul className="rules-list-cards">
+                <li><strong>🌸 Lật đủ số Hoa đã cược:</strong> Ghi <strong>+1 điểm 🌹</strong>! Đủ <strong>2 điểm</strong> → <strong>THẮNG NGAY</strong>!</li>
+                <li><strong>💀 Lật trúng Đầu Lâu đối thủ:</strong> Mất ngẫu nhiên <strong>1 thẻ vĩnh viễn</strong>!</li>
+                <li><strong>💀 Tự lật trúng Đầu Lâu của chính mình:</strong> Bạn được tự chọn bỏ 1 thẻ (Hoa hoặc Đầu Lâu). Mất hết cả 4 thẻ sẽ bị loại khỏi ván đấu!</li>
               </ul>
             </div>
           )}

@@ -8,7 +8,8 @@ export type GameKind =
   | 'ninja'
   | 'nana'
   | 'avalon'
-  | 'splendor';
+  | 'splendor'
+  | 'skull';
 
 export interface StoredGameSession extends RoomAuthSession {
   gameType: GameKind;
@@ -52,7 +53,9 @@ export async function createRoom(
               ? '/api/avalon/rooms'
               : gameType === 'splendor'
                 ? '/api/splendor/rooms'
-                : '/api/rooms';
+                : gameType === 'skull'
+                  ? '/api/skull/rooms'
+                  : '/api/rooms';
   const response = await fetch(`${getApiBaseUrl()}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -86,7 +89,9 @@ export async function joinRoom(
               ? `/api/avalon/rooms/${encodeURIComponent(normalizedCode)}/join`
               : gameType === 'splendor'
                 ? `/api/splendor/rooms/${encodeURIComponent(normalizedCode)}/join`
-                : `/api/rooms/${encodeURIComponent(normalizedCode)}/join`;
+                : gameType === 'skull'
+                  ? `/api/skull/rooms/${encodeURIComponent(normalizedCode)}/join`
+                  : `/api/rooms/${encodeURIComponent(normalizedCode)}/join`;
 
   const response = await fetch(`${getApiBaseUrl()}${path}`, {
     method: 'POST',
