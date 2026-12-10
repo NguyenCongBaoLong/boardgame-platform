@@ -40,8 +40,25 @@ public enum SideEffectsCardKind
     Relapse,
     GroupTherapy,
     SwitchMeds,
-    Rehab
+    Rehab,
+    Misdiagnosis
 }
+
+public sealed class SideEffectsTradeOffer
+{
+    public string Id { get; set; } = string.Empty;
+    public string FromPlayerId { get; set; } = string.Empty;
+    public string ToPlayerId { get; set; } = string.Empty;
+    public string OfferedCardId { get; set; } = string.Empty;
+}
+
+public sealed record SideEffectsTradeOfferDto(
+    string Id,
+    string FromPlayerId,
+    string FromPlayerName,
+    string ToPlayerId,
+    string ToPlayerName,
+    SideEffectsCard OfferedCard);
 
 public sealed record SideEffectsCard(
     string Id,
@@ -92,6 +109,7 @@ public sealed class SideEffectsRoomState
 
     public List<SideEffectsCard> DrawPile { get; set; } = [];
     public List<SideEffectsCard> DiscardPile { get; set; } = [];
+    public List<SideEffectsTradeOffer> PendingTrades { get; set; } = [];
 
     public string? WinnerPlayerId { get; set; }
     public string? WinSummary { get; set; }
@@ -130,6 +148,8 @@ public sealed record SideEffectsPlayerViewDto(
     int DiscardPileCount,
     IReadOnlyList<SideEffectsCard> MyHand,
     IReadOnlyList<SideEffectsPlayerPublicDto> Players,
+    IReadOnlyList<SideEffectsTradeOfferDto> IncomingTrades,
+    IReadOnlyList<SideEffectsTradeOfferDto> OutgoingTrades,
     string? WinnerPlayerId,
     string? WinSummary,
     IReadOnlyList<string> ActionLog);

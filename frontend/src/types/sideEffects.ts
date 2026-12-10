@@ -18,7 +18,17 @@ export type SideEffectsCardKind =
   | 'Relapse'
   | 'GroupTherapy'
   | 'SwitchMeds'
-  | 'Rehab';
+  | 'Rehab'
+  | 'Misdiagnosis';
+
+export interface SideEffectsTradeOfferDto {
+  id: string;
+  fromPlayerId: string;
+  fromPlayerName: string;
+  toPlayerId: string;
+  toPlayerName: string;
+  offeredCard: SideEffectsCard;
+}
 
 export interface SideEffectsCard {
   id: string;
@@ -64,6 +74,8 @@ export interface SideEffectsPlayerViewState {
   discardPileCount: number;
   myHand: SideEffectsCard[];
   players: SideEffectsPlayerPublicDto[];
+  incomingTrades: SideEffectsTradeOfferDto[];
+  outgoingTrades: SideEffectsTradeOfferDto[];
   winnerPlayerId: string | null;
   winSummary: string | null;
   actionLog: string[];
@@ -92,4 +104,5 @@ export const ACTION_DESC: Record<SideEffectsCardKind, string> = {
   GroupTherapy: 'Rút thêm ngay 2 lá bài từ chồng rút.',
   SwitchMeds: 'Lấy trộm ngẫu nhiên 1 lá bài từ tay 1 đối thủ.',
   Rehab: 'Xoá hoàn toàn 1 hội chứng ĐÃ uống thuốc của bạn cùng tác dụng phụ của nó!',
+  Misdiagnosis: 'Hoán đổi 1 hội chứng chưa trị của bạn với 1 hội chứng chưa trị của đối thủ!',
 };

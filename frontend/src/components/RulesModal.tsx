@@ -688,7 +688,8 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
               <h3>🔄 Trong lượt của bạn</h3>
               <ol>
                 <li><strong>Rút bài:</strong> Đầu lượt hệ thống tự rút sẵn cho bạn <strong>2 lá</strong>.</li>
-                <li><strong>Đánh tối đa 2 lá bài:</strong> Chọn uống Thuốc, dùng Trị Liệu, gán Tác dụng phụ lên đối thủ hoặc đánh Biến cố (hoặc bấm Kết thúc lượt sớm).</li>
+                <li><strong>Đánh tối đa 2 lá bài:</strong> Chọn uống Thuốc, dùng Trị Liệu, gán Tác dụng phụ lên đối thủ, đánh Biến cố, hoặc <strong>🔄 Đổi 1 lá trên tay lấy 1 lá mới từ chồng rút</strong> (tốn 1 lượt đánh).</li>
+                <li><strong>🤝 Đổi bài tự do (ngoài lượt):</strong> Bất cứ lúc nào cũng có thể gửi lời mời đổi bài 1-1 với người chơi thật khác (kết hợp Mic/Chat để thương lượng!).</li>
                 <li><strong>Bỏ bài dư:</strong> Cuối lượt chỉ được giữ tối đa <strong>6 lá</strong> trên tay.</li>
               </ol>
 
@@ -697,7 +698,7 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>💊 Thuốc (Drug):</strong> Trị 1 hội chứng của bạn, nhưng sẽ để lộ danh sách <strong>☣️ Tác dụng phụ</strong> trên bảng tâm lý.</li>
                 <li><strong>☣️ Hội chứng (Disorder):</strong> Đánh lên đối thủ đang dùng thuốc có Tác dụng phụ trùng khớp để gán thêm bệnh mới lên họ!</li>
                 <li><strong>🛋️ Trị Liệu Tâm Lý (Therapy):</strong> Chữa dứt điểm &amp; xoá sạch 1 hội chứng mà không để lại tác dụng phụ.</li>
-                <li><strong>⚡ Biến cố:</strong> <em>Quá Liều</em> (gỡ thuốc đối thủ), <em>Tái Phát</em> (gỡ thuốc + ép bỏ bài), <em>Đổi Đơn Thuốc</em> (trộm bài), <em>Thanh Lọc</em> (xoá sạch bệnh đã uống thuốc &amp; tác dụng phụ), <em>Trị Liệu Nhóm</em> (+2 lá).</li>
+                <li><strong>⚡ Biến cố:</strong> <em>Quá Liều</em> (gỡ thuốc đối thủ), <em>Tái Phát</em> (gỡ thuốc + ép bỏ bài), <em>Đổi Đơn Thuốc</em> (trộm bài), <em>Chẩn Đoán Nhầm</em> (hoán đổi bệnh chưa trị với đối thủ), <em>Thanh Lọc</em> (xoá sạch bệnh đã uống thuốc &amp; tác dụng phụ), <em>Trị Liệu Nhóm</em> (+2 lá).</li>
               </ul>
             </div>
           )}

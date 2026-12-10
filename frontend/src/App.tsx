@@ -435,6 +435,22 @@ export function App() {
               onDiscardCard={async (cardId) =>
                 handleHubResult(await sideEffectsHubRef.current!.discardCard(cardId))
               }
+              onCycleCard={async (cardId) =>
+                handleHubResult(await sideEffectsHubRef.current!.cycleCard(cardId))
+              }
+              onProposeTrade={async (toPlayerId, offeredCardId) =>
+                handleHubResult(
+                  await sideEffectsHubRef.current!.proposeTrade(toPlayerId, offeredCardId)
+                )
+              }
+              onAcceptTrade={async (tradeId, returnCardId) =>
+                handleHubResult(
+                  await sideEffectsHubRef.current!.acceptTrade(tradeId, returnCardId)
+                )
+              }
+              onDeclineTrade={async (tradeId) =>
+                handleHubResult(await sideEffectsHubRef.current!.declineTrade(tradeId))
+              }
               onRestartGame={async () =>
                 handleHubResult(await sideEffectsHubRef.current!.restartGame())
               }

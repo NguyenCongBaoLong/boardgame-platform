@@ -6,6 +6,7 @@ import {
   type DisorderKind,
   type SideEffectsCard,
   type SideEffectsPlayerViewState,
+  type SideEffectsTradeOfferDto,
 } from '../types/sideEffects';
 import '../sideEffects.css';
 
@@ -20,6 +21,10 @@ interface SideEffectsTableProps {
   ) => Promise<void>;
   onEndTurn: () => Promise<void>;
   onDiscardCard: (cardId: string) => Promise<void>;
+  onCycleCard: (cardId: string) => Promise<void>;
+  onProposeTrade: (toPlayerId: string, offeredCardId: string) => Promise<void>;
+  onAcceptTrade: (tradeId: string, returnCardId: string) => Promise<void>;
+  onDeclineTrade: (tradeId: string) => Promise<void>;
   onRestartGame: () => Promise<void>;
   onLeaveRoom: () => void;
 }
@@ -31,14 +36,23 @@ export function SideEffectsTable({
   onPlayCard,
   onEndTurn,
   onDiscardCard,
+  onCycleCard,
+  onProposeTrade,
+  onAcceptTrade,
+  onDeclineTrade,
   onRestartGame,
   onLeaveRoom,
 }: SideEffectsTableProps) {
   const [selectedCard, setSelectedCard] = useState<SideEffectsCard | null>(null);
+  const [showTradeComposer, setShowTradeComposer] = useState(false);
+  const [tradeTargetId, setTradeTargetId] = useState<string>('');
+  const [tradeCardId, setTradeCardId] = useState<string>('');
+  const [acceptingTrade, setAcceptingTrade] = useState<SideEffectsTradeOfferDto | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [showLog, setShowLog] = useState(false);
 
   const me = state.players.find((p) => p.id === state.viewerPlayerId);
+  const humanOpponents = state.players.filter((p) => p.id !== state.viewerPlayerId && !p.isBot);
   const isHost = Boolean(me?.isHost);
   const canPlay = state.isMyTurn && state.phase === 'PlayerTurn' && state.playsRemaining > 0;
   const currentPlayerName =
@@ -151,6 +165,27 @@ export function SideEffectsTable({
           });
         }
       }
+    } else if (selectedCard.kind === 'Misdiagnosis') {
+      const myUntreated = me.psyche.find((s) => !s.isTreated);
+      if (myUntreated) {
+        for (const opp of opponents) {
+          for (const slot of opp.psyche) {
+            if (
+              !slot.isTreated &&
+              !me.psyche.some((ms) => ms.disorder === slot.disorder) &&
+              !opp.psyche.some((os) => os.disorder === myUntreated.disorder)
+            ) {
+              const oppMeta = DISORDER_META[slot.disorder];
+              const myMeta = DISORDER_META[myUntreated.disorder];
+              options.push({
+                label: `🔀 Đổi ${myMeta.icon}${myMeta.name} của bạn lấy ${oppMeta.icon}${oppMeta.name} của ${opp.displayName}`,
+                targetPlayerId: opp.id,
+                targetDisorder: slot.disorder,
+              });
+            }
+          }
+        }
+      }
     }
 
     return (
@@ -166,7 +201,7 @@ export function SideEffectsTable({
 
           {options.length === 0 ? (
             <div className="se-no-targets">
-              ⚠️ Hiện không có mục tiêu hợp lệ nào cho lá bài này.
+              ⚠️ Hiện không có mục tiêu hợp lệ nào để đánh lá này.
             </div>
           ) : (
             <div className="se-target-list">
@@ -186,6 +221,17 @@ export function SideEffectsTable({
               ))}
             </div>
           )}
+
+          <button
+            type="button"
+            className="se-btn-ghost se-cycle-btn"
+            onClick={async () => {
+              await onCycleCard(selectedCard.id);
+              setSelectedCard(null);
+            }}
+          >
+            🔄 Bỏ lá này &amp; rút 1 lá mới (tốn 1 lượt đánh)
+          </button>
         </div>
       </div>
     );
@@ -253,6 +299,48 @@ export function SideEffectsTable({
 
         {errorMessage && <div className="se-error-banner">⚠️ {errorMessage}</div>}
 
+        {/* Incoming & Outgoing Trade Offers */}
+        {state.incomingTrades.map((trade) => (
+          <section key={trade.id} className="se-trade-banner incoming">
+            <div>
+              <strong>🤝 {trade.fromPlayerName} muốn đổi bài với bạn!</strong> Họ đề nghị đưa lá{' '}
+              <span className="se-trade-card-pill">{trade.offeredCard.name}</span>
+            </div>
+            <div className="se-trade-actions">
+              <button
+                type="button"
+                className="se-btn-accent"
+                onClick={() => setAcceptingTrade(trade)}
+              >
+                ✅ Chọn 1 lá để đổi lại
+              </button>
+              <button
+                type="button"
+                className="se-btn-ghost danger"
+                onClick={() => void onDeclineTrade(trade.id)}
+              >
+                ❌ Từ chối
+              </button>
+            </div>
+          </section>
+        ))}
+
+        {state.outgoingTrades.map((trade) => (
+          <section key={trade.id} className="se-trade-banner outgoing">
+            <span>
+              ⏳ Đã gửi lời mời đổi lá <strong>{trade.offeredCard.name}</strong> cho{' '}
+              <strong>{trade.toPlayerName}</strong>...
+            </span>
+            <button
+              type="button"
+              className="se-btn-ghost"
+              onClick={() => void onDeclineTrade(trade.id)}
+            >
+              Huỷ lời mời
+            </button>
+          </section>
+        ))}
+
         {/* Players & Their Psyches */}
         <section className="se-players-grid">
           {state.players.map((p) => {
@@ -319,6 +407,19 @@ export function SideEffectsTable({
               🃏 Bài trên tay bạn ({state.myHand.length} lá
               {state.phase === 'DiscardExcess' && state.isMyTurn ? ' — bấm lá để bỏ!' : ''})
             </h3>
+            {state.phase !== 'GameOver' && humanOpponents.length > 0 && state.myHand.length > 0 && (
+              <button
+                type="button"
+                className="se-btn-accent"
+                onClick={() => {
+                  setTradeTargetId(humanOpponents[0].id);
+                  setTradeCardId(state.myHand[0].id);
+                  setShowTradeComposer(true);
+                }}
+              >
+                🤝 Đổi bài với người khác
+              </button>
+            )}
           </div>
           <div className="se-hand-grid">
             {state.myHand.map((card) => (
@@ -382,6 +483,102 @@ export function SideEffectsTable({
       </main>
 
       {renderTargetModal()}
+
+      {/* Propose Trade Modal */}
+      {showTradeComposer && (
+        <div className="se-modal-backdrop" onClick={() => setShowTradeComposer(false)}>
+          <div className="se-modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="se-modal-head">
+              <h3>🤝 Đề nghị đổi bài 1-1</h3>
+              <button
+                type="button"
+                className="se-btn-ghost"
+                onClick={() => setShowTradeComposer(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <label className="se-field-label">
+              Chọn người chơi muốn đổi:
+              <select
+                className="se-select"
+                value={tradeTargetId}
+                onChange={(e) => setTradeTargetId(e.target.value)}
+              >
+                {humanOpponents.map((opp) => (
+                  <option key={opp.id} value={opp.id}>
+                    {opp.displayName} (đang cầm {opp.handCount} lá)
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="se-field-label">
+              Chọn lá bài trên tay bạn muốn đưa:
+              <select
+                className="se-select"
+                value={tradeCardId}
+                onChange={(e) => setTradeCardId(e.target.value)}
+              >
+                {state.myHand.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.kind})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="se-btn-primary"
+              disabled={!tradeTargetId || !tradeCardId}
+              onClick={async () => {
+                await onProposeTrade(tradeTargetId, tradeCardId);
+                setShowTradeComposer(false);
+              }}
+            >
+              📨 Gửi lời mời đổi bài
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Accept Trade Modal */}
+      {acceptingTrade && (
+        <div className="se-modal-backdrop" onClick={() => setAcceptingTrade(null)}>
+          <div className="se-modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="se-modal-head">
+              <h3>🤝 Chấp nhận đổi với {acceptingTrade.fromPlayerName}</h3>
+              <button
+                type="button"
+                className="se-btn-ghost"
+                onClick={() => setAcceptingTrade(null)}
+              >
+                ✕
+              </button>
+            </div>
+            <p className="se-modal-desc">
+              Bạn sẽ nhận: <strong>{acceptingTrade.offeredCard.name}</strong>. Chọn 1 lá trên tay
+              bạn để trao lại:
+            </p>
+            <div className="se-target-list">
+              {state.myHand.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="se-target-btn"
+                  onClick={async () => {
+                    await onAcceptTrade(acceptingTrade.id, c.id);
+                    setAcceptingTrade(null);
+                  }}
+                >
+                  <strong>{c.name}</strong>
+                  <small>{ACTION_DESC[c.kind]}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {showRules && <RulesModal initialGame="side-effects" onClose={() => setShowRules(false)} />}
     </div>
   );

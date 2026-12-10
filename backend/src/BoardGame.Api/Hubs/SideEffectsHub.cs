@@ -50,6 +50,26 @@ public sealed class SideEffectsHub : Hub
             Context.ConnectionId,
             (state, playerId) => SideEffectsEngine.DiscardCard(state, playerId, cardId));
 
+    public Task<HubActionResult> CycleCard(string cardId) =>
+        _roomManager.ExecuteCommandAsync(
+            Context.ConnectionId,
+            (state, playerId) => SideEffectsEngine.CycleCard(state, playerId, cardId));
+
+    public Task<HubActionResult> ProposeTrade(string toPlayerId, string offeredCardId) =>
+        _roomManager.ExecuteCommandAsync(
+            Context.ConnectionId,
+            (state, playerId) => SideEffectsEngine.ProposeTrade(state, playerId, toPlayerId, offeredCardId));
+
+    public Task<HubActionResult> AcceptTrade(string tradeId, string returnCardId) =>
+        _roomManager.ExecuteCommandAsync(
+            Context.ConnectionId,
+            (state, playerId) => SideEffectsEngine.AcceptTrade(state, playerId, tradeId, returnCardId));
+
+    public Task<HubActionResult> DeclineTrade(string tradeId) =>
+        _roomManager.ExecuteCommandAsync(
+            Context.ConnectionId,
+            (state, playerId) => SideEffectsEngine.DeclineTrade(state, playerId, tradeId));
+
     public Task<HubActionResult> RestartGame() =>
         _roomManager.ExecuteCommandAsync(
             Context.ConnectionId,

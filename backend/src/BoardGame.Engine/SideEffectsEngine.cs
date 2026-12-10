@@ -150,6 +150,7 @@ public static class SideEffectsEngine
         state.DrawPile = [.. otherCards, .. disorders];
         Shuffle(state.DrawPile, rng);
         state.DiscardPile = [];
+        state.PendingTrades = [];
 
         // Deal 4 starting hand cards to each player
         foreach (var p in state.Players)
@@ -358,7 +359,40 @@ public static class SideEffectsEngine
                 AppendLog(state, $"🌿 {player.DisplayName} dùng Thanh Lọc xoá hoàn toàn {GetDisorderName(treatedSlot.Disorder)} cùng tác dụng phụ!");
                 break;
             }
+
+            case SideEffectsCardKind.Misdiagnosis:
+            {
+                var target = state.Players.FirstOrDefault(p => p.Id == targetPlayerId && p.Id != player.Id);
+                if (target is null)
+                    return SideEffectsActionResult.Fail("Hãy chọn 1 đối thủ để Chẩn Đoán Nhầm (hoán đổi hội chứng).");
+
+                var mySlot = player.Psyche.FirstOrDefault(s => !s.IsTreated);
+                if (mySlot is null)
+                    return SideEffectsActionResult.Fail("Bạn không có hội chứng chưa trị nào để đổi.");
+
+                var oppSlot = targetDisorder.HasValue
+                    ? target.Psyche.FirstOrDefault(s => s.Disorder == targetDisorder.Value && !s.IsTreated)
+                    : target.Psyche.FirstOrDefault(s => !s.IsTreated && player.Psyche.All(ms => ms.Disorder != s.Disorder));
+                if (oppSlot is null)
+                    return SideEffectsActionResult.Fail($"{target.DisplayName} không có hội chứng chưa trị phù hợp để đổi.");
+
+                if (player.Psyche.Any(s => s.Disorder == oppSlot.Disorder))
+                    return SideEffectsActionResult.Fail($"Bạn đã có sẵn {GetDisorderName(oppSlot.Disorder)} rồi.");
+                if (target.Psyche.Any(s => s.Disorder == mySlot.Disorder))
+                    return SideEffectsActionResult.Fail($"{target.DisplayName} đã có sẵn {GetDisorderName(mySlot.Disorder)} rồi.");
+
+                player.Hand.Remove(card);
+                state.DiscardPile.Add(card);
+
+                (mySlot.Disorder, oppSlot.Disorder) = (oppSlot.Disorder, mySlot.Disorder);
+                (mySlot.DisorderCardId, oppSlot.DisorderCardId) = (oppSlot.DisorderCardId, mySlot.DisorderCardId);
+
+                AppendLog(state, $"🔀 {player.DisplayName} đánh Chẩn Đoán Nhầm! Đổi {GetDisorderName(oppSlot.Disorder)} lấy {GetDisorderName(mySlot.Disorder)} với {target.DisplayName}!");
+                break;
+            }
         }
+
+        PruneStaleTrades(state);
 
         // Immediate victory check: 0 untreated disorders left!
         if (player.UntreatedCount == 0)
@@ -407,6 +441,7 @@ public static class SideEffectsEngine
 
         player.Hand.Remove(card);
         state.DiscardPile.Add(card);
+        PruneStaleTrades(state);
 
         if (player.Hand.Count <= MaxHandSize)
         {
@@ -414,6 +449,142 @@ public static class SideEffectsEngine
         }
 
         return SideEffectsActionResult.Ok();
+    }
+
+    public static SideEffectsActionResult CycleCard(
+        SideEffectsRoomState state,
+        string playerId,
+        string cardId,
+        Random? rng = null)
+    {
+        if (state.Phase != SideEffectsPhase.PlayerTurn)
+            return SideEffectsActionResult.Fail("Hiện không ở giai đoạn đánh bài.");
+
+        var player = state.Players[state.CurrentPlayerIndex];
+        if (player.Id != playerId)
+            return SideEffectsActionResult.Fail($"Chưa tới lượt bạn (đang là lượt của {player.DisplayName}).");
+        if (state.PlaysRemaining <= 0)
+            return SideEffectsActionResult.Fail("Bạn đã hết lượt hành động trong turn này.");
+
+        var card = player.Hand.FirstOrDefault(c => c.Id == cardId);
+        if (card is null)
+            return SideEffectsActionResult.Fail("Không tìm thấy lá bài này trên tay bạn.");
+
+        rng ??= Random.Shared;
+        player.Hand.Remove(card);
+        state.DiscardPile.Add(card);
+        DrawCards(state, player, 1, rng);
+        PruneStaleTrades(state);
+
+        AppendLog(state, $"🔄 {player.DisplayName} đổi 1 lá trên tay lấy 1 lá mới từ chồng rút.");
+
+        state.PlaysRemaining--;
+        if (state.PlaysRemaining <= 0)
+        {
+            FinishPlayPhase(state, player, rng);
+        }
+
+        return SideEffectsActionResult.Ok();
+    }
+
+    public static SideEffectsActionResult ProposeTrade(
+        SideEffectsRoomState state,
+        string fromPlayerId,
+        string toPlayerId,
+        string offeredCardId)
+    {
+        if (state.Phase is SideEffectsPhase.WaitingForPlayers or SideEffectsPhase.GameOver)
+            return SideEffectsActionResult.Fail("Chỉ được đổi bài khi ván đấu đang diễn ra.");
+        if (fromPlayerId == toPlayerId)
+            return SideEffectsActionResult.Fail("Không thể tự đổi bài với chính mình.");
+
+        var fromPlayer = state.Players.FirstOrDefault(p => p.Id == fromPlayerId);
+        var toPlayer = state.Players.FirstOrDefault(p => p.Id == toPlayerId);
+        if (fromPlayer is null || toPlayer is null)
+            return SideEffectsActionResult.Fail("Người chơi không hợp lệ.");
+        if (toPlayer.IsBot)
+            return SideEffectsActionResult.Fail("Không thể thương lượng đổi bài với Máy (chỉ đổi với người chơi thật).");
+        if (toPlayer.Hand.Count == 0)
+            return SideEffectsActionResult.Fail($"{toPlayer.DisplayName} không còn bài trên tay để đổi.");
+
+        var offered = fromPlayer.Hand.FirstOrDefault(c => c.Id == offeredCardId);
+        if (offered is null)
+            return SideEffectsActionResult.Fail("Lá bài đề nghị đổi không có trên tay bạn.");
+
+        // Replace any existing offer from same sender to same recipient
+        state.PendingTrades.RemoveAll(t => t.FromPlayerId == fromPlayerId && t.ToPlayerId == toPlayerId);
+
+        state.PendingTrades.Add(new SideEffectsTradeOffer
+        {
+            Id = $"tr-{Guid.NewGuid():N}"[..10],
+            FromPlayerId = fromPlayerId,
+            ToPlayerId = toPlayerId,
+            OfferedCardId = offeredCardId
+        });
+
+        AppendLog(state, $"🤝 {fromPlayer.DisplayName} gửi lời mời đổi bài cho {toPlayer.DisplayName}.");
+        return SideEffectsActionResult.Ok();
+    }
+
+    public static SideEffectsActionResult AcceptTrade(
+        SideEffectsRoomState state,
+        string accepterId,
+        string tradeId,
+        string returnCardId)
+    {
+        if (state.Phase is SideEffectsPhase.WaitingForPlayers or SideEffectsPhase.GameOver)
+            return SideEffectsActionResult.Fail("Ván đấu đã kết thúc.");
+
+        PruneStaleTrades(state);
+        var trade = state.PendingTrades.FirstOrDefault(t => t.Id == tradeId && t.ToPlayerId == accepterId);
+        if (trade is null)
+            return SideEffectsActionResult.Fail("Lời mời đổi bài không còn hiệu lực.");
+
+        var fromPlayer = state.Players.FirstOrDefault(p => p.Id == trade.FromPlayerId);
+        var toPlayer = state.Players.FirstOrDefault(p => p.Id == trade.ToPlayerId);
+        if (fromPlayer is null || toPlayer is null)
+            return SideEffectsActionResult.Fail("Người chơi không hợp lệ.");
+
+        var offeredCard = fromPlayer.Hand.FirstOrDefault(c => c.Id == trade.OfferedCardId);
+        var returnCard = toPlayer.Hand.FirstOrDefault(c => c.Id == returnCardId);
+        if (offeredCard is null || returnCard is null)
+            return SideEffectsActionResult.Fail("Một trong hai lá bài không còn trên tay.");
+
+        // Atomic 1-for-1 swap!
+        fromPlayer.Hand.Remove(offeredCard);
+        toPlayer.Hand.Remove(returnCard);
+        fromPlayer.Hand.Add(returnCard);
+        toPlayer.Hand.Add(offeredCard);
+
+        state.PendingTrades.Remove(trade);
+        PruneStaleTrades(state);
+
+        AppendLog(state, $"🤝 {fromPlayer.DisplayName} và {toPlayer.DisplayName} đã ĐỔI BÀI thành công!");
+        return SideEffectsActionResult.Ok();
+    }
+
+    public static SideEffectsActionResult DeclineTrade(SideEffectsRoomState state, string playerId, string tradeId)
+    {
+        var trade = state.PendingTrades.FirstOrDefault(t =>
+            t.Id == tradeId && (t.ToPlayerId == playerId || t.FromPlayerId == playerId));
+        if (trade is null)
+            return SideEffectsActionResult.Fail("Không tìm thấy lời mời đổi bài.");
+
+        state.PendingTrades.Remove(trade);
+        var actor = state.Players.FirstOrDefault(p => p.Id == playerId)?.DisplayName ?? "Người chơi";
+        AppendLog(state, $"❌ {actor} đã huỷ/từ chối lời mời đổi bài.");
+        return SideEffectsActionResult.Ok();
+    }
+
+    private static void PruneStaleTrades(SideEffectsRoomState state)
+    {
+        state.PendingTrades.RemoveAll(t =>
+        {
+            var from = state.Players.FirstOrDefault(p => p.Id == t.FromPlayerId);
+            var to = state.Players.FirstOrDefault(p => p.Id == t.ToPlayerId);
+            return from is null || to is null || to.Hand.Count == 0 ||
+                   from.Hand.All(c => c.Id != t.OfferedCardId);
+        });
     }
 
     public static SideEffectsPlayerViewDto ToPlayerView(SideEffectsRoomState state, string viewerId)
@@ -442,6 +613,29 @@ public static class SideEffectsEngine
             ? Math.Max(0, viewer.Hand.Count - MaxHandSize)
             : 0;
 
+        SideEffectsTradeOfferDto? MapTrade(SideEffectsTradeOffer t)
+        {
+            var from = state.Players.FirstOrDefault(p => p.Id == t.FromPlayerId);
+            var to = state.Players.FirstOrDefault(p => p.Id == t.ToPlayerId);
+            var card = from?.Hand.FirstOrDefault(c => c.Id == t.OfferedCardId);
+            if (from is null || to is null || card is null) return null;
+            return new SideEffectsTradeOfferDto(t.Id, from.Id, from.DisplayName, to.Id, to.DisplayName, card);
+        }
+
+        var incomingTrades = state.PendingTrades
+            .Where(t => t.ToPlayerId == viewerId)
+            .Select(MapTrade)
+            .Where(dto => dto is not null)
+            .Cast<SideEffectsTradeOfferDto>()
+            .ToList();
+
+        var outgoingTrades = state.PendingTrades
+            .Where(t => t.FromPlayerId == viewerId)
+            .Select(MapTrade)
+            .Where(dto => dto is not null)
+            .Cast<SideEffectsTradeOfferDto>()
+            .ToList();
+
         return new SideEffectsPlayerViewDto(
             state.RoomCode,
             state.Phase,
@@ -455,6 +649,8 @@ public static class SideEffectsEngine
             state.DiscardPile.Count,
             viewer is not null ? viewer.Hand.ToList() : [],
             playersDto,
+            incomingTrades,
+            outgoingTrades,
             state.WinnerPlayerId,
             state.WinSummary,
             state.ActionLog.TakeLast(40).ToList());
@@ -662,6 +858,8 @@ public static class SideEffectsEngine
             deck.Add(new SideEffectsCard($"se-act-{id++}", SideEffectsCardKind.SwitchMeds, "Đổi Đơn Thuốc", null, [], false, []));
         for (var i = 0; i < 3; i++)
             deck.Add(new SideEffectsCard($"se-act-{id++}", SideEffectsCardKind.Rehab, "Thanh Lọc", null, [], false, []));
+        for (var i = 0; i < 3; i++)
+            deck.Add(new SideEffectsCard($"se-act-{id++}", SideEffectsCardKind.Misdiagnosis, "Chẩn Đoán Nhầm", null, [], false, []));
 
         return deck;
     }

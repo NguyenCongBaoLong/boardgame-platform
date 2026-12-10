@@ -125,4 +125,43 @@ public class SideEffectsEngineTests
         Assert.Equal(SideEffectsPhase.GameOver, state.Phase);
         Assert.NotNull(state.WinnerPlayerId);
     }
+
+    [Fact]
+    public void TradeOffer_CycleCard_AndMisdiagnosis_WorkEndToEnd()
+    {
+        var state = CreateStartedRoom(2, seed: 33);
+        var p1 = state.Players[0];
+        var p2 = state.Players[1];
+
+        var p1Card = p1.Hand[0];
+        var p2Card = p2.Hand[0];
+
+        // Player 2 (even out of turn!) proposes a trade to Player 1
+        Assert.True(SideEffectsEngine.ProposeTrade(state, "p2", "p1", p2Card.Id).IsOk);
+        var p1View = SideEffectsEngine.ToPlayerView(state, "p1");
+        Assert.Single(p1View.IncomingTrades);
+        var tradeId = p1View.IncomingTrades[0].Id;
+
+        // Player 1 accepts and swaps p1Card <-> p2Card
+        Assert.True(SideEffectsEngine.AcceptTrade(state, "p1", tradeId, p1Card.Id).IsOk);
+        Assert.Contains(p1.Hand, c => c.Id == p2Card.Id);
+        Assert.Contains(p2.Hand, c => c.Id == p1Card.Id);
+
+        // Player 1 cycles 1 card with the draw pile (costs 1 play)
+        var handBefore = p1.Hand.Count;
+        var playsBefore = state.PlaysRemaining;
+        Assert.True(SideEffectsEngine.CycleCard(state, "p1", p1.Hand[0].Id).IsOk);
+        Assert.Equal(handBefore, p1.Hand.Count);
+        Assert.Equal(playsBefore - 1, state.PlaysRemaining);
+
+        // Misdiagnosis swaps 1 untreated disorder between p1 and p2
+        p1.Psyche = [new PsycheSlot { DisorderCardId = "m1", Disorder = DisorderKind.Anxiety }];
+        p2.Psyche = [new PsycheSlot { DisorderCardId = "m2", Disorder = DisorderKind.Amnesia }];
+        var mis = new SideEffectsCard("mis-1", SideEffectsCardKind.Misdiagnosis, "Chẩn Đoán Nhầm", null, [], false, []);
+        p1.Hand.Add(mis);
+
+        Assert.True(SideEffectsEngine.PlayCard(state, "p1", "mis-1", "p2", DisorderKind.Amnesia).IsOk);
+        Assert.Equal(DisorderKind.Amnesia, p1.Psyche[0].Disorder);
+        Assert.Equal(DisorderKind.Anxiety, p2.Psyche[0].Disorder);
+    }
 }

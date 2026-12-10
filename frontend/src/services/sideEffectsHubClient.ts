@@ -103,6 +103,22 @@ export class SideEffectsHubClient {
     return this.invoke('DiscardCard', cardId);
   }
 
+  cycleCard(cardId: string): Promise<HubActionResult> {
+    return this.invoke('CycleCard', cardId);
+  }
+
+  proposeTrade(toPlayerId: string, offeredCardId: string): Promise<HubActionResult> {
+    return this.invoke('ProposeTrade', toPlayerId, offeredCardId);
+  }
+
+  acceptTrade(tradeId: string, returnCardId: string): Promise<HubActionResult> {
+    return this.invoke('AcceptTrade', tradeId, returnCardId);
+  }
+
+  declineTrade(tradeId: string): Promise<HubActionResult> {
+    return this.invoke('DeclineTrade', tradeId);
+  }
+
   restartGame(): Promise<HubActionResult> {
     return this.invoke('RestartGame');
   }

@@ -558,3 +558,76 @@
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
 }
+
+.se-hand-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.se-hand-head h3 {
+  margin: 0;
+}
+
+.se-trade-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+}
+
+.se-trade-banner.incoming {
+  background: rgba(16, 185, 129, 0.2);
+  border: 1.5px solid rgba(52, 211, 153, 0.65);
+  color: #d1fae5;
+}
+
+.se-trade-banner.outgoing {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: #fef3c7;
+}
+
+.se-trade-card-pill {
+  background: rgba(255, 255, 255, 0.16);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 900;
+}
+
+.se-trade-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.se-cycle-btn {
+  width: 100%;
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+}
+
+.se-field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.se-select {
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  border-radius: 10px;
+  padding: 9px 10px;
+  font-size: 0.9rem;
+}
