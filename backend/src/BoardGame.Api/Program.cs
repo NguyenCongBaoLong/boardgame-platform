@@ -7,6 +7,13 @@ using BoardGame.Engine;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var port = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(port) &&
+    string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+
 const string corsPolicyName = "AllowedOriginsPolicy";
 
 var allowedOriginsRaw = builder.Configuration["ALLOWED_ORIGINS"]
