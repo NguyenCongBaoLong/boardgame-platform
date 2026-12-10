@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { BangTable } from './components/BangTable';
+import { BangWaitingRoom } from './components/BangWaitingRoom';
 import { GameTable } from './components/GameTable';
 import { LobbyScreen } from './components/LobbyScreen';
 import { WaitingRoom } from './components/WaitingRoom';
+import { BangHubClient } from './services/bangHubClient';
 import { GameHubClient } from './services/gameHubClient';
 import {
   clearRoomSession,
@@ -9,66 +12,93 @@ import {
   joinRoom,
   loadRoomSession,
   saveRoomSession,
+  type GameKind,
+  type StoredGameSession,
 } from './services/roomApi';
-import type { HubActionResult, PlayerViewState, RoomAuthSession } from './types/game';
+import type { BangPlayerViewState } from './types/bang';
+import type { HubActionResult, PlayerViewState } from './types/game';
 import './App.css';
+import './bang.css';
 
 export function App() {
-  const hubRef = useRef<GameHubClient | null>(null);
-  const [gameState, setGameState] = useState<PlayerViewState | null>(null);
+  const ekHubRef = useRef<GameHubClient | null>(null);
+  const bangHubRef = useRef<BangHubClient | null>(null);
+
+  const [ekState, setEkState] = useState<PlayerViewState | null>(null);
+  const [bangState, setBangState] = useState<BangPlayerViewState | null>(null);
   const [signalRConnected, setSignalRConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  if (!hubRef.current) {
-    hubRef.current = new GameHubClient();
-  }
+  if (!ekHubRef.current) ekHubRef.current = new GameHubClient();
+  if (!bangHubRef.current) bangHubRef.current = new BangHubClient();
 
-  const connectWithSession = useCallback(async (session: RoomAuthSession) => {
+  const connectWithSession = useCallback(async (session: StoredGameSession) => {
     setBusy(true);
     setErrorMessage(null);
     try {
-      const result = await hubRef.current!.connect(
-        session,
-        (nextState) => {
-          setGameState(nextState);
-          setErrorMessage(null);
-        },
-        (connected) => setSignalRConnected(connected)
-      );
+      await ekHubRef.current!.disconnect();
+      await bangHubRef.current!.disconnect();
+      setEkState(null);
+      setBangState(null);
 
-      if (!result.ok) {
-        clearRoomSession();
-        setGameState(null);
-        setErrorMessage(result.error ?? 'Không thể kết nối vào phòng.');
-        await hubRef.current!.disconnect();
+      if (session.gameType === 'bang') {
+        const result = await bangHubRef.current!.connect(
+          session,
+          (nextState) => {
+            setBangState(nextState);
+            setErrorMessage(null);
+          },
+          (connected) => setSignalRConnected(connected)
+        );
+        if (!result.ok) {
+          clearRoomSession();
+          setBangState(null);
+          setErrorMessage(result.error ?? 'Không thể kết nối vào phòng BANG!.');
+          await bangHubRef.current!.disconnect();
+        }
+      } else {
+        const result = await ekHubRef.current!.connect(
+          session,
+          (nextState) => {
+            setEkState(nextState);
+            setErrorMessage(null);
+          },
+          (connected) => setSignalRConnected(connected)
+        );
+        if (!result.ok) {
+          clearRoomSession();
+          setEkState(null);
+          setErrorMessage(result.error ?? 'Không thể kết nối vào phòng.');
+          await ekHubRef.current!.disconnect();
+        }
       }
     } catch (error) {
-      const msg = error instanceof Error ? error.message : 'Lỗi kết nối SignalR.';
-      setErrorMessage(msg);
+      setErrorMessage(error instanceof Error ? error.message : 'Lỗi kết nối SignalR.');
       clearRoomSession();
-      setGameState(null);
+      setEkState(null);
+      setBangState(null);
     } finally {
       setBusy(false);
     }
   }, []);
 
-  // Auto-reconnect on tab refresh if session exists in sessionStorage
   useEffect(() => {
     const saved = loadRoomSession();
     if (saved) {
       void connectWithSession(saved);
     }
     return () => {
-      void hubRef.current?.disconnect();
+      void ekHubRef.current?.disconnect();
+      void bangHubRef.current?.disconnect();
     };
   }, [connectWithSession]);
 
-  const handleCreateRoom = async (displayName: string) => {
+  const handleCreateRoom = async (displayName: string, gameType: GameKind) => {
     setBusy(true);
     setErrorMessage(null);
     try {
-      const session = await createRoom(displayName);
+      const session = await createRoom(displayName, gameType);
       saveRoomSession(session);
       await connectWithSession(session);
     } catch (error) {
@@ -77,11 +107,11 @@ export function App() {
     }
   };
 
-  const handleJoinRoom = async (roomCode: string, displayName: string) => {
+  const handleJoinRoom = async (roomCode: string, displayName: string, gameType: GameKind) => {
     setBusy(true);
     setErrorMessage(null);
     try {
-      const session = await joinRoom(roomCode, displayName);
+      const session = await joinRoom(roomCode, displayName, gameType);
       saveRoomSession(session);
       await connectWithSession(session);
     } catch (error) {
@@ -92,8 +122,10 @@ export function App() {
 
   const handleLeaveRoom = async () => {
     clearRoomSession();
-    await hubRef.current?.disconnect();
-    setGameState(null);
+    await ekHubRef.current?.disconnect();
+    await bangHubRef.current?.disconnect();
+    setEkState(null);
+    setBangState(null);
     setSignalRConnected(false);
     setErrorMessage(null);
   };
@@ -106,55 +138,102 @@ export function App() {
     }
   };
 
-  if (!gameState) {
+  // BANG! Views
+  if (bangState) {
+    if (bangState.phase === 'WaitingForPlayers') {
+      return (
+        <BangWaitingRoom
+          state={bangState}
+          signalRConnected={signalRConnected}
+          errorMessage={errorMessage}
+          onStartGame={async () => handleHubResult(await bangHubRef.current!.startGame())}
+          onLeaveRoom={handleLeaveRoom}
+        />
+      );
+    }
+
     return (
-      <LobbyScreen
-        busy={busy}
+      <BangTable
+        state={bangState}
+        signalRConnected={signalRConnected}
         errorMessage={errorMessage}
-        onCreateRoom={handleCreateRoom}
-        onJoinRoom={handleJoinRoom}
+        onPlayCard={async (cardId, targetId, eqId) =>
+          handleHubResult(await bangHubRef.current!.playCard(cardId, targetId, eqId))
+        }
+        onRespondUseBarrel={async () =>
+          handleHubResult(await bangHubRef.current!.respondUseBarrel())
+        }
+        onRespondPlayCard={async (cardId) =>
+          handleHubResult(await bangHubRef.current!.respondPlayCard(cardId))
+        }
+        onRespondTakeHit={async () => handleHubResult(await bangHubRef.current!.respondTakeHit())}
+        onPickGeneralStoreCard={async (cardId) =>
+          handleHubResult(await bangHubRef.current!.pickGeneralStoreCard(cardId))
+        }
+        onEndTurn={async () => handleHubResult(await bangHubRef.current!.endTurn())}
+        onDiscardCard={async (cardId) =>
+          handleHubResult(await bangHubRef.current!.discardCard(cardId))
+        }
+        onRestartGame={async () => handleHubResult(await bangHubRef.current!.restartGame())}
+        onLeaveRoom={handleLeaveRoom}
       />
     );
   }
 
-  if (gameState.phase === 'WaitingForPlayers') {
+  // Exploding Kittens Views
+  if (ekState) {
+    if (ekState.phase === 'WaitingForPlayers') {
+      return (
+        <WaitingRoom
+          state={ekState}
+          signalRConnected={signalRConnected}
+          errorMessage={errorMessage}
+          onStartGame={async () => handleHubResult(await ekHubRef.current!.startGame())}
+          onLeaveRoom={handleLeaveRoom}
+        />
+      );
+    }
+
     return (
-      <WaitingRoom
-        state={gameState}
+      <GameTable
+        state={ekState}
         signalRConnected={signalRConnected}
         errorMessage={errorMessage}
-        onStartGame={async () => handleHubResult(await hubRef.current!.startGame())}
+        onPlayCards={async (cardIds) =>
+          handleHubResult(await ekHubRef.current!.playCards(cardIds))
+        }
+        onDrawCard={async () => handleHubResult(await ekHubRef.current!.drawCard())}
+        onPlayNope={async (nopeCardId) =>
+          handleHubResult(await ekHubRef.current!.playNope(nopeCardId))
+        }
+        onPassNope={async () => handleHubResult(await ekHubRef.current!.passNope())}
+        onSelectTarget={async (targetId) =>
+          handleHubResult(await ekHubRef.current!.selectTarget(targetId))
+        }
+        onGiveFavorCard={async (cardId) =>
+          handleHubResult(await ekHubRef.current!.giveFavorCard(cardId))
+        }
+        onResolveThreeOfAKind={async (targetId, cardType) =>
+          handleHubResult(await ekHubRef.current!.resolveThreeOfAKind(targetId, cardType))
+        }
+        onPickDiscardCard={async (cardId) =>
+          handleHubResult(await ekHubRef.current!.pickDiscardCard(cardId))
+        }
+        onReinsertBomb={async (idx) =>
+          handleHubResult(await ekHubRef.current!.reinsertExplodingKitten(idx))
+        }
+        onRestartGame={async () => handleHubResult(await ekHubRef.current!.restartGame())}
         onLeaveRoom={handleLeaveRoom}
       />
     );
   }
 
   return (
-    <GameTable
-      state={gameState}
-      signalRConnected={signalRConnected}
+    <LobbyScreen
+      busy={busy}
       errorMessage={errorMessage}
-      onPlayCards={async (cardIds) => handleHubResult(await hubRef.current!.playCards(cardIds))}
-      onDrawCard={async () => handleHubResult(await hubRef.current!.drawCard())}
-      onPlayNope={async (nopeCardId) => handleHubResult(await hubRef.current!.playNope(nopeCardId))}
-      onPassNope={async () => handleHubResult(await hubRef.current!.passNope())}
-      onSelectTarget={async (targetId) =>
-        handleHubResult(await hubRef.current!.selectTarget(targetId))
-      }
-      onGiveFavorCard={async (cardId) =>
-        handleHubResult(await hubRef.current!.giveFavorCard(cardId))
-      }
-      onResolveThreeOfAKind={async (targetId, cardType) =>
-        handleHubResult(await hubRef.current!.resolveThreeOfAKind(targetId, cardType))
-      }
-      onPickDiscardCard={async (cardId) =>
-        handleHubResult(await hubRef.current!.pickDiscardCard(cardId))
-      }
-      onReinsertBomb={async (idx) =>
-        handleHubResult(await hubRef.current!.reinsertExplodingKitten(idx))
-      }
-      onRestartGame={async () => handleHubResult(await hubRef.current!.restartGame())}
-      onLeaveRoom={handleLeaveRoom}
+      onCreateRoom={handleCreateRoom}
+      onJoinRoom={handleJoinRoom}
     />
   );
 }

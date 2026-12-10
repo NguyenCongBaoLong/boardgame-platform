@@ -4,6 +4,7 @@ using BoardGame.Api.Hubs;
 using BoardGame.Api.Persistence;
 using BoardGame.Api.Services;
 using BoardGame.Engine;
+using BoardGame.Engine.Bang;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -56,23 +57,29 @@ var databaseUrl = builder.Configuration["DATABASE_URL"]
 if (!string.IsNullOrWhiteSpace(databaseUrl))
 {
     builder.Services.AddSingleton<IRoomSnapshotStore>(_ => new PostgresRoomSnapshotStore(databaseUrl));
+    builder.Services.AddSingleton<IBangSnapshotStore>(_ => new PostgresBangSnapshotStore(databaseUrl));
 }
 else
 {
     builder.Services.AddSingleton<IRoomSnapshotStore, InMemoryRoomSnapshotStore>();
+    builder.Services.AddSingleton<IBangSnapshotStore, InMemoryBangSnapshotStore>();
 }
 
 builder.Services.AddSingleton<IRandomProvider, SystemRandomProvider>();
 builder.Services.AddSingleton<ExplodingKittensEngine>();
 builder.Services.AddSingleton<RoomManager>();
+builder.Services.AddSingleton<BangEngine>();
+builder.Services.AddSingleton<BangRoomManager>();
 builder.Services.AddHostedService<RoomCleanupBackgroundService>();
 
 var app = builder.Build();
 
 var snapshotStore = app.Services.GetRequiredService<IRoomSnapshotStore>();
+var bangSnapshotStore = app.Services.GetRequiredService<IBangSnapshotStore>();
 try
 {
     await snapshotStore.InitializeAsync();
+    await bangSnapshotStore.InitializeAsync();
     app.Logger.LogInformation("Snapshot persistence initialized using provider: {Provider}", snapshotStore.ProviderName);
 }
 catch (Exception ex)
@@ -92,6 +99,7 @@ app.MapGet("/health", (IRoomSnapshotStore store) => Results.Ok(new
 {
     status = "ok",
     service = "BoardGame.Api",
+    games = new[] { EngineDescriptor.ExplodingKittens.GameCode, "bang" },
     game = EngineDescriptor.ExplodingKittens.GameCode,
     storage = store.ProviderName,
     timestampUtc = DateTimeOffset.UtcNow
@@ -118,5 +126,27 @@ app.MapPost("/api/rooms/{roomCode}/join", async (
 });
 
 app.MapHub<GameHub>("/hubs/game");
+
+app.MapPost("/api/bang/rooms", async (CreateRoomRequest request, BangRoomManager roomManager, CancellationToken ct) =>
+{
+    var (auth, error) = await roomManager.CreateRoomAsync(request.DisplayName, ct);
+    return error is not null
+        ? Results.BadRequest(new { error })
+        : Results.Ok(auth);
+});
+
+app.MapPost("/api/bang/rooms/{roomCode}/join", async (
+    string roomCode,
+    JoinRoomRequest request,
+    BangRoomManager roomManager,
+    CancellationToken ct) =>
+{
+    var (auth, error) = await roomManager.JoinRoomAsync(roomCode, request.DisplayName, ct);
+    return error is not null
+        ? Results.BadRequest(new { error })
+        : Results.Ok(auth);
+});
+
+app.MapHub<BangHub>("/hubs/bang");
 
 app.Run();

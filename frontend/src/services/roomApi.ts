@@ -1,19 +1,24 @@
 import { getApiBaseUrl } from './healthApi';
 import type { RoomAuthSession } from '../types/game';
 
-const SESSION_STORAGE_KEY = 'bg_exploding_kittens_session_v1';
+export type GameKind = 'exploding-kittens' | 'bang';
 
-export function saveRoomSession(session: RoomAuthSession): void {
+export interface StoredGameSession extends RoomAuthSession {
+  gameType: GameKind;
+}
+
+const SESSION_STORAGE_KEY = 'bg_platform_session_v2';
+
+export function saveRoomSession(session: StoredGameSession): void {
   sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
 }
 
-export function loadRoomSession(): RoomAuthSession | null {
+export function loadRoomSession(): StoredGameSession | null {
   try {
     const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
-    if (!raw) {
-      return null;
-    }
-    return JSON.parse(raw) as RoomAuthSession;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredGameSession;
+    return { ...parsed, gameType: parsed.gameType ?? 'exploding-kittens' };
   } catch {
     return null;
   }
@@ -23,8 +28,12 @@ export function clearRoomSession(): void {
   sessionStorage.removeItem(SESSION_STORAGE_KEY);
 }
 
-export async function createRoom(displayName: string): Promise<RoomAuthSession> {
-  const response = await fetch(`${getApiBaseUrl()}/api/rooms`, {
+export async function createRoom(
+  displayName: string,
+  gameType: GameKind = 'exploding-kittens'
+): Promise<StoredGameSession> {
+  const path = gameType === 'bang' ? '/api/bang/rooms' : '/api/rooms';
+  const response = await fetch(`${getApiBaseUrl()}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ displayName }),
@@ -35,12 +44,21 @@ export async function createRoom(displayName: string): Promise<RoomAuthSession> 
     throw new Error(payload.error ?? `Không thể tạo phòng (HTTP ${response.status}).`);
   }
 
-  return payload;
+  return { ...payload, gameType };
 }
 
-export async function joinRoom(roomCode: string, displayName: string): Promise<RoomAuthSession> {
+export async function joinRoom(
+  roomCode: string,
+  displayName: string,
+  gameType: GameKind = 'exploding-kittens'
+): Promise<StoredGameSession> {
   const normalizedCode = roomCode.trim().toUpperCase();
-  const response = await fetch(`${getApiBaseUrl()}/api/rooms/${encodeURIComponent(normalizedCode)}/join`, {
+  const path =
+    gameType === 'bang'
+      ? `/api/bang/rooms/${encodeURIComponent(normalizedCode)}/join`
+      : `/api/rooms/${encodeURIComponent(normalizedCode)}/join`;
+
+  const response = await fetch(`${getApiBaseUrl()}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ displayName }),
@@ -51,5 +69,5 @@ export async function joinRoom(roomCode: string, displayName: string): Promise<R
     throw new Error(payload.error ?? `Không thể vào phòng (HTTP ${response.status}).`);
   }
 
-  return payload;
+  return { ...payload, gameType };
 }

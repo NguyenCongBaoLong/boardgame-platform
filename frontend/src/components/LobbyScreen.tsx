@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { checkBackendHealth, getApiBaseUrl, type HealthCheckResult } from '../services/healthApi';
+import type { GameKind } from '../services/roomApi';
 
 type ConnectionStatus = 'checking' | 'connected' | 'error';
 
 interface LobbyScreenProps {
   busy: boolean;
   errorMessage: string | null;
-  onCreateRoom: (displayName: string) => Promise<void>;
-  onJoinRoom: (roomCode: string, displayName: string) => Promise<void>;
+  onCreateRoom: (displayName: string, gameType: GameKind) => Promise<void>;
+  onJoinRoom: (roomCode: string, displayName: string, gameType: GameKind) => Promise<void>;
 }
 
 export function LobbyScreen({
@@ -21,6 +22,7 @@ export function LobbyScreen({
   const [healthError, setHealthError] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [roomCode, setRoomCode] = useState('');
+  const [selectedGame, setSelectedGame] = useState<GameKind>('exploding-kittens');
   const abortRef = useRef<AbortController | null>(null);
 
   const runHealthCheck = useCallback(async () => {
@@ -55,13 +57,13 @@ export function LobbyScreen({
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
     if (!displayName.trim() || busy) return;
-    await onCreateRoom(displayName.trim());
+    await onCreateRoom(displayName.trim(), selectedGame);
   };
 
   const handleJoin = async (e: FormEvent) => {
     e.preventDefault();
     if (!displayName.trim() || !roomCode.trim() || busy) return;
-    await onJoinRoom(roomCode.trim().toUpperCase(), displayName.trim());
+    await onJoinRoom(roomCode.trim().toUpperCase(), displayName.trim(), selectedGame);
   };
 
   const statusLabel =
@@ -76,11 +78,33 @@ export function LobbyScreen({
       <section className="lobby-card">
         <header className="lobby-header">
           <p className="eyebrow">Board Game Platform</p>
-          <h1>💣 Exploding Kittens (Mèo Nổ)</h1>
+          <h1>🎲 Chọn trò chơi & Vào phòng</h1>
           <p className="subtitle">
-            Tạo phòng mới hoặc nhập mã phòng để chơi Mèo Nổ thời gian thực (2–5 người chơi).
+            Chơi bài trực tuyến thời gian thực cùng bạn bè trên điện thoại và máy tính.
           </p>
         </header>
+
+        <div className="game-selector-grid" role="radiogroup" aria-label="Chọn trò chơi">
+          <button
+            type="button"
+            className={`game-choice-card${selectedGame === 'exploding-kittens' ? ' is-active' : ''}`}
+            onClick={() => setSelectedGame('exploding-kittens')}
+            aria-pressed={selectedGame === 'exploding-kittens'}
+          >
+            <span className="game-choice-title">💣 Exploding Kittens</span>
+            <span className="game-choice-meta">Mèo Nổ · 2–5 người chơi</span>
+          </button>
+
+          <button
+            type="button"
+            className={`game-choice-card${selectedGame === 'bang' ? ' is-active' : ''}`}
+            onClick={() => setSelectedGame('bang')}
+            aria-pressed={selectedGame === 'bang'}
+          >
+            <span className="game-choice-title">🤠 BANG!</span>
+            <span className="game-choice-meta">Cao bồi Miền Tây · 4–7 người · 8 nhân vật</span>
+          </button>
+        </div>
 
         <section className="health-panel" aria-live="polite">
           <div className="health-row">
