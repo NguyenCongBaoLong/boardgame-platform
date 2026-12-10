@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { LobbyScreen } from './components/LobbyScreen';
+import { AvalonHubClient } from './services/avalonHubClient';
 import { BangHubClient } from './services/bangHubClient';
 import { GameHubClient } from './services/gameHubClient';
 import { NanaHubClient } from './services/nanaHubClient';
@@ -14,6 +15,7 @@ import {
   type GameKind,
   type StoredGameSession,
 } from './services/roomApi';
+import type { AvalonPlayerViewState } from './types/avalon';
 import type { BangPlayerViewState } from './types/bang';
 import type { HubActionResult, PlayerViewState } from './types/game';
 import type { NanaPlayerViewState } from './types/nana';
@@ -52,6 +54,12 @@ const NanaWaitingRoom = lazy(() =>
 const NanaTable = lazy(() =>
   import('./components/NanaTable').then((m) => ({ default: m.NanaTable }))
 );
+const AvalonWaitingRoom = lazy(() =>
+  import('./components/AvalonWaitingRoom').then((m) => ({ default: m.AvalonWaitingRoom }))
+);
+const AvalonTable = lazy(() =>
+  import('./components/AvalonTable').then((m) => ({ default: m.AvalonTable }))
+);
 const RoomChatWidget = lazy(() =>
   import('./components/RoomChatWidget').then((m) => ({ default: m.RoomChatWidget }))
 );
@@ -66,12 +74,14 @@ export function App() {
   const unoHubRef = useRef<UnoHubClient | null>(null);
   const ninjaHubRef = useRef<NinjaHubClient | null>(null);
   const nanaHubRef = useRef<NanaHubClient | null>(null);
+  const avalonHubRef = useRef<AvalonHubClient | null>(null);
 
   const [ekState, setEkState] = useState<PlayerViewState | null>(null);
   const [bangState, setBangState] = useState<BangPlayerViewState | null>(null);
   const [unoState, setUnoState] = useState<UnoPlayerViewState | null>(null);
   const [ninjaState, setNinjaState] = useState<NinjaPlayerViewState | null>(null);
   const [nanaState, setNanaState] = useState<NanaPlayerViewState | null>(null);
+  const [avalonState, setAvalonState] = useState<AvalonPlayerViewState | null>(null);
   const [activeSession, setActiveSession] = useState<StoredGameSession | null>(null);
   const [signalRConnected, setSignalRConnected] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -82,6 +92,7 @@ export function App() {
   if (!unoHubRef.current) unoHubRef.current = new UnoHubClient();
   if (!ninjaHubRef.current) ninjaHubRef.current = new NinjaHubClient();
   if (!nanaHubRef.current) nanaHubRef.current = new NanaHubClient();
+  if (!avalonHubRef.current) avalonHubRef.current = new AvalonHubClient();
 
   const connectWithSession = useCallback(async (session: StoredGameSession) => {
     setBusy(true);
@@ -92,11 +103,13 @@ export function App() {
       await unoHubRef.current!.disconnect();
       await ninjaHubRef.current!.disconnect();
       await nanaHubRef.current!.disconnect();
+      await avalonHubRef.current!.disconnect();
       setEkState(null);
       setBangState(null);
       setUnoState(null);
       setNinjaState(null);
       setNanaState(null);
+      setAvalonState(null);
       setActiveSession(session);
 
       if (session.gameType === 'bang') {
@@ -163,6 +176,22 @@ export function App() {
           setErrorMessage(result.error ?? 'Không thể kết nối vào phòng Nana.');
           await nanaHubRef.current!.disconnect();
         }
+      } else if (session.gameType === 'avalon') {
+        const result = await avalonHubRef.current!.connect(
+          session,
+          (nextState) => {
+            setAvalonState(nextState);
+            setErrorMessage(null);
+          },
+          (connected) => setSignalRConnected(connected)
+        );
+        if (!result.ok) {
+          clearRoomSession();
+          setAvalonState(null);
+          setActiveSession(null);
+          setErrorMessage(result.error ?? 'Không thể kết nối vào phòng Avalon.');
+          await avalonHubRef.current!.disconnect();
+        }
       } else {
         const result = await ekHubRef.current!.connect(
           session,
@@ -188,6 +217,7 @@ export function App() {
       setUnoState(null);
       setNinjaState(null);
       setNanaState(null);
+      setAvalonState(null);
       setActiveSession(null);
     } finally {
       setBusy(false);
@@ -205,6 +235,7 @@ export function App() {
       void unoHubRef.current?.disconnect();
       void ninjaHubRef.current?.disconnect();
       void nanaHubRef.current?.disconnect();
+      void avalonHubRef.current?.disconnect();
     };
   }, [connectWithSession]);
 
@@ -241,11 +272,13 @@ export function App() {
     await unoHubRef.current?.disconnect();
     await ninjaHubRef.current?.disconnect();
     await nanaHubRef.current?.disconnect();
+    await avalonHubRef.current?.disconnect();
     setEkState(null);
     setBangState(null);
     setUnoState(null);
     setNinjaState(null);
     setNanaState(null);
+    setAvalonState(null);
     setActiveSession(null);
     setSignalRConnected(false);
     setErrorMessage(null);
@@ -268,6 +301,49 @@ export function App() {
       />
     </Suspense>
   ) : null;
+
+  if (avalonState) {
+    return (
+      <>
+        <Suspense fallback={<LoadingFallback />}>
+          {avalonState.phase === 'WaitingForPlayers' ? (
+            <AvalonWaitingRoom
+              state={avalonState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onStartGame={async () => handleHubResult(await avalonHubRef.current!.startGame())}
+              onAddBot={async () => handleHubResult(await avalonHubRef.current!.addBot())}
+              onRemoveBot={async (botId) =>
+                handleHubResult(await avalonHubRef.current!.removeBot(botId))
+              }
+              onLeaveRoom={handleLeaveRoom}
+            />
+          ) : (
+            <AvalonTable
+              state={avalonState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onProposeTeam={async (ids) =>
+                handleHubResult(await avalonHubRef.current!.proposeTeam(ids))
+              }
+              onSubmitTeamVote={async (approve) =>
+                handleHubResult(await avalonHubRef.current!.submitTeamVote(approve))
+              }
+              onSubmitQuestCard={async (success) =>
+                handleHubResult(await avalonHubRef.current!.submitQuestCard(success))
+              }
+              onAssassinate={async (targetId) =>
+                handleHubResult(await avalonHubRef.current!.assassinate(targetId))
+              }
+              onRestartGame={async () => handleHubResult(await avalonHubRef.current!.restartGame())}
+              onLeaveRoom={handleLeaveRoom}
+            />
+          )}
+        </Suspense>
+        {chatOverlay}
+      </>
+    );
+  }
 
   if (nanaState) {
     return (

@@ -89,6 +89,7 @@ builder.Services.AddSingleton<NinjaEngine>();
 builder.Services.AddSingleton<NinjaRoomManager>();
 builder.Services.AddSingleton<NanaEngine>();
 builder.Services.AddSingleton<NanaRoomManager>();
+builder.Services.AddSingleton<AvalonRoomManager>();
 builder.Services.AddHostedService<RoomCleanupBackgroundService>();
 
 var app = builder.Build();
@@ -239,6 +240,28 @@ app.MapPost("/api/nana/rooms/{roomCode}/join", async (
 });
 
 app.MapHub<NanaHub>("/hubs/nana");
+
+app.MapPost("/api/avalon/rooms", async (CreateRoomRequest request, AvalonRoomManager roomManager, CancellationToken ct) =>
+{
+    var (auth, error) = await roomManager.CreateRoomAsync(request.DisplayName, ct);
+    return error is not null
+        ? Results.BadRequest(new { error })
+        : Results.Ok(auth);
+});
+
+app.MapPost("/api/avalon/rooms/{roomCode}/join", async (
+    string roomCode,
+    JoinRoomRequest request,
+    AvalonRoomManager roomManager,
+    CancellationToken ct) =>
+{
+    var (auth, error) = await roomManager.JoinRoomAsync(roomCode, request.DisplayName, ct);
+    return error is not null
+        ? Results.BadRequest(new { error })
+        : Results.Ok(auth);
+});
+
+app.MapHub<AvalonHub>("/hubs/avalon");
 app.MapHub<RoomCommHub>("/hubs/comm");
 
 app.Run();

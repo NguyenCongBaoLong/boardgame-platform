@@ -81,6 +81,15 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
           >
             🍀 Nana
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={game === 'avalon'}
+            className={`rules-game-btn${game === 'avalon' ? ' is-active' : ''}`}
+            onClick={() => setGame('avalon')}
+          >
+            🏰 Avalon
+          </button>
         </div>
 
         {/* Sub-tabs */}
@@ -545,6 +554,46 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>🍀 Bộ 3 số 7:</strong> Gom được Trio số 7 là <strong>thắng ngay lập tức</strong>!</li>
                 <li><strong>🎯 Đủ 3 bộ Trio:</strong> Gom đủ 3 bộ 3 bất kỳ.</li>
                 <li><strong>✨ 2 bộ Trio kết nối thành 7:</strong> Tổng hoặc hiệu 2 bộ Trio của bạn bằng <strong>7</strong> (VD: <code>2 + 5 = 7</code>, <code>11 − 4 = 7</code>)!</li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'avalon' && (
+            <div className="rules-section">
+              <h3>🏰 Luật chơi The Resistance: Avalon (5–10 người)</h3>
+              <p>
+                Người chơi được chia bí mật thành 2 phe: <strong>🛡️ Phe Thiện (Arthur)</strong> và{' '}
+                <strong>😈 Phe Ác (Mordred)</strong>. Phe nào ghi đủ <strong>3/5 Nhiệm vụ</strong> trước sẽ tiến tới chiến thắng!
+              </p>
+
+              <h3>🔄 3 Bước trong mỗi Nhiệm vụ</h3>
+              <ol>
+                <li>
+                  <strong>👑 Chọn đội (Team Building):</strong> Đội trưởng chọn đúng số thành viên
+                  yêu cầu cho nhiệm vụ hiện tại.
+                </li>
+                <li>
+                  <strong>🗳️ Bỏ phiếu duyệt đội (Voting):</strong> Cả bàn bí mật bỏ phiếu{' '}
+                  <strong>✅ Đồng ý</strong> hoặc <strong>❌ Phản đối</strong>. Cần quá bán để đội
+                  được đi. Nếu <strong>5 lần đề cử liên tiếp bị từ chối</strong> → Phe Ác thắng ngay!
+                </li>
+                <li>
+                  <strong>⚔️ Thực hiện nhiệm vụ (Quest):</strong> Thành viên trong đội bí mật nộp
+                  thẻ <strong>🏆 Thành Công</strong> (phe Thiện chỉ được nộp Thành Công) hoặc{' '}
+                  <strong>💀 Phá Hoại</strong> (chỉ phe Ác mới được chọn). Chỉ cần{' '}
+                  <strong>1 lá Phá Hoại</strong> là nhiệm vụ thất bại (riêng{' '}
+                  <strong>Nhiệm vụ 4 từ 7+ người cần 2 lá Phá Hoại</strong>).
+                </li>
+              </ol>
+
+              <h3>🧙‍♂️ Các vai trò kinh điển & Ám Sát</h3>
+              <ul className="rules-list-cards">
+                <li><strong>🧙‍♂️ Merlin (Thiện):</strong> Thấy toàn bộ phe Ác (trừ Mordred). Phải dẫn dắt khéo léo để không lộ thân phận!</li>
+                <li><strong>🛡️ Percival (Thiện):</strong> Thấy 2 người là Merlin và Morgana nhưng không biết ai thật ai giả.</li>
+                <li><strong>🗡️ Sát Thủ (Ác):</strong> Nếu phe Thiện thắng 3 nhiệm vụ, Sát Thủ được chọn 1 người phe Thiện để <strong>Ám Sát</strong> — đoán trúng <strong>Merlin</strong> thì phe Ác lật kèo thắng ngược!</li>
+                <li><strong>🔮 Morgana (Ác):</strong> Giả dạng thành Merlin trong mắt Percival.</li>
+                <li><strong>👑 Mordred (Ác, 7+ người):</strong> Ẩn mình khỏi tầm nhìn của Merlin.</li>
+                <li><strong>🌑 Oberon (Ác, 10 người):</strong> Phe Ác đơn độc, không biết đồng đội và đồng đội cũng không biết mình.</li>
               </ul>
             </div>
           )}

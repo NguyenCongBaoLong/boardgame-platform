@@ -1,7 +1,7 @@
 import { getApiBaseUrl } from './healthApi';
 import type { RoomAuthSession } from '../types/game';
 
-export type GameKind = 'exploding-kittens' | 'bang' | 'uno' | 'ninja' | 'nana';
+export type GameKind = 'exploding-kittens' | 'bang' | 'uno' | 'ninja' | 'nana' | 'avalon';
 
 export interface StoredGameSession extends RoomAuthSession {
   gameType: GameKind;
@@ -41,7 +41,9 @@ export async function createRoom(
           ? '/api/ninja/rooms'
           : gameType === 'nana'
             ? '/api/nana/rooms'
-            : '/api/rooms';
+            : gameType === 'avalon'
+              ? '/api/avalon/rooms'
+              : '/api/rooms';
   const response = await fetch(`${getApiBaseUrl()}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -71,7 +73,9 @@ export async function joinRoom(
           ? `/api/ninja/rooms/${encodeURIComponent(normalizedCode)}/join`
           : gameType === 'nana'
             ? `/api/nana/rooms/${encodeURIComponent(normalizedCode)}/join`
-            : `/api/rooms/${encodeURIComponent(normalizedCode)}/join`;
+            : gameType === 'avalon'
+              ? `/api/avalon/rooms/${encodeURIComponent(normalizedCode)}/join`
+              : `/api/rooms/${encodeURIComponent(normalizedCode)}/join`;
 
   const response = await fetch(`${getApiBaseUrl()}${path}`, {
     method: 'POST',

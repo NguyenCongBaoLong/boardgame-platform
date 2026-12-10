@@ -1,0 +1,277 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using BoardGame.Api.Contracts;
+using BoardGame.Api.Hubs;
+using BoardGame.Engine;
+using Microsoft.AspNetCore.SignalR;
+
+namespace BoardGame.Api.Services;
+
+public sealed class AvalonRoomManager
+{
+    private const string RoomCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    private sealed class AvalonRoomSession(AvalonRoomState state)
+    {
+        public AvalonRoomState State { get; } = state;
+        public SemaphoreSlim Lock { get; } = new(1, 1);
+        public Dictionary<string, string> ReconnectTokens { get; } = [];
+        public Dictionary<string, HashSet<string>> PlayerConnections { get; } = [];
+        public DateTimeOffset LastActivityUtc { get; set; } = DateTimeOffset.UtcNow;
+        public bool BotTaskScheduled { get; set; }
+    }
+
+    private readonly IHubContext<AvalonHub> _hubContext;
+    private readonly ILogger<AvalonRoomManager> _logger;
+
+    private readonly ConcurrentDictionary<string, AvalonRoomSession> _rooms = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (string RoomCode, string PlayerId)> _connections = new();
+
+    public AvalonRoomManager(
+        IHubContext<AvalonHub> hubContext,
+        ILogger<AvalonRoomManager> logger)
+    {
+        _hubContext = hubContext;
+        _logger = logger;
+    }
+
+    public Task<(RoomAuthResponse? Auth, string? Error)> CreateRoomAsync(
+        string displayName,
+        CancellationToken ct = default)
+    {
+        var trimmed = (displayName ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+            return Task.FromResult<(RoomAuthResponse?, string?)>((null, "Vui lòng nhập tên hiển thị."));
+
+        string roomCode;
+        do
+        {
+            roomCode = GenerateRoomCode();
+        } while (_rooms.ContainsKey(roomCode));
+
+        var playerId = $"av-{Guid.NewGuid():N}"[..10];
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+
+        var state = AvalonEngine.CreateRoom(roomCode, playerId, trimmed);
+        var session = new AvalonRoomSession(state);
+        session.ReconnectTokens[playerId] = token;
+        _rooms[roomCode] = session;
+
+        return Task.FromResult<(RoomAuthResponse?, string?)>(
+            (new RoomAuthResponse(roomCode, playerId, token, state.Players[0].DisplayName), null));
+    }
+
+    public async Task<(RoomAuthResponse? Auth, string? Error)> JoinRoomAsync(
+        string roomCode,
+        string displayName,
+        CancellationToken ct = default)
+    {
+        var normalized = (roomCode ?? string.Empty).Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(normalized))
+            return (null, "Mã phòng không hợp lệ.");
+
+        if (!_rooms.TryGetValue(normalized, out var session))
+            return (null, $"Không tìm thấy phòng Avalon {normalized}.");
+
+        var trimmed = (displayName ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+            return (null, "Vui lòng nhập tên hiển thị.");
+
+        var playerId = $"av-{Guid.NewGuid():N}"[..10];
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+
+        await session.Lock.WaitAsync(ct);
+        try
+        {
+            var result = AvalonEngine.AddPlayer(session.State, playerId, trimmed);
+            if (!result.IsOk) return (null, result.Error);
+
+            session.ReconnectTokens[playerId] = token;
+            session.LastActivityUtc = DateTimeOffset.UtcNow;
+            await BroadcastStateLockedAsync(session);
+
+            var joined = session.State.Players.First(p => p.Id == playerId);
+            return (new RoomAuthResponse(normalized, playerId, token, joined.DisplayName), null);
+        }
+        finally
+        {
+            session.Lock.Release();
+        }
+    }
+
+    public async Task<HubActionResult> ConnectPlayerAsync(
+        string connectionId,
+        string roomCode,
+        string playerId,
+        string reconnectToken)
+    {
+        var normalized = (roomCode ?? string.Empty).Trim().ToUpperInvariant();
+        if (!_rooms.TryGetValue(normalized, out var session))
+            return HubActionResult.Fail($"Không tìm thấy phòng Avalon {normalized}.");
+
+        await session.Lock.WaitAsync();
+        try
+        {
+            var player = session.State.Players.FirstOrDefault(p => p.Id == playerId);
+            if (player is null)
+                return HubActionResult.Fail("Người chơi không tồn tại trong phòng.");
+
+            if (!session.ReconnectTokens.TryGetValue(playerId, out var expectedToken) ||
+                !string.Equals(expectedToken, reconnectToken, StringComparison.Ordinal))
+            {
+                return HubActionResult.Fail("Phiên kết nối không hợp lệ.");
+            }
+
+            if (!session.PlayerConnections.TryGetValue(playerId, out var connSet))
+            {
+                connSet = [];
+                session.PlayerConnections[playerId] = connSet;
+            }
+            connSet.Add(connectionId);
+            _connections[connectionId] = (normalized, playerId);
+
+            player.IsConnected = true;
+            session.LastActivityUtc = DateTimeOffset.UtcNow;
+
+            await BroadcastStateLockedAsync(session);
+            ScheduleBotIfNeededLocked(session);
+            return HubActionResult.Success();
+        }
+        finally
+        {
+            session.Lock.Release();
+        }
+    }
+
+    public async Task DisconnectPlayerAsync(string connectionId)
+    {
+        if (!_connections.TryRemove(connectionId, out var info)) return;
+        if (!_rooms.TryGetValue(info.RoomCode, out var session)) return;
+
+        await session.Lock.WaitAsync();
+        try
+        {
+            if (session.PlayerConnections.TryGetValue(info.PlayerId, out var connSet))
+            {
+                connSet.Remove(connectionId);
+                if (connSet.Count == 0)
+                {
+                    var player = session.State.Players.FirstOrDefault(p => p.Id == info.PlayerId);
+                    if (player is not null && !player.IsBot)
+                        player.IsConnected = false;
+                }
+            }
+            await BroadcastStateLockedAsync(session);
+        }
+        finally
+        {
+            session.Lock.Release();
+        }
+    }
+
+    public async Task<HubActionResult> ExecuteCommandAsync(
+        string connectionId,
+        Func<AvalonRoomState, string, AvalonActionResult> command)
+    {
+        if (!_connections.TryGetValue(connectionId, out var info))
+            return HubActionResult.Fail("Bạn chưa kết nối vào phòng Avalon.");
+        if (!_rooms.TryGetValue(info.RoomCode, out var session))
+            return HubActionResult.Fail("Phòng Avalon không còn tồn tại.");
+
+        await session.Lock.WaitAsync();
+        try
+        {
+            var result = command(session.State, info.PlayerId);
+            if (!result.IsOk) return HubActionResult.Fail(result.Error ?? "Thao tác không hợp lệ.");
+
+            session.LastActivityUtc = DateTimeOffset.UtcNow;
+            await BroadcastStateLockedAsync(session);
+            ScheduleBotIfNeededLocked(session);
+            return HubActionResult.Success();
+        }
+        finally
+        {
+            session.Lock.Release();
+        }
+    }
+
+    private void ScheduleBotIfNeededLocked(AvalonRoomSession session)
+    {
+        if (session.BotTaskScheduled) return;
+        if (session.State.Phase is AvalonPhase.WaitingForPlayers or AvalonPhase.GameOver) return;
+        if (!session.State.Players.Any(p => p.IsBot)) return;
+
+        session.BotTaskScheduled = true;
+        _ = RunBotsLoopAsync(session);
+    }
+
+    private async Task RunBotsLoopAsync(AvalonRoomSession session)
+    {
+        try
+        {
+            while (true)
+            {
+                await Task.Delay(650);
+                await session.Lock.WaitAsync();
+                try
+                {
+                    if (session.State.Phase is AvalonPhase.WaitingForPlayers or AvalonPhase.GameOver)
+                    {
+                        session.BotTaskScheduled = false;
+                        return;
+                    }
+
+                    var acted = AvalonEngine.StepOneBotAction(session.State);
+                    if (!acted)
+                    {
+                        session.BotTaskScheduled = false;
+                        return;
+                    }
+
+                    session.LastActivityUtc = DateTimeOffset.UtcNow;
+                    await BroadcastStateLockedAsync(session);
+                }
+                finally
+                {
+                    session.Lock.Release();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Avalon bot loop failed.");
+            await session.Lock.WaitAsync();
+            try
+            {
+                session.BotTaskScheduled = false;
+            }
+            finally
+            {
+                session.Lock.Release();
+            }
+        }
+    }
+
+    private async Task BroadcastStateLockedAsync(AvalonRoomSession session)
+    {
+        foreach (var (playerId, connIds) in session.PlayerConnections)
+        {
+            if (connIds.Count == 0) continue;
+            var view = AvalonEngine.ToPlayerView(session.State, playerId);
+            foreach (var connId in connIds)
+            {
+                await _hubContext.Clients.Client(connId).SendAsync("AvalonStateUpdated", view);
+            }
+        }
+    }
+
+    private static string GenerateRoomCode()
+    {
+        Span<char> chars = stackalloc char[5];
+        for (var i = 0; i < chars.Length; i++)
+        {
+            chars[i] = RoomCodeAlphabet[RandomNumberGenerator.GetInt32(RoomCodeAlphabet.Length)];
+        }
+        return new string(chars);
+    }
+}
