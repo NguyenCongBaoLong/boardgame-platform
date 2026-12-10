@@ -7,6 +7,7 @@ import {
   type BangPlayerViewState,
 } from '../types/bang';
 import { BangCardView } from './BangCardView';
+import { RulesModal } from './RulesModal';
 
 interface BangTableProps {
   state: BangPlayerViewState;
@@ -46,6 +47,7 @@ export function BangTable({
   const [zoomedCard, setZoomedCard] = useState<BangCard | null>(null);
   const [hideMyRole, setHideMyRole] = useState(false);
   const [showLogModal, setShowLogModal] = useState(false);
+  const [showRulesModal, setShowRulesModal] = useState(false);
   const [handOrderIds, setHandOrderIds] = useState<string[]>([]);
   const [handContainerWidth, setHandContainerWidth] = useState<number>(0);
   const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
@@ -341,6 +343,14 @@ export function BangTable({
             >
               {signalRConnected ? '⚡' : '📡'}
             </span>
+            <button
+              type="button"
+              className="ek-circle-btn"
+              title="Xem luật chơi BANG!"
+              onClick={() => setShowRulesModal(true)}
+            >
+              📖
+            </button>
             <button
               type="button"
               className="ek-circle-btn"
@@ -771,6 +781,11 @@ export function BangTable({
             </button>
           </div>
         </div>
+      )}
+
+      {/* Modal: Rules */}
+      {showRulesModal && (
+        <RulesModal initialGame="bang" onClose={() => setShowRulesModal(false)} />
       )}
 
       {/* Modal: Event Log */}

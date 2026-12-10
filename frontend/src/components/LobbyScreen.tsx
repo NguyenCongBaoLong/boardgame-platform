@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { checkBackendHealth, getApiBaseUrl, type HealthCheckResult } from '../services/healthApi';
 import type { GameKind } from '../services/roomApi';
+import { RulesModal } from './RulesModal';
 
 type ConnectionStatus = 'checking' | 'connected' | 'error';
 
@@ -23,6 +24,7 @@ export function LobbyScreen({
   const [displayName, setDisplayName] = useState('');
   const [roomCode, setRoomCode] = useState('');
   const [selectedGame, setSelectedGame] = useState<GameKind>('exploding-kittens');
+  const [showRules, setShowRules] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   const runHealthCheck = useCallback(async () => {
@@ -105,6 +107,14 @@ export function LobbyScreen({
             <span className="game-choice-meta">Cao bồi Miền Tây · 4–7 người · 8 nhân vật</span>
           </button>
         </div>
+
+        <button
+          type="button"
+          className="secondary-button rules-open-wide"
+          onClick={() => setShowRules(true)}
+        >
+          📖 Xem luật chơi {selectedGame === 'bang' ? 'BANG!' : 'Mèo Nổ'}
+        </button>
 
         <section className="health-panel" aria-live="polite">
           <div className="health-row">
@@ -208,6 +218,10 @@ export function LobbyScreen({
           </div>
         </div>
       </section>
+
+      {showRules && (
+        <RulesModal initialGame={selectedGame} onClose={() => setShowRules(false)} />
+      )}
     </main>
   );
 }

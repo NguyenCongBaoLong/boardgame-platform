@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { BangPlayerViewState } from '../types/bang';
+import { RulesModal } from './RulesModal';
 
 interface BangWaitingRoomProps {
   state: BangPlayerViewState;
@@ -18,6 +19,7 @@ export function BangWaitingRoom({
 }: BangWaitingRoomProps) {
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [showRules, setShowRules] = useState(false);
 
   const me = state.players.find((p) => p.playerId === state.viewerPlayerId);
   const isHost = Boolean(me?.isHost);
@@ -54,6 +56,9 @@ export function BangWaitingRoom({
             </h1>
           </div>
           <div className="waiting-header-actions">
+            <button type="button" className="secondary-button" onClick={() => setShowRules(true)}>
+              📖 Luật chơi
+            </button>
             <button type="button" className="secondary-button" onClick={() => void handleCopy()}>
               {copied ? 'Đã copy!' : 'Copy mã'}
             </button>
@@ -117,6 +122,8 @@ export function BangWaitingRoom({
           )}
         </footer>
       </section>
+
+      {showRules && <RulesModal initialGame="bang" onClose={() => setShowRules(false)} />}
     </main>
   );
 }

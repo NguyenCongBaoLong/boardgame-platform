@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { PlayerViewState } from '../types/game';
+import { RulesModal } from './RulesModal';
 
 interface WaitingRoomProps {
   state: PlayerViewState;
@@ -18,6 +19,7 @@ export function WaitingRoom({
 }: WaitingRoomProps) {
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [showRules, setShowRules] = useState(false);
 
   const me = state.players.find((p) => p.playerId === state.viewerPlayerId);
   const isHost = Boolean(me?.isHost);
@@ -53,6 +55,9 @@ export function WaitingRoom({
             </h1>
           </div>
           <div className="waiting-header-actions">
+            <button type="button" className="secondary-button" onClick={() => setShowRules(true)}>
+              📖 Luật chơi
+            </button>
             <button type="button" className="secondary-button" onClick={() => void handleCopy()}>
               {copied ? 'Đã copy!' : 'Copy mã'}
             </button>
@@ -121,6 +126,10 @@ export function WaitingRoom({
           )}
         </footer>
       </section>
+
+      {showRules && (
+        <RulesModal initialGame="exploding-kittens" onClose={() => setShowRules(false)} />
+      )}
     </main>
   );
 }

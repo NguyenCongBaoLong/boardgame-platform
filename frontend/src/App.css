@@ -1544,3 +1544,109 @@ button:disabled {
   color: #2b1e16;
   font-size: 1rem;
 }
+
+/* ===== Rules Modal ===== */
+.rules-open-wide {
+  width: 100%;
+  text-align: center;
+}
+
+.rules-modal-box {
+  max-width: 640px;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rules-game-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.rules-game-btn {
+  border: 2.5px solid #2b1e16;
+  border-radius: 12px;
+  background: #f6e7cc;
+  color: #2b1e16;
+  font-weight: 900;
+  font-size: 0.88rem;
+  padding: 0.55rem 0.65rem;
+  cursor: pointer;
+}
+
+.rules-game-btn.is-active {
+  background: #fef08a;
+  box-shadow: 0 0 0 2.5px #f97316;
+}
+
+.rules-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.rules-subtab {
+  border: 2px solid #2b1e16;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #5c4330;
+  font-weight: 800;
+  font-size: 0.78rem;
+  padding: 0.3rem 0.72rem;
+  cursor: pointer;
+}
+
+.rules-subtab.is-active {
+  background: #f97316;
+  color: #ffffff;
+}
+
+.rules-body {
+  overflow-y: auto;
+  padding-right: 0.25rem;
+  flex: 1;
+}
+
+.rules-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  font-size: 0.88rem;
+  color: #2b1e16;
+}
+
+.rules-section h3 {
+  margin: 0.35rem 0 0;
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: #9a3412;
+}
+
+.rules-section p {
+  margin: 0;
+  color: #3f2d20;
+}
+
+.rules-section ul,
+.rules-section ol {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.rules-list-cards {
+  list-style: none;
+  padding-left: 0 !important;
+}
+
+.rules-list-cards li {
+  background: #f6e7cc;
+  border: 1.5px solid #cbb184;
+  border-radius: 10px;
+  padding: 0.45rem 0.65rem;
+  line-height: 1.38;
+}

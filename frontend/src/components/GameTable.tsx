@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { CARD_META, type Card, type CardType, type PlayerViewState } from '../types/game';
 import { CardView } from './CardView';
+import { RulesModal } from './RulesModal';
 
 interface GameTableProps {
   state: PlayerViewState;
@@ -100,6 +101,7 @@ export function GameTable({
   const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
   const [defuseIndex, setDefuseIndex] = useState<number>(0);
   const [showLogModal, setShowLogModal] = useState(false);
+  const [showRulesModal, setShowRulesModal] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const handStripRef = useRef<HTMLDivElement | null>(null);
@@ -535,6 +537,14 @@ export function GameTable({
             <button
               type="button"
               className="ek-circle-btn"
+              title="Xem luật chơi Mèo Nổ"
+              onClick={() => setShowRulesModal(true)}
+            >
+              📖
+            </button>
+            <button
+              type="button"
+              className="ek-circle-btn"
               title="Xem nhật ký ván đấu"
               onClick={() => setShowLogModal(true)}
             >
@@ -837,6 +847,11 @@ export function GameTable({
             </button>
           </div>
         </div>
+      )}
+
+      {/* Modal: Rules */}
+      {showRulesModal && (
+        <RulesModal initialGame="exploding-kittens" onClose={() => setShowRulesModal(false)} />
       )}
 
       {/* Modal: Event Log */}

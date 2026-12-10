@@ -1,0 +1,372 @@
+import { useState } from 'react';
+import type { GameKind } from '../services/roomApi';
+
+interface RulesModalProps {
+  initialGame: GameKind;
+  onClose: () => void;
+}
+
+type EkTab = 'basics' | 'cards' | 'controls';
+type BangTab = 'roles' | 'turn' | 'cards' | 'characters';
+
+export function RulesModal({ initialGame, onClose }: RulesModalProps) {
+  const [game, setGame] = useState<GameKind>(initialGame);
+  const [ekTab, setEkTab] = useState<EkTab>('basics');
+  const [bangTab, setBangTab] = useState<BangTab>('roles');
+
+  return (
+    <div className="ek-modal-backdrop" onClick={onClose}>
+      <div
+        className="ek-modal-box rules-modal-box"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Hướng dẫn luật chơi"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="ek-modal-header">
+          <h2>📖 Hướng dẫn luật chơi</h2>
+          <button type="button" className="ek-pass-btn" onClick={onClose}>
+            Đóng
+          </button>
+        </header>
+
+        {/* Game Switcher */}
+        <div className="rules-game-switch" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={game === 'exploding-kittens'}
+            className={`rules-game-btn${game === 'exploding-kittens' ? ' is-active' : ''}`}
+            onClick={() => setGame('exploding-kittens')}
+          >
+            💣 Mèo Nổ (2–5 người)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={game === 'bang'}
+            className={`rules-game-btn${game === 'bang' ? ' is-active' : ''}`}
+            onClick={() => setGame('bang')}
+          >
+            🤠 BANG! (4–7 người)
+          </button>
+        </div>
+
+        {/* Sub-tabs */}
+        {game === 'exploding-kittens' ? (
+          <div className="rules-subtabs">
+            <button
+              type="button"
+              className={`rules-subtab${ekTab === 'basics' ? ' is-active' : ''}`}
+              onClick={() => setEkTab('basics')}
+            >
+              Cách chơi nhanh
+            </button>
+            <button
+              type="button"
+              className={`rules-subtab${ekTab === 'cards' ? ' is-active' : ''}`}
+              onClick={() => setEkTab('cards')}
+            >
+              Lá bài & Combo
+            </button>
+            <button
+              type="button"
+              className={`rules-subtab${ekTab === 'controls' ? ' is-active' : ''}`}
+              onClick={() => setEkTab('controls')}
+            >
+              Mẹo thao tác
+            </button>
+          </div>
+        ) : (
+          <div className="rules-subtabs">
+            <button
+              type="button"
+              className={`rules-subtab${bangTab === 'roles' ? ' is-active' : ''}`}
+              onClick={() => setBangTab('roles')}
+            >
+              Vai trò & Thắng
+            </button>
+            <button
+              type="button"
+              className={`rules-subtab${bangTab === 'turn' ? ' is-active' : ''}`}
+              onClick={() => setBangTab('turn')}
+            >
+              Lượt & Tầm bắn
+            </button>
+            <button
+              type="button"
+              className={`rules-subtab${bangTab === 'cards' ? ' is-active' : ''}`}
+              onClick={() => setBangTab('cards')}
+            >
+              Các lá bài
+            </button>
+            <button
+              type="button"
+              className={`rules-subtab${bangTab === 'characters' ? ' is-active' : ''}`}
+              onClick={() => setBangTab('characters')}
+            >
+              8 Nhân vật
+            </button>
+          </div>
+        )}
+
+        {/* Scrollable Rules Content */}
+        <div className="rules-body">
+          {game === 'exploding-kittens' && ekTab === 'basics' && (
+            <div className="rules-section">
+              <h3>🎯 Mục tiêu</h3>
+              <p>
+                Tránh rút trúng <strong>Mèo Nổ (Exploding Kitten)</strong> khi không có{' '}
+                <strong>Defuse</strong>. Người cuối cùng còn sống sót sẽ chiến thắng!
+              </p>
+
+              <h3>🔄 Trình tự 1 lượt chơi</h3>
+              <ol>
+                <li>
+                  Mỗi người khởi đầu với <strong>1 lá Defuse + 7 lá ngẫu nhiên</strong>. Trong bộ
+                  bài rút có <strong>(số người chơi − 1)</strong> lá Mèo Nổ.
+                </li>
+                <li>
+                  Trong lượt của mình, bạn có thể <strong>đánh bao nhiêu lá hoặc Combo tùy thích</strong>{' '}
+                  (hoặc không đánh lá nào).
+                </li>
+                <li>
+                  <strong>Rút 1 lá bài</strong> từ bộ bài rút để kết thúc lượt (trừ khi bạn dùng{' '}
+                  <em>Skip</em> hoặc <em>Attack</em>).
+                </li>
+              </ol>
+
+              <h3>💣 Mèo Nổ & Defuse</h3>
+              <ul>
+                <li>
+                  Nếu rút trúng <strong>Mèo Nổ</strong> mà <strong>có Defuse</strong>: tự động tiêu
+                  tốn 1 Defuse và bạn được chọn bí mật vị trí đặt lại Mèo Nổ vào bộ bài rút (từ trên
+                  cùng <code>0</code> đến dưới cùng).
+                </li>
+                <li>
+                  Nếu <strong>không có Defuse</strong>: bạn bị nổ và bị loại ngay lập tức!
+                </li>
+              </ul>
+
+              <h3>🚫 Cửa sổ Nope! (5 giây)</h3>
+              <ul>
+                <li>
+                  Mỗi khi có người đánh lá hành động hoặc Combo, đối thủ còn sống có{' '}
+                  <strong>5 giây</strong> để đánh <strong>Nope!</strong> (hoặc bấm <em>Bỏ qua</em>).
+                </li>
+                <li>
+                  Có thể chồng nhiều <strong>Nope!</strong> lên nhau: số lá Nope <strong>lẻ</strong>{' '}
+                  = hành động bị <strong>HỦY</strong>; số lá Nope <strong>chẵn</strong> ={' '}
+                  <strong>YUP!</strong> hành động được khôi phục.
+                </li>
+                <li>
+                  <em>Lưu ý:</em> Không thể Nope Mèo Nổ hoặc Defuse.
+                </li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'exploding-kittens' && ekTab === 'cards' && (
+            <div className="rules-section">
+              <h3>🃏 Các lá bài chức năng</h3>
+              <ul className="rules-list-cards">
+                <li>
+                  <strong>✂️ DEFUSE:</strong> Gỡ Mèo Nổ và đặt bí mật lại vào bộ bài.
+                </li>
+                <li>
+                  <strong>🚫 NOPE:</strong> Hủy bất kỳ lá hành động hoặc Combo nào vừa đánh.
+                </li>
+                <li>
+                  <strong>⏭️ SKIP:</strong> Kết thúc ngay 1 lượt mà không cần rút bài.
+                </li>
+                <li>
+                  <strong>⚔️ ATTACK (2X):</strong> Kết thúc lượt không cần rút và ép người kế tiếp
+                  phải đi <strong>2 lượt</strong> (đánh chồng Attack sẽ cộng dồn +2 lượt!).
+                </li>
+                <li>
+                  <strong>🔀 SHUFFLE:</strong> Xào ngẫu nhiên lại toàn bộ bộ bài rút.
+                </li>
+                <li>
+                  <strong>🧙 SEE THE FUTURE (3X):</strong> Xem bí mật 3 lá trên cùng của bộ bài rút
+                  (chỉ một mình bạn nhìn thấy).
+                </li>
+                <li>
+                  <strong>🙏 FAVOR:</strong> Chọn 1 đối thủ; đối thủ đó phải tự chọn 1 lá trên tay
+                  đưa cho bạn.
+                </li>
+              </ul>
+
+              <h3>✨ 3 Special Combos (đánh nhiều lá cùng lúc)</h3>
+              <ul className="rules-list-cards">
+                <li>
+                  <strong>Combo 2 lá giống nhau:</strong> Chọn 1 đối thủ và <strong>cướp ngẫu nhiên 1 lá</strong>{' '}
+                  từ tay họ.
+                </li>
+                <li>
+                  <strong>Combo 3 lá giống nhau:</strong> Chọn 1 đối thủ và <strong>gọi tên 1 loại bài cụ thể</strong>{' '}
+                  (VD: Defuse, Nope...). Nếu họ có thì bắt buộc đưa bạn; không có thì đoán hụt!
+                </li>
+                <li>
+                  <strong>Combo 5 lá khác loại hoàn toàn:</strong> Chọn lấy <strong>1 lá bất kỳ từ chồng bài bỏ</strong>{' '}
+                  (trừ Mèo Nổ và 5 lá vừa đánh).
+                </li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'exploding-kittens' && ekTab === 'controls' && (
+            <div className="rules-section">
+              <h3>📱 Mẹo thao tác nhanh (Điện thoại & PC)</h3>
+              <ul>
+                <li>
+                  <strong>Chạm 1 lần vào lá bài:</strong> Nhấc bài lên để chọn (có thể chạm chọn tối
+                  đa 5 lá để ghép Combo 2, 3, 5).
+                </li>
+                <li>
+                  <strong>Chạm đúp (2 lần nhanh):</strong> Phóng to lá bài rõ nét giữa màn hình để
+                  đọc kỹ chi tiết.
+                </li>
+                <li>
+                  <strong>Nhấn giữ (~0.2 giây) rồi kéo trái/phải:</strong> Sắp xếp lại thứ tự các lá
+                  bài trên tay theo ý muốn (dùng được cả khi chưa tới lượt).
+                </li>
+                <li>
+                  <strong>Chạm vào chồng bài bỏ:</strong> Phóng to xem rõ lá bài đối thủ vừa đánh.
+                </li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'bang' && bangTab === 'roles' && (
+            <div className="rules-section">
+              <h3>🎭 Vai trò bí mật & Cách thắng (4–7 người)</h3>
+              <ul className="rules-list-cards">
+                <li>
+                  <strong>⭐ Cảnh sát trưởng (Sheriff):</strong> Công khai ngay từ đầu, đi đầu tiên
+                  và được <strong>+1 HP tối đa</strong>. Thắng khi tiêu diệt hết <em>Outlaw</em> &{' '}
+                  <em>Renegade</em>.
+                </li>
+                <li>
+                  <strong>🛡️ Phó cảnh sát (Deputy):</strong> Ẩn vai trò, bảo vệ Sheriff và thắng
+                  cùng Sheriff.
+                </li>
+                <li>
+                  <strong>🤠 Tướng cướp (Outlaw):</strong> Ẩn vai trò. Thắng ngay khi{' '}
+                  <strong>Sheriff bị hạ gục</strong> (trừ trường hợp duy nhất còn sống là Renegade).
+                </li>
+                <li>
+                  <strong>🐺 Kẻ phản bội (Renegade):</strong> Ẩn vai trò. Chỉ thắng khi là{' '}
+                  <strong>người sống sót duy nhất cuối cùng</strong> (tức phải hạ Outlaw/Deputy trước
+                  rồi mới đấu tay đôi hạ Sheriff sau cùng!).
+                </li>
+              </ul>
+
+              <h3>📊 Phân bổ vai trò chuẩn</h3>
+              <ul>
+                <li><strong>4 người:</strong> 1 Sheriff · 1 Renegade · 2 Outlaws</li>
+                <li><strong>5 người:</strong> 1 Sheriff · 1 Renegade · 2 Outlaws · 1 Deputy</li>
+                <li><strong>6 người:</strong> 1 Sheriff · 1 Renegade · 3 Outlaws · 1 Deputy</li>
+                <li><strong>7 người:</strong> 1 Sheriff · 1 Renegade · 3 Outlaws · 2 Deputies</li>
+              </ul>
+
+              <h3>💰 Thưởng & Phạt khi hạ gục</h3>
+              <ul>
+                <li>Hạ gục 1 <strong>Outlaw</strong> → người kết liễu được <strong>rút thưởng 3 lá bài</strong>.</li>
+                <li>
+                  <strong>Sheriff</strong> bắn nhầm <strong>Deputy</strong> → Sheriff phải{' '}
+                  <strong>bỏ toàn bộ bài trên tay và trang bị</strong>!
+                </li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'bang' && bangTab === 'turn' && (
+            <div className="rules-section">
+              <h3>🔄 3 Bước trong 1 lượt chơi</h3>
+              <ol>
+                <li>
+                  <strong>Đầu lượt (tự động):</strong> Kiểm tra <em>Dynamite</em> (nổ nếu rút ra{' '}
+                  <strong>2–9 ♠</strong> gây −3 HP, không thì chuyền vòng) → kiểm tra <em>Jail</em>{' '}
+                  (rút ra <strong>♥</strong> thì thoát ngục, không thì mất lượt) → tự động{' '}
+                  <strong>rút 2 lá bài</strong>.
+                </li>
+                <li>
+                  <strong>Đánh bài:</strong> Đánh bao nhiêu lá tùy thích, nhưng mặc định chỉ được
+                  bắn tối đa <strong>1 lá BANG!/lượt</strong> (trừ khi cầm súng <em>Volcanic</em>{' '}
+                  hoặc là nhân vật <em>Willy the Kid</em>).
+                </li>
+                <li>
+                  <strong>Kết thúc lượt:</strong> Bấm <em>Hết lượt</em>. Nếu số lá trên tay lớn hơn
+                  HP hiện tại, bạn phải bỏ bớt bài cho bằng số HP.
+                </li>
+              </ol>
+
+              <h3>📏 Khoảng cách & Tầm bắn</h3>
+              <ul>
+                <li>
+                  Khoảng cách cơ bản = số ghế ngắn nhất giữa 2 người còn sống (hệ thống tự tính và
+                  hiện sẵn <strong>📏</strong> trên từng đối thủ!).
+                </li>
+                <li>
+                  <strong>🐴 Mustang:</strong> Người khác nhìn bạn <strong>+1 khoảng cách</strong>.
+                </li>
+                <li>
+                  <strong>🔭 Scope:</strong> Bạn nhìn mọi người khác <strong>−1 khoảng cách</strong>{' '}
+                  (tối thiểu là 1).
+                </li>
+                <li>
+                  <strong>🔫 Tầm súng:</strong> Mặc định <em>Colt .45</em> (1), <em>Volcanic</em>{' '}
+                  (1, bắn vô hạn), <em>Schofield</em> (2), <em>Remington</em> (3),{' '}
+                  <em>Rev. Carabine</em> (4), <em>Winchester</em> (5).
+                </li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'bang' && bangTab === 'cards' && (
+            <div className="rules-section">
+              <h3>🟫 Bài Nâu (Dùng ngay)</h3>
+              <ul className="rules-list-cards">
+                <li><strong>🔫 BANG!:</strong> Bắn 1 mục tiêu trong tầm súng (mục tiêu cần <em>Missed!</em> hoặc <em>Barrel</em> để né).</li>
+                <li><strong>💨 MISSED!:</strong> Né 1 phát đạn <em>BANG!</em> hoặc <em>Gatling</em>.</li>
+                <li><strong>🍺 BEER:</strong> Hồi +1 HP (tự động cứu sống khi về 0 HP; vô hiệu khi chỉ còn 2 người sống).</li>
+                <li><strong>🍻 SALOON:</strong> Tất cả người chơi còn sống hồi +1 HP.</li>
+                <li><strong>🐎 STAGECOACH / 💰 WELLS FARGO:</strong> Rút ngay 2 lá / 3 lá bài.</li>
+                <li><strong>🖐️ PANIC!:</strong> Cướp 1 lá trên tay hoặc trang bị của đối thủ ở <strong>khoảng cách 1</strong>.</li>
+                <li><strong>💥 CAT BALOU:</strong> Ép bỏ 1 lá trên tay hoặc trang bị của <strong>bất kỳ</strong> đối thủ nào.</li>
+                <li><strong>🔥 GATLING:</strong> Bắn toàn bộ người chơi khác (không tính vào giới hạn 1 BANG!/lượt).</li>
+                <li><strong>🏹 INDIANS!:</strong> Mọi người chơi khác phải bỏ 1 lá <em>BANG!</em> hoặc mất 1 HP.</li>
+                <li><strong>⚔️ DUEL:</strong> Thách đấu 1 mục tiêu, hai bên luân phiên bỏ <em>BANG!</em>; ai hết trước mất 1 HP.</li>
+                <li><strong>🏪 GENERAL STORE:</strong> Lật số lá bằng số người sống, lần lượt chọn vòng tròn.</li>
+              </ul>
+
+              <h3>🟦 Bài Xanh (Trang bị đặt trước mặt)</h3>
+              <ul className="rules-list-cards">
+                <li><strong>🛢️ BARREL:</strong> Khi bị bắn, bấm rút kiểm tra — nếu ra chất <strong>♥</strong> thì né được 1 phát đạn!</li>
+                <li><strong>⛓️ JAIL:</strong> Đặt lên đối thủ (trừ Sheriff) để khóa lượt nếu đầu lượt họ không rút ra chất <strong>♥</strong>.</li>
+                <li><strong>🧨 DYNAMITE:</strong> Chuyền vòng mỗi đầu lượt; ai rút trúng <strong>2–9 ♠</strong> sẽ nổ <strong>−3 HP</strong>!</li>
+                <li><strong>🔫 5 loại Súng · 🐴 Mustang · 🔭 Scope:</strong> Tăng tầm bắn và thay đổi khoảng cách.</li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'bang' && bangTab === 'characters' && (
+            <div className="rules-section">
+              <h3>🤠 8 Nhân vật kinh điển & Kỹ năng riêng</h3>
+              <ul className="rules-list-cards">
+                <li><strong>Willy the Kid (4 HP):</strong> Bắn <strong>không giới hạn</strong> số lá BANG! trong lượt.</li>
+                <li><strong>Calamity Janet (4 HP):</strong> Dùng lá <strong>BANG! thay cho Missed!</strong> và ngược lại.</li>
+                <li><strong>Paul Regret (3 HP):</strong> Người khác luôn nhìn bạn ở khoảng cách <strong>+1</strong> (cộng dồn với Mustang).</li>
+                <li><strong>Rose Doolan (4 HP):</strong> Bạn luôn nhìn mọi người ở khoảng cách <strong>−1</strong> (cộng dồn với Scope).</li>
+                <li><strong>Bart Cassidy (4 HP):</strong> Mỗi khi mất 1 HP, lập tức <strong>rút 1 lá bài</strong>.</li>
+                <li><strong>El Gringo (3 HP):</strong> Mỗi khi bị người khác làm mất 1 HP, <strong>cướp ngẫu nhiên 1 lá</strong> từ tay họ.</li>
+                <li><strong>Suzy Lafayette (4 HP):</strong> Ngay khi <strong>hết bài trên tay</strong>, lập tức rút 1 lá mới.</li>
+                <li><strong>Slab the Killer (4 HP):</strong> Đối thủ cần tới <strong>2 lá Missed!</strong> (hoặc Barrel + Missed!) để né BANG! của bạn.</li>
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
