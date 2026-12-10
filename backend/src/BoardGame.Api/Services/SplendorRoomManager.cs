@@ -83,8 +83,34 @@ public sealed class SplendorRoomManager
         await session.Lock.WaitAsync(ct);
         try
         {
+            var existing = session.State.Players.FirstOrDefault(p =>
+                !p.IsBot &&
+                string.Equals(p.DisplayName, trimmed, StringComparison.OrdinalIgnoreCase));
+            if (existing is not null)
+            {
+                var hasActiveConn = session.PlayerConnections.TryGetValue(existing.Id, out var conns) && conns.Count > 0;
+                if (!hasActiveConn || !existing.IsConnected)
+                {
+                    var savedToken = session.ReconnectTokens.TryGetValue(existing.Id, out var tk)
+                        ? tk
+                        : (session.ReconnectTokens[existing.Id] = token);
+                    session.LastActivityUtc = DateTimeOffset.UtcNow;
+                    return (new RoomAuthResponse(normalized, existing.Id, savedToken, existing.DisplayName), null);
+                }
+                if (session.State.Phase != SplendorPhase.WaitingForPlayers)
+                {
+                    return (null, $"Người chơi '{existing.DisplayName}' vẫn đang trực tuyến trong phòng.");
+                }
+            }
+
             var result = SplendorEngine.AddPlayer(session.State, playerId, trimmed);
-            if (!result.IsOk) return (null, result.Error);
+            if (!result.IsOk)
+            {
+                var err = session.State.Phase != SplendorPhase.WaitingForPlayers
+                    ? "Ván đấu đã bắt đầu. Nếu bạn vừa bị thoát ra, hãy nhập đúng tên cũ để vào lại ghế của mình!"
+                    : result.Error;
+                return (null, err);
+            }
 
             session.ReconnectTokens[playerId] = token;
             session.LastActivityUtc = DateTimeOffset.UtcNow;

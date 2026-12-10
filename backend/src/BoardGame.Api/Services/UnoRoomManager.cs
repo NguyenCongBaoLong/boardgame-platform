@@ -83,8 +83,32 @@ public sealed class UnoRoomManager
         await session.Lock.WaitAsync(ct);
         try
         {
-            var result = _engine.JoinRoom(session.State, playerId, displayName, token);
-            if (!result.Success) return (null, result.Error);
+            var trimmedName = (displayName ?? string.Empty).Trim();
+            var existing = session.State.Players.FirstOrDefault(p =>
+                !p.IsBot &&
+                string.Equals(p.DisplayName, trimmedName, StringComparison.OrdinalIgnoreCase));
+            if (existing is not null)
+            {
+                var hasActiveConn = session.PlayerConnections.TryGetValue(existing.PlayerId, out var conns) && conns.Count > 0;
+                if (!hasActiveConn || !existing.IsConnected)
+                {
+                    session.LastActivityUtc = DateTimeOffset.UtcNow;
+                    return (new RoomAuthResponse(normalized, existing.PlayerId, existing.ReconnectToken, existing.DisplayName), null);
+                }
+                if (session.State.Phase != UnoPhase.WaitingForPlayers)
+                {
+                    return (null, $"Người chơi '{existing.DisplayName}' vẫn đang trực tuyến trong phòng.");
+                }
+            }
+
+            var result = _engine.JoinRoom(session.State, playerId, trimmedName, token);
+            if (!result.Success)
+            {
+                var err = session.State.Phase != UnoPhase.WaitingForPlayers
+                    ? "Ván đấu đã bắt đầu. Nếu bạn vừa bị thoát ra, hãy nhập đúng tên cũ để vào lại ghế của mình!"
+                    : result.Error;
+                return (null, err);
+            }
 
             session.LastActivityUtc = DateTimeOffset.UtcNow;
             await _snapshotStore.SaveSnapshotAsync(session.State, ct);

@@ -15,25 +15,58 @@ export interface StoredGameSession extends RoomAuthSession {
   gameType: GameKind;
 }
 
-const SESSION_STORAGE_KEY = 'bg_platform_session_v2';
+const SESSION_STORAGE_KEY = 'bg_platform_session_v3';
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+
+interface PersistedSessionWrapper extends StoredGameSession {
+  savedAtMs?: number;
+}
 
 export function saveRoomSession(session: StoredGameSession): void {
-  sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+  const payload: PersistedSessionWrapper = {
+    ...session,
+    savedAtMs: Date.now(),
+  };
+  try {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+  }
 }
 
 export function loadRoomSession(): StoredGameSession | null {
   try {
-    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    const raw =
+      localStorage.getItem(SESSION_STORAGE_KEY) ?? sessionStorage.getItem(SESSION_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredGameSession;
-    return { ...parsed, gameType: parsed.gameType ?? 'exploding-kittens' };
+    const parsed = JSON.parse(raw) as PersistedSessionWrapper;
+    if (parsed.savedAtMs && Date.now() - parsed.savedAtMs > SESSION_TTL_MS) {
+      clearRoomSession();
+      return null;
+    }
+    return {
+      roomCode: parsed.roomCode,
+      playerId: parsed.playerId,
+      reconnectToken: parsed.reconnectToken,
+      displayName: parsed.displayName,
+      gameType: parsed.gameType ?? 'exploding-kittens',
+    };
   } catch {
     return null;
   }
 }
 
 export function clearRoomSession(): void {
-  sessionStorage.removeItem(SESSION_STORAGE_KEY);
+  try {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+  try {
+    sessionStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
 }
 
 export async function createRoom(

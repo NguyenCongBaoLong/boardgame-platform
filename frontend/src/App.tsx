@@ -268,8 +268,10 @@ export function App() {
         }
       }
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Lỗi kết nối SignalR.');
-      clearRoomSession();
+      setErrorMessage(
+        `${error instanceof Error ? error.message : 'Lỗi kết nối SignalR.'} — Bạn có thể tải lại trang (F5) để tự kết nối lại, hoặc nhập lại tên cũ + mã phòng.`
+      );
+      // Do NOT clearRoomSession() on transient network error so F5 can auto-reconnect!
       setEkState(null);
       setBangState(null);
       setUnoState(null);
