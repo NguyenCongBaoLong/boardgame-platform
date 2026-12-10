@@ -286,6 +286,7 @@ public sealed class ExplodingKittensEngine
         {
             Kind = kind,
             ActorPlayerId = playerId,
+            LastReactionActorPlayerId = playerId,
             TargetPlayerId = validatedTargetId,
             PlayedCards = selectedCards,
             NopeCount = 0,
@@ -323,6 +324,11 @@ public sealed class ExplodingKittensEngine
             return EngineResult.Fail("Chỉ người chơi còn sống mới có thể đánh Nope.");
         }
 
+        if (state.PendingAction.LastReactionActorPlayerId == playerId)
+        {
+            return EngineResult.Fail("Bạn không thể tự đánh Nope lên hành động mình vừa thực hiện.");
+        }
+
         var nopeCard = player.Hand.FirstOrDefault(c => c.Id == nopeCardId && c.Type == CardType.Nope);
         if (nopeCard is null)
         {
@@ -333,6 +339,7 @@ public sealed class ExplodingKittensEngine
         state.DiscardPile.Add(nopeCard);
 
         state.PendingAction.NopeCount++;
+        state.PendingAction.LastReactionActorPlayerId = playerId;
         state.PendingAction.PassedNopePlayerIds.Clear();
         state.PendingAction.ReactionDeadlineUtc = _utcNow().Add(ReactionWindowDuration);
 
@@ -362,13 +369,18 @@ public sealed class ExplodingKittensEngine
             return EngineResult.Fail("Người chơi không hợp lệ.");
         }
 
+        if (state.PendingAction.LastReactionActorPlayerId == playerId)
+        {
+            return EngineResult.Fail("Bạn không cần bỏ qua cho hành động của chính mình.");
+        }
+
         state.PendingAction.PassedNopePlayerIds.Add(playerId);
 
-        var allAlivePassed = state.Players
-            .Where(p => p.IsAlive)
+        var allEligiblePassed = state.Players
+            .Where(p => p.IsAlive && p.PlayerId != state.PendingAction.LastReactionActorPlayerId)
             .All(p => state.PendingAction.PassedNopePlayerIds.Contains(p.PlayerId));
 
-        if (allAlivePassed)
+        if (allEligiblePassed)
         {
             return ResolveReactionWindow(state);
         }

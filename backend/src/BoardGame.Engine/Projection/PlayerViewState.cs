@@ -19,6 +19,7 @@ public sealed record PendingActionView(
     IReadOnlyList<Card> PlayedCards,
     int NopeCount,
     DateTimeOffset? ReactionDeadlineUtc,
+    bool CanViewerReactNope,
     bool HasViewerPassedNope,
     bool IsWaitingForTargetSelection,
     bool IsWaitingForFavorCard);

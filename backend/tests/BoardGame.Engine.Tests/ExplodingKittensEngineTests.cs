@@ -112,11 +112,43 @@ public class ExplodingKittensEngineTests
         Assert.True(engine.PlayNope(state, "p1", nope3.Id).Success);
         Assert.Equal(2, state.PendingAction!.NopeCount);
 
-        // Both players pass -> auto-resolves
-        Assert.True(engine.PassNope(state, "p1").Success);
+        // Only Bob needs to pass now (Alice just played the latest Nope) -> auto-resolves
         Assert.True(engine.PassNope(state, "p2").Success);
         Assert.Equal(GamePhase.TurnActionWindow, state.Phase);
         Assert.Equal(1, state.CurrentTurnPlayerIndex);
+    }
+
+    [Fact]
+    public void NopeWindow_ExcludesLastActorFromSelfNopingOrPassing()
+    {
+        var (engine, state) = CreateTwoPlayerStartedGame();
+        var skip = new Card("skip-self", CardType.Skip);
+        var aliceNope = new Card("alice-nope", CardType.Nope);
+        var bobNope = new Card("bob-nope", CardType.Nope);
+        state.Players[0].Hand.AddRange([skip, aliceNope]);
+        state.Players[1].Hand.Add(bobNope);
+
+        Assert.True(engine.PlayCards(state, "p1", [skip.Id]).Success);
+
+        // Projection: Alice cannot react to her own card; Bob can
+        var aliceView = GameStateProjector.ProjectFor(state, "p1");
+        var bobView = GameStateProjector.ProjectFor(state, "p2");
+        Assert.False(aliceView.PendingAction!.CanViewerReactNope);
+        Assert.True(bobView.PendingAction!.CanViewerReactNope);
+
+        // Alice cannot self-Nope or PassNope on her own card
+        Assert.False(engine.PlayNope(state, "p1", aliceNope.Id).Success);
+        Assert.False(engine.PassNope(state, "p1").Success);
+
+        // Bob Nopes -> now Alice CAN counter-Nope, while Bob cannot self-Nope
+        Assert.True(engine.PlayNope(state, "p2", bobNope.Id).Success);
+        Assert.True(GameStateProjector.ProjectFor(state, "p1").PendingAction!.CanViewerReactNope);
+        Assert.False(GameStateProjector.ProjectFor(state, "p2").PendingAction!.CanViewerReactNope);
+
+        // If Alice passes on Bob's Nope, action is immediately canceled without asking Bob
+        Assert.True(engine.PassNope(state, "p1").Success);
+        Assert.Equal(GamePhase.TurnActionWindow, state.Phase);
+        Assert.Equal(0, state.CurrentTurnPlayerIndex);
     }
 
     [Fact]

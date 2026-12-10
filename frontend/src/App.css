@@ -947,6 +947,20 @@ button:disabled {
   background: #fef3c7;
 }
 
+.ek-waiting-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2.5px solid #2b1e16;
+  border-radius: 12px;
+  background: #fef3c7;
+  color: #78350f;
+  font-weight: 800;
+  font-size: 0.84rem;
+  padding: 0.45rem 0.85rem;
+  white-space: nowrap;
+}
+
 /* =========================================================
    OVERLAPPING BOTTOM HAND & COMIC CORNER-INDEXED CARDS
    ========================================================= */
@@ -961,9 +975,24 @@ button:disabled {
   justify-content: safe center;
   overflow-x: auto;
   overflow-y: visible;
-  padding: 28px 10px 8px;
+  padding: 30px 10px 8px;
   min-height: 178px;
   scrollbar-width: thin;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ek-hand-strip.is-reordering {
+  overflow-x: hidden;
+  touch-action: none;
+}
+
+.ek-reorder-hint {
+  text-align: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #7c5c43;
+  margin-top: -2px;
 }
 
 .ek-empty-hand-msg {
@@ -1013,6 +1042,16 @@ button:disabled {
   box-shadow:
     0 0 0 3.5px #facc15,
     0 8px 18px rgba(43, 30, 22, 0.4);
+}
+
+.ek-card.in-hand.is-dragging {
+  transform: translateY(-28px) scale(1.08);
+  z-index: 45;
+  cursor: grabbing;
+  touch-action: none;
+  box-shadow:
+    0 0 0 4px #38bdf8,
+    0 14px 26px rgba(43, 30, 22, 0.48);
 }
 
 .ek-card.is-compact {

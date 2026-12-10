@@ -16,6 +16,7 @@ public sealed class PendingAction
 {
     public PendingActionKind Kind { get; set; }
     public string ActorPlayerId { get; set; } = string.Empty;
+    public string LastReactionActorPlayerId { get; set; } = string.Empty;
     public string? TargetPlayerId { get; set; }
     public List<Card> PlayedCards { get; set; } = [];
     public int NopeCount { get; set; }

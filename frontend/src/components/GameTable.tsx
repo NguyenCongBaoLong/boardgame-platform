@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { CARD_META, type Card, type PlayerViewState } from '../types/game';
 import { CardView } from './CardView';
 
@@ -70,13 +70,46 @@ export function GameTable({
   onLeaveRoom,
 }: GameTableProps) {
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
+  const [handOrderIds, setHandOrderIds] = useState<string[]>([]);
+  const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
   const [defuseIndex, setDefuseIndex] = useState<number>(0);
   const [showLogModal, setShowLogModal] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const cardRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const longPressTimerRef = useRef<number | null>(null);
+  const dragSessionRef = useRef<{
+    cardId: string;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    isDragging: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+
   useEffect(() => {
     setSelectedCardIds([]);
   }, [state.stateVersion, state.phase]);
+
+  // Keep user's custom card order in sync whenever cards are drawn/played
+  useEffect(() => {
+    const currentIds = state.myHand.map((c) => c.id);
+    const currentSet = new Set(currentIds);
+    setHandOrderIds((prev) => {
+      const kept = prev.filter((id) => currentSet.has(id));
+      const keptSet = new Set(kept);
+      const added = currentIds.filter((id) => !keptSet.has(id));
+      return [...kept, ...added];
+    });
+  }, [state.myHand]);
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setDefuseIndex((prev) => Math.min(prev, state.drawPileCount));
@@ -94,6 +127,27 @@ export function GameTable({
     state.phase === 'TurnActionWindow' &&
     state.currentTurnPlayerId === state.viewerPlayerId &&
     Boolean(me?.isAlive);
+
+  const canReactNope =
+    state.phase === 'ReactionWindowNope' &&
+    Boolean(state.pendingAction?.canViewerReactNope) &&
+    Boolean(me?.isAlive);
+
+  const orderedHand = useMemo(() => {
+    const byId = new Map(state.myHand.map((c) => [c.id, c]));
+    const result: Card[] = [];
+    for (const id of handOrderIds) {
+      const card = byId.get(id);
+      if (card) {
+        result.push(card);
+        byId.delete(id);
+      }
+    }
+    for (const remaining of byId.values()) {
+      result.push(remaining);
+    }
+    return result;
+  }, [state.myHand, handOrderIds]);
 
   const myNopeCards = useMemo(
     () => state.myHand.filter((c) => c.type === 'Nope'),
@@ -139,10 +193,15 @@ export function GameTable({
   }, [selectedCards, state.remainingDrawsForCurrentTurn]);
 
   const handleToggleCard = (card: Card) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+
     if (busy) return;
 
-    // Allow clicking a Nope card directly during ReactionWindowNope to play Nope!
-    if (state.phase === 'ReactionWindowNope' && card.type === 'Nope' && me?.isAlive) {
+    // Allow clicking a Nope card directly during ReactionWindowNope only when eligible to react
+    if (canReactNope && card.type === 'Nope') {
       void runAction(() => onPlayNope(card.id));
       return;
     }
@@ -162,6 +221,104 @@ export function GameTable({
       }
       return [card.id];
     });
+  };
+
+  const clearLongPressTimer = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const handleCardPointerDown = (cardId: string, e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+    clearLongPressTimer();
+    const targetEl = e.currentTarget;
+    dragSessionRef.current = {
+      cardId,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      isDragging: false,
+    };
+
+    longPressTimerRef.current = window.setTimeout(() => {
+      const session = dragSessionRef.current;
+      if (!session || session.cardId !== cardId) return;
+      session.isDragging = true;
+      suppressClickRef.current = true;
+      setDraggingCardId(cardId);
+      try {
+        targetEl.setPointerCapture(session.pointerId);
+      } catch {
+        // Ignore if pointer capture is unavailable
+      }
+    }, 220);
+  };
+
+  const handleCardPointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const session = dragSessionRef.current;
+    if (!session || session.pointerId !== e.pointerId) return;
+
+    if (!session.isDragging) {
+      const dx = Math.abs(e.clientX - session.startX);
+      const dy = Math.abs(e.clientY - session.startY);
+      if (dx > 12 || dy > 12) {
+        // User is scrolling horizontally or swiping, cancel long-press reorder
+        clearLongPressTimer();
+        dragSessionRef.current = null;
+      }
+      return;
+    }
+
+    // Reorder dragged card smoothly based on pointer X relative to card centers
+    setHandOrderIds((prev) => {
+      const fromIndex = prev.indexOf(session.cardId);
+      if (fromIndex === -1) return prev;
+
+      let targetIndex = fromIndex;
+      for (let i = 0; i < prev.length; i++) {
+        const el = cardRefs.current[prev[i]];
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        if (i < fromIndex && e.clientX < centerX) {
+          targetIndex = i;
+          break;
+        }
+        if (i > fromIndex && e.clientX > centerX) {
+          targetIndex = i;
+        }
+      }
+
+      if (targetIndex === fromIndex) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(targetIndex, 0, moved);
+      return next;
+    });
+  };
+
+  const endCardDrag = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    clearLongPressTimer();
+    const session = dragSessionRef.current;
+    if (session && session.pointerId === e.pointerId) {
+      if (session.isDragging) {
+        try {
+          if (e.currentTarget.hasPointerCapture(session.pointerId)) {
+            e.currentTarget.releasePointerCapture(session.pointerId);
+          }
+        } catch {
+          // Ignore
+        }
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 0);
+      }
+      dragSessionRef.current = null;
+      setDraggingCardId(null);
+    }
   };
 
   const runAction = async (fn: () => Promise<void>) => {
@@ -372,25 +529,29 @@ export function GameTable({
           </div>
 
           <div className="ek-action-buttons">
-            {state.phase === 'ReactionWindowNope' && state.pendingAction && me?.isAlive ? (
-              <>
-                <button
-                  type="button"
-                  className="ek-nope-cta"
-                  disabled={busy || myNopeCards.length === 0}
-                  onClick={() => void runAction(() => onPlayNope(myNopeCards[0].id))}
-                >
-                  🙅 HUỶ KÈO!{myNopeCards.length > 0 ? ` (${myNopeCards.length})` : ''}
-                </button>
-                <button
-                  type="button"
-                  className="ek-pass-btn"
-                  disabled={busy || state.pendingAction.hasViewerPassedNope}
-                  onClick={() => void runAction(onPassNope)}
-                >
-                  {state.pendingAction.hasViewerPassedNope ? 'Đã bỏ qua' : 'Bỏ qua'}
-                </button>
-              </>
+            {state.phase === 'ReactionWindowNope' && state.pendingAction ? (
+              canReactNope ? (
+                <>
+                  <button
+                    type="button"
+                    className="ek-nope-cta"
+                    disabled={busy || myNopeCards.length === 0}
+                    onClick={() => void runAction(() => onPlayNope(myNopeCards[0].id))}
+                  >
+                    🙅 HUỶ KÈO!{myNopeCards.length > 0 ? ` (${myNopeCards.length})` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    className="ek-pass-btn"
+                    disabled={busy || state.pendingAction.hasViewerPassedNope}
+                    onClick={() => void runAction(onPassNope)}
+                  >
+                    {state.pendingAction.hasViewerPassedNope ? 'Đã bỏ qua' : 'Bỏ qua'}
+                  </button>
+                </>
+              ) : (
+                <span className="ek-waiting-pill">⏳ Chờ đối thủ...</span>
+              )
             ) : isMyTurn && selectionValidation.valid ? (
               <button
                 type="button"
@@ -421,32 +582,38 @@ export function GameTable({
           </div>
         </section>
 
-        {/* Bottom Overlapping Player Hand (matches reference screenshot!) */}
+        {/* Bottom Overlapping Player Hand (supports long-press drag to reorder!) */}
         <section className="ek-hand-dock" aria-label="Bài của bạn">
-          <div className="ek-hand-strip">
-            {state.myHand.length === 0 ? (
+          <div className={`ek-hand-strip${draggingCardId ? ' is-reordering' : ''}`}>
+            {orderedHand.length === 0 ? (
               <div className="ek-empty-hand-msg">Bạn không còn lá bài nào trên tay.</div>
             ) : (
-              state.myHand.map((card) => {
-                const canClick =
-                  !busy &&
-                  (isMyTurn ||
-                    (state.phase === 'ReactionWindowNope' &&
-                      card.type === 'Nope' &&
-                      Boolean(me?.isAlive)));
-                return (
-                  <CardView
-                    key={card.id}
-                    card={card}
-                    inHand
-                    selected={selectedCardIds.includes(card.id)}
-                    disabled={!canClick}
-                    onClick={() => handleToggleCard(card)}
-                  />
-                );
-              })
+              orderedHand.map((card) => (
+                <CardView
+                  key={card.id}
+                  card={card}
+                  inHand
+                  selected={selectedCardIds.includes(card.id)}
+                  dragging={draggingCardId === card.id}
+                  cardRef={(el) => {
+                    cardRefs.current[card.id] = el;
+                  }}
+                  onClick={() => handleToggleCard(card)}
+                  onPointerDown={(e) => handleCardPointerDown(card.id, e)}
+                  onPointerMove={handleCardPointerMove}
+                  onPointerUp={endCardDrag}
+                  onPointerCancel={endCardDrag}
+                />
+              ))
             )}
           </div>
+          {orderedHand.length > 1 && (
+            <div className="ek-reorder-hint">
+              {draggingCardId
+                ? '↔️ Đang kéo — di chuyển trái/phải để đổi vị trí lá bài'
+                : '💡 Nhấn giữ 1 lá bài rồi kéo trái/phải để sắp xếp lại'}
+            </div>
+          )}
         </section>
       </div>
 

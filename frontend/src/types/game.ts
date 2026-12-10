@@ -44,6 +44,7 @@ export interface PendingActionView {
   playedCards: Card[];
   nopeCount: number;
   reactionDeadlineUtc: string | null;
+  canViewerReactNope: boolean;
   hasViewerPassedNope: boolean;
   isWaitingForTargetSelection: boolean;
   isWaitingForFavorCard: boolean;

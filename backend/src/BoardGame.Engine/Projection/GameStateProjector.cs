@@ -34,6 +34,11 @@ public static class GameStateProjector
         PendingActionView? pendingActionView = null;
         if (state.PendingAction is { } pa)
         {
+            var canViewerReactNope =
+                state.Phase == GamePhase.ReactionWindowNope &&
+                viewer is { IsAlive: true } &&
+                pa.LastReactionActorPlayerId != viewerPlayerId;
+
             pendingActionView = new PendingActionView(
                 pa.Kind.ToString(),
                 pa.ActorPlayerId,
@@ -41,6 +46,7 @@ public static class GameStateProjector
                 pa.PlayedCards.ToList(),
                 pa.NopeCount,
                 pa.ReactionDeadlineUtc,
+                canViewerReactNope,
                 pa.PassedNopePlayerIds.Contains(viewerPlayerId),
                 pa.IsWaitingForTargetSelection,
                 pa.IsWaitingForFavorCard);
