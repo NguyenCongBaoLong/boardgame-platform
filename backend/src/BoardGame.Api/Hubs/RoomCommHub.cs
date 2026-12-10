@@ -184,6 +184,15 @@ public sealed class RoomCommHub : Hub
         }
     }
 
+    public Task SendVoiceChunk(string audioBase64, int sampleRate)
+    {
+        if (!Connections.TryGetValue(Context.ConnectionId, out var meta)) return Task.CompletedTask;
+        if (string.IsNullOrEmpty(audioBase64) || audioBase64.Length > 24_000) return Task.CompletedTask;
+        var safeRate = Math.Clamp(sampleRate, 8000, 24000);
+        return Clients.GroupExcept(meta.RoomKey, Context.ConnectionId)
+            .SendAsync("VoiceChunkReceived", Context.ConnectionId, audioBase64, safeRate);
+    }
+
     public Task SendWebRtcOffer(string targetConnectionId, string sdp)
     {
         if (!Connections.TryGetValue(Context.ConnectionId, out var meta)) return Task.CompletedTask;

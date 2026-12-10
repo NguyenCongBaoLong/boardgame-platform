@@ -260,7 +260,7 @@ export function RoomChatWidget({ roomKey, playerId, displayName }: RoomChatWidge
                   return (
                     <span
                       key={peer.connectionId}
-                      className={`comm-peer-chip${peer.isMuted ? ' muted' : ''}${peer.audioState === 'failed' ? ' failed' : ''}`}
+                      className={`comm-peer-chip${peer.isMuted ? ' muted' : ''}${peer.audioState === 'failed' ? ' failed' : ''}${peer.isSpeaking ? ' speaking' : ''}`}
                       title={
                         peer.audioState === 'connected'
                           ? 'Đã kết nối âm thanh'
