@@ -45,8 +45,16 @@ function buildRtcConfig(): RTCConfiguration {
   const iceServers: RTCIceServer[] = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' },
+    {
+      urls: [
+        'turn:openrelay.metered.ca:80',
+        'turn:openrelay.metered.ca:443',
+        'turn:openrelay.metered.ca:443?transport=tcp',
+      ],
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
   ];
 
   const turnUrl = import.meta.env.VITE_TURN_URL as string | undefined;
@@ -62,7 +70,7 @@ function buildRtcConfig(): RTCConfiguration {
 
   return {
     iceServers,
-    iceCandidatePoolSize: 4,
+    iceCandidatePoolSize: 6,
   };
 }
 
@@ -108,6 +116,18 @@ export class RoomCommClient {
     conn.on('VoicePeerJoined', (peer: VoicePeerDto) => {
       this.voicePeers.set(peer.connectionId, peer);
       this.emitPeers();
+      // Fallback: if we are already in voice and haven't received an offer from this peer within 3s, initiate one
+      if (this.inVoice && this.localStream && peer.connectionId !== conn.connectionId) {
+        window.setTimeout(() => {
+          if (
+            this.inVoice &&
+            this.voicePeers.has(peer.connectionId) &&
+            !this.peerConnections.has(peer.connectionId)
+          ) {
+            void this.initiateOfferToPeer(peer.connectionId);
+          }
+        }, 3000);
+      }
     });
 
     conn.on('VoicePeerUpdated', (peer: VoicePeerDto) => {
