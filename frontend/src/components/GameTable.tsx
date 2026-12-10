@@ -114,6 +114,7 @@ export function GameTable({
     mode: 'pending' | 'dragging' | 'scrolling';
   } | null>(null);
   const suppressClickRef = useRef(false);
+  const lastTapRef = useRef<{ cardId: string; timeMs: number } | null>(null);
 
   useEffect(() => {
     setSelectedCardIds([]);
@@ -296,6 +297,19 @@ export function GameTable({
     }
 
     if (busy) return;
+
+    // Detect double-tap / double-click (< 300ms on same card) for both mobile & desktop
+    const now = Date.now();
+    if (
+      lastTapRef.current &&
+      lastTapRef.current.cardId === card.id &&
+      now - lastTapRef.current.timeMs < 300
+    ) {
+      lastTapRef.current = null;
+      setZoomedCard(card);
+      return;
+    }
+    lastTapRef.current = { cardId: card.id, timeMs: now };
 
     // Allow clicking a Nope card directly during ReactionWindowNope only when eligible to react
     if (canReactNope && card.type === 'Nope') {
@@ -699,23 +713,47 @@ export function GameTable({
                 <span className="ek-waiting-pill">⏳ Chờ đối thủ...</span>
               )
             ) : isMyTurn && selectionValidation.valid ? (
-              <button
-                type="button"
-                className="ek-play-cta"
-                disabled={busy}
-                onClick={() => void runAction(() => onPlayCards(selectedCardIds))}
-              >
-                ⚡ ĐÁNH BÀI!
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="ek-play-cta"
+                  disabled={busy}
+                  onClick={() => void runAction(() => onPlayCards(selectedCardIds))}
+                >
+                  ⚡ ĐÁNH BÀI!
+                </button>
+                {selectedCardIds.length > 1 && (
+                  <button
+                    type="button"
+                    className="ek-pass-btn"
+                    title="Bỏ chọn tất cả"
+                    onClick={() => setSelectedCardIds([])}
+                  >
+                    ✕
+                  </button>
+                )}
+              </>
             ) : isMyTurn ? (
-              <button
-                type="button"
-                className="ek-play-cta ek-draw-bar-btn"
-                disabled={busy || state.drawPileCount === 0}
-                onClick={() => void runAction(onDrawCard)}
-              >
-                🐾 RÚT BÀI
-              </button>
+              <>
+                {selectedCardIds.length > 0 && (
+                  <button
+                    type="button"
+                    className="ek-pass-btn"
+                    title="Bỏ chọn"
+                    onClick={() => setSelectedCardIds([])}
+                  >
+                    Bỏ chọn
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="ek-play-cta ek-draw-bar-btn"
+                  disabled={busy || state.drawPileCount === 0}
+                  onClick={() => void runAction(onDrawCard)}
+                >
+                  🐾 RÚT BÀI
+                </button>
+              </>
             ) : (
               <button
                 type="button"
@@ -765,7 +803,7 @@ export function GameTable({
               <span className="ek-reorder-hint">
                 {draggingCardId
                   ? '↔️ Đang kéo — di chuyển trái/phải để đổi vị trí'
-                  : '💡 Chạm vào lá bài để phóng to & chọn · Nhấn giữ để sắp xếp'}
+                  : '💡 Chạm để chọn · Chạm đúp để phóng to · Nhấn giữ để sắp xếp'}
               </span>
             </div>
           )}
