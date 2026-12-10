@@ -49,7 +49,11 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
 
-builder.Services.AddSignalR().AddJsonProtocol(options =>
+builder.Services.AddSignalR(options =>
+{
+    // Allow up to 512 KB per SignalR message for 15-second voice note clips
+    options.MaximumReceiveMessageSize = 512 * 1024;
+}).AddJsonProtocol(options =>
 {
     options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
@@ -235,5 +239,6 @@ app.MapPost("/api/nana/rooms/{roomCode}/join", async (
 });
 
 app.MapHub<NanaHub>("/hubs/nana");
+app.MapHub<RoomCommHub>("/hubs/comm");
 
 app.Run();

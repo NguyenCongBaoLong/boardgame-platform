@@ -52,6 +52,9 @@ const NanaWaitingRoom = lazy(() =>
 const NanaTable = lazy(() =>
   import('./components/NanaTable').then((m) => ({ default: m.NanaTable }))
 );
+const RoomChatWidget = lazy(() =>
+  import('./components/RoomChatWidget').then((m) => ({ default: m.RoomChatWidget }))
+);
 
 function LoadingFallback() {
   return <div className="lazy-loading-screen">🎲 Đang tải bàn chơi...</div>;
@@ -69,6 +72,7 @@ export function App() {
   const [unoState, setUnoState] = useState<UnoPlayerViewState | null>(null);
   const [ninjaState, setNinjaState] = useState<NinjaPlayerViewState | null>(null);
   const [nanaState, setNanaState] = useState<NanaPlayerViewState | null>(null);
+  const [activeSession, setActiveSession] = useState<StoredGameSession | null>(null);
   const [signalRConnected, setSignalRConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -93,6 +97,7 @@ export function App() {
       setUnoState(null);
       setNinjaState(null);
       setNanaState(null);
+      setActiveSession(session);
 
       if (session.gameType === 'bang') {
         const result = await bangHubRef.current!.connect(
@@ -106,6 +111,7 @@ export function App() {
         if (!result.ok) {
           clearRoomSession();
           setBangState(null);
+          setActiveSession(null);
           setErrorMessage(result.error ?? 'Không thể kết nối vào phòng BANG!.');
           await bangHubRef.current!.disconnect();
         }
@@ -121,6 +127,7 @@ export function App() {
         if (!result.ok) {
           clearRoomSession();
           setUnoState(null);
+          setActiveSession(null);
           setErrorMessage(result.error ?? 'Không thể kết nối vào phòng UNO!.');
           await unoHubRef.current!.disconnect();
         }
@@ -136,6 +143,7 @@ export function App() {
         if (!result.ok) {
           clearRoomSession();
           setNinjaState(null);
+          setActiveSession(null);
           setErrorMessage(result.error ?? 'Không thể kết nối vào phòng Ninja.');
           await ninjaHubRef.current!.disconnect();
         }
@@ -151,6 +159,7 @@ export function App() {
         if (!result.ok) {
           clearRoomSession();
           setNanaState(null);
+          setActiveSession(null);
           setErrorMessage(result.error ?? 'Không thể kết nối vào phòng Nana.');
           await nanaHubRef.current!.disconnect();
         }
@@ -166,6 +175,7 @@ export function App() {
         if (!result.ok) {
           clearRoomSession();
           setEkState(null);
+          setActiveSession(null);
           setErrorMessage(result.error ?? 'Không thể kết nối vào phòng.');
           await ekHubRef.current!.disconnect();
         }
@@ -178,6 +188,7 @@ export function App() {
       setUnoState(null);
       setNinjaState(null);
       setNanaState(null);
+      setActiveSession(null);
     } finally {
       setBusy(false);
     }
@@ -235,6 +246,7 @@ export function App() {
     setUnoState(null);
     setNinjaState(null);
     setNanaState(null);
+    setActiveSession(null);
     setSignalRConnected(false);
     setErrorMessage(null);
   };
@@ -247,215 +259,240 @@ export function App() {
     }
   };
 
+  const chatOverlay = activeSession ? (
+    <Suspense fallback={null}>
+      <RoomChatWidget
+        roomKey={`${activeSession.gameType}:${activeSession.roomCode}`}
+        playerId={activeSession.playerId}
+        displayName={activeSession.displayName}
+      />
+    </Suspense>
+  ) : null;
+
   if (nanaState) {
     return (
-      <Suspense fallback={<LoadingFallback />}>
-        {nanaState.phase === 'WaitingForPlayers' ? (
-          <NanaWaitingRoom
-            state={nanaState}
-            signalRConnected={signalRConnected}
-            errorMessage={errorMessage}
-            onStartGame={async () => handleHubResult(await nanaHubRef.current!.startGame())}
-            onAddBot={async () => handleHubResult(await nanaHubRef.current!.addBot())}
-            onRemoveBot={async (botId) =>
-              handleHubResult(await nanaHubRef.current!.removeBot(botId))
-            }
-            onLeaveRoom={handleLeaveRoom}
-          />
-        ) : (
-          <NanaTable
-            state={nanaState}
-            signalRConnected={signalRConnected}
-            errorMessage={errorMessage}
-            onRevealCenter={async (slotIdx) =>
-              handleHubResult(await nanaHubRef.current!.revealCenter(slotIdx))
-            }
-            onRevealPlayerExtreme={async (targetId, highest) =>
-              handleHubResult(await nanaHubRef.current!.revealPlayerExtreme(targetId, highest))
-            }
-            onRestartGame={async () => handleHubResult(await nanaHubRef.current!.restartGame())}
-            onLeaveRoom={handleLeaveRoom}
-          />
-        )}
-      </Suspense>
+      <>
+        <Suspense fallback={<LoadingFallback />}>
+          {nanaState.phase === 'WaitingForPlayers' ? (
+            <NanaWaitingRoom
+              state={nanaState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onStartGame={async () => handleHubResult(await nanaHubRef.current!.startGame())}
+              onAddBot={async () => handleHubResult(await nanaHubRef.current!.addBot())}
+              onRemoveBot={async (botId) =>
+                handleHubResult(await nanaHubRef.current!.removeBot(botId))
+              }
+              onLeaveRoom={handleLeaveRoom}
+            />
+          ) : (
+            <NanaTable
+              state={nanaState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onRevealCenter={async (slotIdx) =>
+                handleHubResult(await nanaHubRef.current!.revealCenter(slotIdx))
+              }
+              onRevealPlayerExtreme={async (targetId, highest) =>
+                handleHubResult(await nanaHubRef.current!.revealPlayerExtreme(targetId, highest))
+              }
+              onRestartGame={async () => handleHubResult(await nanaHubRef.current!.restartGame())}
+              onLeaveRoom={handleLeaveRoom}
+            />
+          )}
+        </Suspense>
+        {chatOverlay}
+      </>
     );
   }
 
   if (ninjaState) {
     return (
-      <Suspense fallback={<LoadingFallback />}>
-        {ninjaState.phase === 'WaitingForPlayers' ? (
-          <NinjaWaitingRoom
-            state={ninjaState}
-            signalRConnected={signalRConnected}
-            errorMessage={errorMessage}
-            onStartGame={async () => handleHubResult(await ninjaHubRef.current!.startGame())}
-            onAddBot={async () => handleHubResult(await ninjaHubRef.current!.addBot())}
-            onRemoveBot={async (botId) =>
-              handleHubResult(await ninjaHubRef.current!.removeBot(botId))
-            }
-            onLeaveRoom={handleLeaveRoom}
-          />
-        ) : (
-          <NinjaTable
-            state={ninjaState}
-            signalRConnected={signalRConnected}
-            errorMessage={errorMessage}
-            onSubmitDraftPick={async (cardId) =>
-              handleHubResult(await ninjaHubRef.current!.submitDraftPick(cardId))
-            }
-            onPlayNightCard={async (cardId, t1, t2) =>
-              handleHubResult(await ninjaHubRef.current!.playNightCard(cardId, t1, t2))
-            }
-            onPassNightStep={async () =>
-              handleHubResult(await ninjaHubRef.current!.passNightStep())
-            }
-            onResolveShinobiDecision={async (kill) =>
-              handleHubResult(await ninjaHubRef.current!.resolveShinobiDecision(kill))
-            }
-            onStartNextRound={async () =>
-              handleHubResult(await ninjaHubRef.current!.startNextRound())
-            }
-            onRestartGame={async () => handleHubResult(await ninjaHubRef.current!.restartGame())}
-            onLeaveRoom={handleLeaveRoom}
-          />
-        )}
-      </Suspense>
+      <>
+        <Suspense fallback={<LoadingFallback />}>
+          {ninjaState.phase === 'WaitingForPlayers' ? (
+            <NinjaWaitingRoom
+              state={ninjaState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onStartGame={async () => handleHubResult(await ninjaHubRef.current!.startGame())}
+              onAddBot={async () => handleHubResult(await ninjaHubRef.current!.addBot())}
+              onRemoveBot={async (botId) =>
+                handleHubResult(await ninjaHubRef.current!.removeBot(botId))
+              }
+              onLeaveRoom={handleLeaveRoom}
+            />
+          ) : (
+            <NinjaTable
+              state={ninjaState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onSubmitDraftPick={async (cardId) =>
+                handleHubResult(await ninjaHubRef.current!.submitDraftPick(cardId))
+              }
+              onPlayNightCard={async (cardId, t1, t2) =>
+                handleHubResult(await ninjaHubRef.current!.playNightCard(cardId, t1, t2))
+              }
+              onPassNightStep={async () =>
+                handleHubResult(await ninjaHubRef.current!.passNightStep())
+              }
+              onResolveShinobiDecision={async (kill) =>
+                handleHubResult(await ninjaHubRef.current!.resolveShinobiDecision(kill))
+              }
+              onStartNextRound={async () =>
+                handleHubResult(await ninjaHubRef.current!.startNextRound())
+              }
+              onRestartGame={async () => handleHubResult(await ninjaHubRef.current!.restartGame())}
+              onLeaveRoom={handleLeaveRoom}
+            />
+          )}
+        </Suspense>
+        {chatOverlay}
+      </>
     );
   }
 
   if (unoState) {
     return (
-      <Suspense fallback={<LoadingFallback />}>
-        {unoState.phase === 'WaitingForPlayers' ? (
-          <UnoWaitingRoom
-            state={unoState}
-            signalRConnected={signalRConnected}
-            errorMessage={errorMessage}
-            onStartGame={async () => handleHubResult(await unoHubRef.current!.startGame())}
-            onAddBot={async () => handleHubResult(await unoHubRef.current!.addBot())}
-            onRemoveBot={async (botId) =>
-              handleHubResult(await unoHubRef.current!.removeBot(botId))
-            }
-            onLeaveRoom={handleLeaveRoom}
-          />
-        ) : (
-          <UnoTable
-            state={unoState}
-            signalRConnected={signalRConnected}
-            errorMessage={errorMessage}
-            onPlayCard={async (cardId, color) =>
-              handleHubResult(await unoHubRef.current!.playCard(cardId, color))
-            }
-            onDrawCard={async () => handleHubResult(await unoHubRef.current!.drawCard())}
-            onPassTurn={async () => handleHubResult(await unoHubRef.current!.passTurn())}
-            onCallUno={async () => handleHubResult(await unoHubRef.current!.callUno())}
-            onCatchUno={async (targetId) =>
-              handleHubResult(await unoHubRef.current!.catchUno(targetId))
-            }
-            onRestartGame={async () => handleHubResult(await unoHubRef.current!.restartGame())}
-            onLeaveRoom={handleLeaveRoom}
-          />
-        )}
-      </Suspense>
+      <>
+        <Suspense fallback={<LoadingFallback />}>
+          {unoState.phase === 'WaitingForPlayers' ? (
+            <UnoWaitingRoom
+              state={unoState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onStartGame={async () => handleHubResult(await unoHubRef.current!.startGame())}
+              onAddBot={async () => handleHubResult(await unoHubRef.current!.addBot())}
+              onRemoveBot={async (botId) =>
+                handleHubResult(await unoHubRef.current!.removeBot(botId))
+              }
+              onLeaveRoom={handleLeaveRoom}
+            />
+          ) : (
+            <UnoTable
+              state={unoState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onPlayCard={async (cardId, color) =>
+                handleHubResult(await unoHubRef.current!.playCard(cardId, color))
+              }
+              onDrawCard={async () => handleHubResult(await unoHubRef.current!.drawCard())}
+              onPassTurn={async () => handleHubResult(await unoHubRef.current!.passTurn())}
+              onCallUno={async () => handleHubResult(await unoHubRef.current!.callUno())}
+              onCatchUno={async (targetId) =>
+                handleHubResult(await unoHubRef.current!.catchUno(targetId))
+              }
+              onRestartGame={async () => handleHubResult(await unoHubRef.current!.restartGame())}
+              onLeaveRoom={handleLeaveRoom}
+            />
+          )}
+        </Suspense>
+        {chatOverlay}
+      </>
     );
   }
 
   if (bangState) {
     return (
-      <Suspense fallback={<LoadingFallback />}>
-        {bangState.phase === 'WaitingForPlayers' ? (
-          <BangWaitingRoom
-            state={bangState}
-            signalRConnected={signalRConnected}
-            errorMessage={errorMessage}
-            onStartGame={async () => handleHubResult(await bangHubRef.current!.startGame())}
-            onAddBot={async () => handleHubResult(await bangHubRef.current!.addBot())}
-            onRemoveBot={async (botId) =>
-              handleHubResult(await bangHubRef.current!.removeBot(botId))
-            }
-            onLeaveRoom={handleLeaveRoom}
-          />
-        ) : (
-          <BangTable
-            state={bangState}
-            signalRConnected={signalRConnected}
-            errorMessage={errorMessage}
-            onPlayCard={async (cardId, targetId, eqId) =>
-              handleHubResult(await bangHubRef.current!.playCard(cardId, targetId, eqId))
-            }
-            onRespondUseBarrel={async () =>
-              handleHubResult(await bangHubRef.current!.respondUseBarrel())
-            }
-            onRespondPlayCard={async (cardId) =>
-              handleHubResult(await bangHubRef.current!.respondPlayCard(cardId))
-            }
-            onRespondTakeHit={async () =>
-              handleHubResult(await bangHubRef.current!.respondTakeHit())
-            }
-            onPickGeneralStoreCard={async (cardId) =>
-              handleHubResult(await bangHubRef.current!.pickGeneralStoreCard(cardId))
-            }
-            onEndTurn={async () => handleHubResult(await bangHubRef.current!.endTurn())}
-            onDiscardCard={async (cardId) =>
-              handleHubResult(await bangHubRef.current!.discardCard(cardId))
-            }
-            onRestartGame={async () => handleHubResult(await bangHubRef.current!.restartGame())}
-            onLeaveRoom={handleLeaveRoom}
-          />
-        )}
-      </Suspense>
+      <>
+        <Suspense fallback={<LoadingFallback />}>
+          {bangState.phase === 'WaitingForPlayers' ? (
+            <BangWaitingRoom
+              state={bangState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onStartGame={async () => handleHubResult(await bangHubRef.current!.startGame())}
+              onAddBot={async () => handleHubResult(await bangHubRef.current!.addBot())}
+              onRemoveBot={async (botId) =>
+                handleHubResult(await bangHubRef.current!.removeBot(botId))
+              }
+              onLeaveRoom={handleLeaveRoom}
+            />
+          ) : (
+            <BangTable
+              state={bangState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onPlayCard={async (cardId, targetId, eqId) =>
+                handleHubResult(await bangHubRef.current!.playCard(cardId, targetId, eqId))
+              }
+              onRespondUseBarrel={async () =>
+                handleHubResult(await bangHubRef.current!.respondUseBarrel())
+              }
+              onRespondPlayCard={async (cardId) =>
+                handleHubResult(await bangHubRef.current!.respondPlayCard(cardId))
+              }
+              onRespondTakeHit={async () =>
+                handleHubResult(await bangHubRef.current!.respondTakeHit())
+              }
+              onPickGeneralStoreCard={async (cardId) =>
+                handleHubResult(await bangHubRef.current!.pickGeneralStoreCard(cardId))
+              }
+              onEndTurn={async () => handleHubResult(await bangHubRef.current!.endTurn())}
+              onDiscardCard={async (cardId) =>
+                handleHubResult(await bangHubRef.current!.discardCard(cardId))
+              }
+              onRestartGame={async () => handleHubResult(await bangHubRef.current!.restartGame())}
+              onLeaveRoom={handleLeaveRoom}
+            />
+          )}
+        </Suspense>
+        {chatOverlay}
+      </>
     );
   }
 
   if (ekState) {
     return (
-      <Suspense fallback={<LoadingFallback />}>
-        {ekState.phase === 'WaitingForPlayers' ? (
-          <WaitingRoom
-            state={ekState}
-            signalRConnected={signalRConnected}
-            errorMessage={errorMessage}
-            onStartGame={async () => handleHubResult(await ekHubRef.current!.startGame())}
-            onAddBot={async () => handleHubResult(await ekHubRef.current!.addBot())}
-            onRemoveBot={async (botId) =>
-              handleHubResult(await ekHubRef.current!.removeBot(botId))
-            }
-            onLeaveRoom={handleLeaveRoom}
-          />
-        ) : (
-          <GameTable
-            state={ekState}
-            signalRConnected={signalRConnected}
-            errorMessage={errorMessage}
-            onPlayCards={async (cardIds) =>
-              handleHubResult(await ekHubRef.current!.playCards(cardIds))
-            }
-            onDrawCard={async () => handleHubResult(await ekHubRef.current!.drawCard())}
-            onPlayNope={async (nopeCardId) =>
-              handleHubResult(await ekHubRef.current!.playNope(nopeCardId))
-            }
-            onPassNope={async () => handleHubResult(await ekHubRef.current!.passNope())}
-            onSelectTarget={async (targetId) =>
-              handleHubResult(await ekHubRef.current!.selectTarget(targetId))
-            }
-            onGiveFavorCard={async (cardId) =>
-              handleHubResult(await ekHubRef.current!.giveFavorCard(cardId))
-            }
-            onResolveThreeOfAKind={async (targetId, cardType) =>
-              handleHubResult(await ekHubRef.current!.resolveThreeOfAKind(targetId, cardType))
-            }
-            onPickDiscardCard={async (cardId) =>
-              handleHubResult(await ekHubRef.current!.pickDiscardCard(cardId))
-            }
-            onReinsertBomb={async (idx) =>
-              handleHubResult(await ekHubRef.current!.reinsertExplodingKitten(idx))
-            }
-            onRestartGame={async () => handleHubResult(await ekHubRef.current!.restartGame())}
-            onLeaveRoom={handleLeaveRoom}
-          />
-        )}
-      </Suspense>
+      <>
+        <Suspense fallback={<LoadingFallback />}>
+          {ekState.phase === 'WaitingForPlayers' ? (
+            <WaitingRoom
+              state={ekState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onStartGame={async () => handleHubResult(await ekHubRef.current!.startGame())}
+              onAddBot={async () => handleHubResult(await ekHubRef.current!.addBot())}
+              onRemoveBot={async (botId) =>
+                handleHubResult(await ekHubRef.current!.removeBot(botId))
+              }
+              onLeaveRoom={handleLeaveRoom}
+            />
+          ) : (
+            <GameTable
+              state={ekState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onPlayCards={async (cardIds) =>
+                handleHubResult(await ekHubRef.current!.playCards(cardIds))
+              }
+              onDrawCard={async () => handleHubResult(await ekHubRef.current!.drawCard())}
+              onPlayNope={async (nopeCardId) =>
+                handleHubResult(await ekHubRef.current!.playNope(nopeCardId))
+              }
+              onPassNope={async () => handleHubResult(await ekHubRef.current!.passNope())}
+              onSelectTarget={async (targetId) =>
+                handleHubResult(await ekHubRef.current!.selectTarget(targetId))
+              }
+              onGiveFavorCard={async (cardId) =>
+                handleHubResult(await ekHubRef.current!.giveFavorCard(cardId))
+              }
+              onResolveThreeOfAKind={async (targetId, cardType) =>
+                handleHubResult(await ekHubRef.current!.resolveThreeOfAKind(targetId, cardType))
+              }
+              onPickDiscardCard={async (cardId) =>
+                handleHubResult(await ekHubRef.current!.pickDiscardCard(cardId))
+              }
+              onReinsertBomb={async (idx) =>
+                handleHubResult(await ekHubRef.current!.reinsertExplodingKitten(idx))
+              }
+              onRestartGame={async () => handleHubResult(await ekHubRef.current!.restartGame())}
+              onLeaveRoom={handleLeaveRoom}
+            />
+          )}
+        </Suspense>
+        {chatOverlay}
+      </>
     );
   }
 
