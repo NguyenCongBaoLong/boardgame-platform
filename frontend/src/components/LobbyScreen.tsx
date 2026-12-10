@@ -1,0 +1,189 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { checkBackendHealth, getApiBaseUrl, type HealthCheckResult } from '../services/healthApi';
+
+type ConnectionStatus = 'checking' | 'connected' | 'error';
+
+interface LobbyScreenProps {
+  busy: boolean;
+  errorMessage: string | null;
+  onCreateRoom: (displayName: string) => Promise<void>;
+  onJoinRoom: (roomCode: string, displayName: string) => Promise<void>;
+}
+
+export function LobbyScreen({
+  busy,
+  errorMessage,
+  onCreateRoom,
+  onJoinRoom,
+}: LobbyScreenProps) {
+  const [status, setStatus] = useState<ConnectionStatus>('checking');
+  const [healthResult, setHealthResult] = useState<HealthCheckResult | null>(null);
+  const [healthError, setHealthError] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState('');
+  const [roomCode, setRoomCode] = useState('');
+  const abortRef = useRef<AbortController | null>(null);
+
+  const runHealthCheck = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setStatus('checking');
+    setHealthError(null);
+
+    try {
+      const result = await checkBackendHealth(controller.signal);
+      setHealthResult(result);
+      setStatus('connected');
+    } catch (error) {
+      if (controller.signal.aborted) {
+        return;
+      }
+      setHealthResult(null);
+      setHealthError(error instanceof Error ? error.message : 'Không thể kết nối tới backend.');
+      setStatus('error');
+    }
+  }, []);
+
+  useEffect(() => {
+    void runHealthCheck();
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [runHealthCheck]);
+
+  const handleCreate = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!displayName.trim() || busy) return;
+    await onCreateRoom(displayName.trim());
+  };
+
+  const handleJoin = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!displayName.trim() || !roomCode.trim() || busy) return;
+    await onJoinRoom(roomCode.trim().toUpperCase(), displayName.trim());
+  };
+
+  const statusLabel =
+    status === 'checking'
+      ? 'Đang kiểm tra kết nối...'
+      : status === 'connected'
+        ? 'Đã kết nối Backend'
+        : 'Mất kết nối Backend';
+
+  return (
+    <main className="lobby-page">
+      <section className="lobby-card">
+        <header className="lobby-header">
+          <p className="eyebrow">Board Game Platform</p>
+          <h1>💣 Exploding Kittens (Mèo Nổ)</h1>
+          <p className="subtitle">
+            Tạo phòng mới hoặc nhập mã phòng để chơi Mèo Nổ thời gian thực (2–5 người chơi).
+          </p>
+        </header>
+
+        <section className="health-panel" aria-live="polite">
+          <div className="health-row">
+            <span className={`status-badge status-${status}`}>
+              <span className="status-dot" aria-hidden="true" />
+              {statusLabel}
+            </span>
+
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => void runHealthCheck()}
+              disabled={status === 'checking'}
+            >
+              {status === 'checking' ? 'Đang ping...' : 'Kiểm tra kết nối'}
+            </button>
+          </div>
+
+          <dl className="health-details">
+            <div>
+              <dt>API Base URL</dt>
+              <dd>
+                <code>{getApiBaseUrl()}</code>
+              </dd>
+            </div>
+
+            {status === 'connected' && healthResult && (
+              <>
+                <div>
+                  <dt>Độ trễ</dt>
+                  <dd>{healthResult.latencyMs} ms</dd>
+                </div>
+                <div>
+                  <dt>Server UTC</dt>
+                  <dd>{new Date(healthResult.data.timestampUtc).toLocaleTimeString('vi-VN')}</dd>
+                </div>
+              </>
+            )}
+
+            {status === 'error' && healthError && (
+              <div className="error-row">
+                <dt>Chi tiết lỗi</dt>
+                <dd>{healthError}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+
+        {errorMessage && (
+          <div className="alert-error" role="alert">
+            {errorMessage}
+          </div>
+        )}
+
+        <div className="lobby-forms">
+          <label className="field-label">
+            Tên hiển thị của bạn
+            <input
+              type="text"
+              className="text-input"
+              placeholder="Ví dụ: Minh, Linh, Mèo Con..."
+              maxLength={24}
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              disabled={busy}
+            />
+          </label>
+
+          <div className="lobby-actions-grid">
+            <form className="action-box" onSubmit={handleCreate}>
+              <h2>Tạo phòng mới</h2>
+              <p>Làm chủ phòng và mời bạn bè vào bằng mã 6 ký tự.</p>
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={busy || !displayName.trim()}
+              >
+                {busy ? 'Đang xử lý...' : 'Tạo phòng'}
+              </button>
+            </form>
+
+            <form className="action-box" onSubmit={handleJoin}>
+              <h2>Vào phòng có sẵn</h2>
+              <input
+                type="text"
+                className="text-input code-input"
+                placeholder="Nhập mã phòng (VD: ABC123)"
+                maxLength={8}
+                value={roomCode}
+                onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+                disabled={busy}
+              />
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={busy || !displayName.trim() || !roomCode.trim()}
+              >
+                {busy ? 'Đang vào...' : 'Vào phòng'}
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}

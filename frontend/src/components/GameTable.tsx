@@ -1,0 +1,628 @@
+import { useEffect, useMemo, useState } from 'react';
+import { CARD_META, type Card, type PlayerViewState } from '../types/game';
+import { CardView } from './CardView';
+
+interface GameTableProps {
+  state: PlayerViewState;
+  signalRConnected: boolean;
+  errorMessage: string | null;
+  onPlayCards: (cardIds: string[]) => Promise<void>;
+  onDrawCard: () => Promise<void>;
+  onPlayNope: (nopeCardId: string) => Promise<void>;
+  onPassNope: () => Promise<void>;
+  onSelectTarget: (targetPlayerId: string) => Promise<void>;
+  onGiveFavorCard: (cardId: string) => Promise<void>;
+  onReinsertBomb: (insertIndex: number) => Promise<void>;
+  onRestartGame: () => Promise<void>;
+  onLeaveRoom: () => Promise<void>;
+}
+
+const AVATAR_COLORS = ['#ec4899', '#a855f7', '#06b6d4', '#f97316', '#22c55e'];
+
+const PENDING_KIND_LABELS: Record<string, string> = {
+  Skip: 'Né Gắt',
+  Attack: 'Tấn Công',
+  Shuffle: 'Xào Bài',
+  SeeTheFuture: 'Soi Bài',
+  Favor: 'Xin Vía',
+  TwoOfAKindSteal: 'Combo Cướp Bài',
+};
+
+function NopeTimerBar({ deadlineUtc }: { deadlineUtc: string | null }) {
+  const [ratio, setRatio] = useState<number>(() => {
+    if (!deadlineUtc) return 0;
+    return Math.max(0, Math.min(1, (new Date(deadlineUtc).getTime() - Date.now()) / 5000));
+  });
+
+  useEffect(() => {
+    if (!deadlineUtc) {
+      setRatio(0);
+      return;
+    }
+    const deadlineMs = new Date(deadlineUtc).getTime();
+    const update = () => {
+      setRatio(Math.max(0, Math.min(1, (deadlineMs - Date.now()) / 5000)));
+    };
+    update();
+    const timer = window.setInterval(update, 60);
+    return () => window.clearInterval(timer);
+  }, [deadlineUtc]);
+
+  return (
+    <div className="ek-timer-track">
+      <div className="ek-timer-fill" style={{ width: `${Math.round(ratio * 100)}%` }} />
+    </div>
+  );
+}
+
+export function GameTable({
+  state,
+  signalRConnected,
+  errorMessage,
+  onPlayCards,
+  onDrawCard,
+  onPlayNope,
+  onPassNope,
+  onSelectTarget,
+  onGiveFavorCard,
+  onReinsertBomb,
+  onRestartGame,
+  onLeaveRoom,
+}: GameTableProps) {
+  const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
+  const [defuseIndex, setDefuseIndex] = useState<number>(0);
+  const [showLogModal, setShowLogModal] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setSelectedCardIds([]);
+  }, [state.stateVersion, state.phase]);
+
+  useEffect(() => {
+    setDefuseIndex((prev) => Math.min(prev, state.drawPileCount));
+  }, [state.drawPileCount]);
+
+  const me = state.players.find((p) => p.playerId === state.viewerPlayerId);
+  const opponents = state.players.filter((p) => p.playerId !== state.viewerPlayerId);
+  const currentPlayer = state.players.find((p) => p.playerId === state.currentTurnPlayerId);
+  const winner = state.players.find((p) => p.playerId === state.winnerPlayerId);
+
+  const aliveCount = state.players.filter((p) => p.isAlive).length;
+  const activeBombs = Math.max(0, aliveCount - 1);
+
+  const isMyTurn =
+    state.phase === 'TurnActionWindow' &&
+    state.currentTurnPlayerId === state.viewerPlayerId &&
+    Boolean(me?.isAlive);
+
+  const myNopeCards = useMemo(
+    () => state.myHand.filter((c) => c.type === 'Nope'),
+    [state.myHand]
+  );
+
+  const selectedCards = useMemo(
+    () => state.myHand.filter((c) => selectedCardIds.includes(c.id)),
+    [state.myHand, selectedCardIds]
+  );
+
+  const selectionValidation = useMemo(() => {
+    if (selectedCards.length === 0) {
+      return {
+        valid: false,
+        hint: `Lượt của bạn (${state.remainingDrawsForCurrentTurn} lượt rút) — chọn bài hoặc chạm bộ bài để rút`,
+      };
+    }
+    if (selectedCards.length === 1) {
+      const meta = CARD_META[selectedCards[0].type];
+      if (meta.isSinglePlayable) {
+        return { valid: true, hint: `Sẵn sàng đánh ${meta.title}` };
+      }
+      if (meta.isCatCard) {
+        return {
+          valid: false,
+          hint: `Chọn thêm 1 lá ${meta.title} nữa để đánh combo cướp bài`,
+        };
+      }
+      return { valid: false, hint: `Không thể đánh trực tiếp lá ${meta.title}` };
+    }
+    if (selectedCards.length === 2) {
+      const firstMeta = CARD_META[selectedCards[0].type];
+      if (firstMeta.isCatCard && selectedCards[0].type === selectedCards[1].type) {
+        return {
+          valid: true,
+          hint: `Combo 2 lá ${firstMeta.title} — cướp ngẫu nhiên 1 lá!`,
+        };
+      }
+      return { valid: false, hint: 'Combo 2 lá phải là 2 lá Mèo giống nhau' };
+    }
+    return { valid: false, hint: 'Chỉ chọn tối đa 2 lá' };
+  }, [selectedCards, state.remainingDrawsForCurrentTurn]);
+
+  const handleToggleCard = (card: Card) => {
+    if (busy) return;
+
+    // Allow clicking a Nope card directly during ReactionWindowNope to play Nope!
+    if (state.phase === 'ReactionWindowNope' && card.type === 'Nope' && me?.isAlive) {
+      void runAction(() => onPlayNope(card.id));
+      return;
+    }
+
+    if (!isMyTurn) return;
+
+    setSelectedCardIds((prev) => {
+      if (prev.includes(card.id)) {
+        return prev.filter((id) => id !== card.id);
+      }
+      const meta = CARD_META[card.type];
+      if (meta.isCatCard && prev.length === 1) {
+        const existing = state.myHand.find((c) => c.id === prev[0]);
+        if (existing && existing.type === card.type) {
+          return [...prev, card.id];
+        }
+      }
+      return [card.id];
+    });
+  };
+
+  const runAction = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fn();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const isChoosingTarget =
+    state.phase === 'PendingChoiceTarget' &&
+    Boolean(state.pendingAction?.isWaitingForTargetSelection) &&
+    state.pendingAction?.actorPlayerId === state.viewerPlayerId;
+
+  const isGivingFavorCard =
+    state.phase === 'PendingChoiceTarget' &&
+    Boolean(state.pendingAction?.isWaitingForFavorCard) &&
+    state.pendingAction?.targetPlayerId === state.viewerPlayerId;
+
+  const isDefusing =
+    state.phase === 'PendingChoiceDefuse' && state.defusingPlayerId === state.viewerPlayerId;
+
+  const pendingActorName =
+    state.players.find((p) => p.playerId === state.pendingAction?.actorPlayerId)?.displayName ??
+    'Người chơi';
+
+  const latestEvents = [...state.eventLog].reverse();
+  const lastEvent = latestEvents[0];
+
+  const mascotEmoji =
+    state.phase === 'PendingChoiceDefuse'
+      ? '🙀'
+      : state.phase === 'ReactionWindowNope'
+        ? '😼'
+        : '🐱';
+
+  return (
+    <div className="ek-board-shell">
+      <div className="ek-board-frame">
+        {/* Top Utility Bar */}
+        <header className="ek-topbar">
+          <button
+            type="button"
+            className="ek-circle-btn"
+            title="Rời phòng về sảnh"
+            onClick={() => void onLeaveRoom()}
+          >
+            🏠
+          </button>
+
+          <div className="ek-topbar-right">
+            <span className="ek-room-chip">Phòng {state.roomCode}</span>
+            <span
+              className={`ek-circle-btn ek-status-circle ${signalRConnected ? 'is-online' : 'is-offline'}`}
+              title={signalRConnected ? 'SignalR đã kết nối' : 'Đang kết nối lại...'}
+            >
+              {signalRConnected ? '⚡' : '📡'}
+            </span>
+            <button
+              type="button"
+              className="ek-circle-btn"
+              title="Xem nhật ký ván đấu"
+              onClick={() => setShowLogModal(true)}
+            >
+              📜
+            </button>
+          </div>
+        </header>
+
+        {/* Opponents Cat-Avatar Strip */}
+        <section className="ek-opponents-row" aria-label="Đối thủ">
+          {opponents.map((opp, idx) => {
+            const avatarColor = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+            const initial = (opp.displayName.trim()[0] ?? '?').toUpperCase();
+            return (
+              <article
+                key={opp.playerId}
+                className={`ek-opp-card${opp.isCurrentTurn ? ' is-active-turn' : ''}${!opp.isAlive ? ' is-eliminated' : ''}`}
+              >
+                <div className="ek-cat-avatar" style={{ backgroundColor: avatarColor }}>
+                  <span className="ek-cat-ear left" style={{ backgroundColor: avatarColor }} />
+                  <span className="ek-cat-ear right" style={{ backgroundColor: avatarColor }} />
+                  <span className="ek-cat-initial">{opp.isAlive ? initial : '💥'}</span>
+                  <span className="ek-hand-count-bubble">{opp.handCount}</span>
+                </div>
+                <div className="ek-opp-name">
+                  <span>{opp.displayName}</span>
+                  {opp.isCurrentTurn && opp.isAlive && (
+                    <span className="ek-opp-turns">×{state.remainingDrawsForCurrentTurn}</span>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </section>
+
+        {errorMessage && (
+          <div className="ek-toast-error" role="alert">
+            {errorMessage}
+          </div>
+        )}
+
+        {/* Cardboard Center Table */}
+        <section className="ek-cardboard-table">
+          <div className="ek-tape-label">HÀNG DỄ NỔ · NHẸ TAY 🐾</div>
+
+          <div className="ek-table-center">
+            {/* Draw Pile */}
+            <button
+              type="button"
+              className={`ek-draw-pile${isMyTurn ? ' can-draw' : ''}`}
+              disabled={!isMyTurn || busy || state.drawPileCount === 0}
+              onClick={() => void runAction(onDrawCard)}
+              title={isMyTurn ? 'Chạm để rút bài' : 'Chưa tới lượt rút bài'}
+            >
+              <div className="ek-draw-stack-bg" />
+              <div className="ek-draw-card-back">
+                <div className="ek-paw-emblem" aria-hidden="true">
+                  🐾
+                </div>
+                <span className="ek-deck-pill">{state.drawPileCount} lá</span>
+              </div>
+              {isMyTurn && <span className="ek-draw-cta">RÚT BÀI</span>}
+            </button>
+
+            {/* Center Cat Mascot */}
+            <div className="ek-mascot" aria-hidden="true">
+              <span>{mascotEmoji}</span>
+            </div>
+
+            {/* Discard Pile */}
+            <div className="ek-discard-pile">
+              {state.topDiscardCard ? (
+                <CardView card={state.topDiscardCard} />
+              ) : (
+                <div className="ek-empty-discard-slot">
+                  <span>🐾</span>
+                  <small>Bài đã đánh</small>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* See The Future Overlay Strip inside Table */}
+          {state.peekCards && state.peekCards.length > 0 && (
+            <div className="ek-peek-drawer">
+              <div className="ek-peek-title">🔮 Soi Bài — 3 lá trên cùng (chỉ bạn thấy)</div>
+              <div className="ek-peek-row">
+                {state.peekCards.map((card, idx) => (
+                  <div key={card.id} className="ek-peek-item">
+                    <span className="ek-peek-num">#{idx + 1}</span>
+                    <CardView card={card} compact />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Bombs Remaining Pill */}
+        <div className="ek-bomb-pill">
+          💣 <strong>{activeBombs} Mèo Nổ</strong> đang nấp
+          {!me?.isAlive && <span className="ek-dead-chip"> · 💥 Bạn đã bị nổ</span>}
+        </div>
+
+        {/* Status / Reaction + Primary Action Bar */}
+        <section className="ek-action-bar" aria-live="polite">
+          <div className="ek-status-box">
+            {state.phase === 'ReactionWindowNope' && state.pendingAction ? (
+              <>
+                <div className="ek-status-line">
+                  <strong>{pendingActorName}</strong> đánh{' '}
+                  <span className="ek-highlight-action">
+                    {PENDING_KIND_LABELS[state.pendingAction.kind] ?? state.pendingAction.kind}
+                  </span>
+                  {state.pendingAction.nopeCount > 0 && (
+                    <span className="ek-nope-count-tag">
+                      {' '}
+                      · {state.pendingAction.nopeCount} Nope (
+                      {state.pendingAction.nopeCount % 2 === 1 ? 'HỦY' : 'YUP'})
+                    </span>
+                  )}
+                </div>
+                <NopeTimerBar deadlineUtc={state.pendingAction.reactionDeadlineUtc} />
+              </>
+            ) : (
+              <>
+                <div className="ek-status-line">
+                  {isMyTurn ? (
+                    <span>{selectionValidation.hint}</span>
+                  ) : currentPlayer ? (
+                    <span>
+                      Lượt của <strong>{currentPlayer.displayName}</strong> (
+                      {state.remainingDrawsForCurrentTurn} lượt rút)
+                    </span>
+                  ) : (
+                    <span>{lastEvent?.message ?? 'Đang chờ...'}</span>
+                  )}
+                </div>
+                {lastEvent && (
+                  <div className="ek-last-event-sub">{lastEvent.message}</div>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="ek-action-buttons">
+            {state.phase === 'ReactionWindowNope' && state.pendingAction && me?.isAlive ? (
+              <>
+                <button
+                  type="button"
+                  className="ek-nope-cta"
+                  disabled={busy || myNopeCards.length === 0}
+                  onClick={() => void runAction(() => onPlayNope(myNopeCards[0].id))}
+                >
+                  🙅 HUỶ KÈO!{myNopeCards.length > 0 ? ` (${myNopeCards.length})` : ''}
+                </button>
+                <button
+                  type="button"
+                  className="ek-pass-btn"
+                  disabled={busy || state.pendingAction.hasViewerPassedNope}
+                  onClick={() => void runAction(onPassNope)}
+                >
+                  {state.pendingAction.hasViewerPassedNope ? 'Đã bỏ qua' : 'Bỏ qua'}
+                </button>
+              </>
+            ) : isMyTurn && selectionValidation.valid ? (
+              <button
+                type="button"
+                className="ek-play-cta"
+                disabled={busy}
+                onClick={() => void runAction(() => onPlayCards(selectedCardIds))}
+              >
+                ⚡ ĐÁNH BÀI!
+              </button>
+            ) : isMyTurn ? (
+              <button
+                type="button"
+                className="ek-play-cta ek-draw-bar-btn"
+                disabled={busy || state.drawPileCount === 0}
+                onClick={() => void runAction(onDrawCard)}
+              >
+                🐾 RÚT BÀI
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="ek-pass-btn"
+                onClick={() => setShowLogModal(true)}
+              >
+                📜 Nhật ký
+              </button>
+            )}
+          </div>
+        </section>
+
+        {/* Bottom Overlapping Player Hand (matches reference screenshot!) */}
+        <section className="ek-hand-dock" aria-label="Bài của bạn">
+          <div className="ek-hand-strip">
+            {state.myHand.length === 0 ? (
+              <div className="ek-empty-hand-msg">Bạn không còn lá bài nào trên tay.</div>
+            ) : (
+              state.myHand.map((card) => {
+                const canClick =
+                  !busy &&
+                  (isMyTurn ||
+                    (state.phase === 'ReactionWindowNope' &&
+                      card.type === 'Nope' &&
+                      Boolean(me?.isAlive)));
+                return (
+                  <CardView
+                    key={card.id}
+                    card={card}
+                    inHand
+                    selected={selectedCardIds.includes(card.id)}
+                    disabled={!canClick}
+                    onClick={() => handleToggleCard(card)}
+                  />
+                );
+              })
+            )}
+          </div>
+        </section>
+      </div>
+
+      {/* Modal: Event Log */}
+      {showLogModal && (
+        <div className="ek-modal-backdrop" onClick={() => setShowLogModal(false)}>
+          <div
+            className="ek-modal-box"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ek-modal-header">
+              <h2>📜 Nhật ký ván đấu (v{state.stateVersion})</h2>
+              <button
+                type="button"
+                className="ek-pass-btn"
+                onClick={() => setShowLogModal(false)}
+              >
+                Đóng
+              </button>
+            </div>
+            <ul className="ek-log-list">
+              {latestEvents.map((ev) => (
+                <li key={ev.seq} className="ek-log-item">
+                  {ev.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Choose Target */}
+      {isChoosingTarget && (
+        <div className="ek-modal-backdrop">
+          <div className="ek-modal-box" role="dialog" aria-modal="true">
+            <h2>🎯 Chọn người chơi mục tiêu</h2>
+            <p>
+              {state.pendingAction?.kind === 'Favor'
+                ? 'Chọn đối thủ phải đưa cho bạn 1 lá bài (Xin Vía):'
+                : 'Chọn đối thủ để cướp ngẫu nhiên 1 lá bài:'}
+            </p>
+            <div className="ek-modal-choices">
+              {opponents
+                .filter((o) => o.isAlive)
+                .map((opp) => (
+                  <button
+                    key={opp.playerId}
+                    type="button"
+                    className="ek-play-cta"
+                    disabled={busy}
+                    onClick={() => void runAction(() => onSelectTarget(opp.playerId))}
+                  >
+                    {opp.displayName} ({opp.handCount} lá)
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Give Favor Card */}
+      {isGivingFavorCard && (
+        <div className="ek-modal-backdrop">
+          <div className="ek-modal-box ek-modal-wide" role="dialog" aria-modal="true">
+            <h2>🙏 Bạn bị dính Xin Vía!</h2>
+            <p>
+              <strong>{pendingActorName}</strong> yêu cầu bạn chọn 1 lá bài trên tay để đưa cho họ:
+            </p>
+            <div className="ek-favor-cards-grid">
+              {state.myHand.map((card) => (
+                <CardView
+                  key={card.id}
+                  card={card}
+                  disabled={busy}
+                  onClick={() => void runAction(() => onGiveFavorCard(card.id))}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Defuse Reinsert Exploding Kitten */}
+      {isDefusing && (
+        <div className="ek-modal-backdrop">
+          <div className="ek-modal-box" role="dialog" aria-modal="true">
+            <h2>✂️ Đã Gỡ Bom Mèo Nổ!</h2>
+            <p>
+              Chọn vị trí bí mật để nhét lại Mèo Nổ vào bộ bài ({state.drawPileCount} lá còn lại):
+            </p>
+            <div className="ek-defuse-presets">
+              <button type="button" className="ek-pass-btn" onClick={() => setDefuseIndex(0)}>
+                Trên cùng (0)
+              </button>
+              {state.drawPileCount >= 1 && (
+                <button type="button" className="ek-pass-btn" onClick={() => setDefuseIndex(1)}>
+                  Lá thứ 2 (1)
+                </button>
+              )}
+              {state.drawPileCount >= 2 && (
+                <button type="button" className="ek-pass-btn" onClick={() => setDefuseIndex(2)}>
+                  Lá thứ 3 (2)
+                </button>
+              )}
+              <button
+                type="button"
+                className="ek-pass-btn"
+                onClick={() => setDefuseIndex(state.drawPileCount)}
+              >
+                Dưới cùng ({state.drawPileCount})
+              </button>
+              <button
+                type="button"
+                className="ek-pass-btn"
+                onClick={() =>
+                  setDefuseIndex(Math.floor(Math.random() * (state.drawPileCount + 1)))
+                }
+              >
+                Ngẫu nhiên
+              </button>
+            </div>
+
+            <label className="ek-slider-label">
+              Vị trí đã chọn: <strong>{defuseIndex}</strong> (0 = trên cùng,{' '}
+              {state.drawPileCount} = dưới cùng)
+              <input
+                type="range"
+                min={0}
+                max={state.drawPileCount}
+                value={defuseIndex}
+                onChange={(e) => setDefuseIndex(Number(e.target.value))}
+              />
+            </label>
+
+            <button
+              type="button"
+              className="ek-play-cta"
+              disabled={busy}
+              onClick={() => void runAction(() => onReinsertBomb(defuseIndex))}
+            >
+              Xác nhận đặt lại bom
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Game Over */}
+      {state.phase === 'GameOver' && (
+        <div className="ek-modal-backdrop">
+          <div className="ek-modal-box" role="dialog" aria-modal="true">
+            <h2>🏆 Trò chơi kết thúc!</h2>
+            <p className="ek-winner-line">
+              Người chiến thắng: <strong>{winner?.displayName ?? 'Không xác định'}</strong>
+            </p>
+            <div className="ek-modal-choices">
+              {me?.isHost ? (
+                <button
+                  type="button"
+                  className="ek-play-cta"
+                  disabled={busy}
+                  onClick={() => void runAction(onRestartGame)}
+                >
+                  Về phòng chờ (Chơi ván mới)
+                </button>
+              ) : (
+                <p className="ek-sub-hint">Đang chờ chủ phòng bắt đầu ván mới...</p>
+              )}
+              <button type="button" className="ek-pass-btn" onClick={() => void onLeaveRoom()}>
+                Rời phòng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

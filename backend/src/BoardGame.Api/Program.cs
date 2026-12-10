@@ -1,0 +1,115 @@
+using System.Text.Json.Serialization;
+using BoardGame.Api.Contracts;
+using BoardGame.Api.Hubs;
+using BoardGame.Api.Persistence;
+using BoardGame.Api.Services;
+using BoardGame.Engine;
+
+var builder = WebApplication.CreateBuilder(args);
+
+const string corsPolicyName = "AllowedOriginsPolicy";
+
+var allowedOriginsRaw = builder.Configuration["ALLOWED_ORIGINS"]
+    ?? Environment.GetEnvironmentVariable("ALLOWED_ORIGINS")
+    ?? string.Empty;
+
+var allowedOrigins = allowedOriginsRaw
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(corsPolicyName, policy =>
+    {
+        if (allowedOrigins.Length > 0)
+        {
+            policy
+                .WithOrigins(allowedOrigins)
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials();
+        }
+    });
+});
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+});
+
+builder.Services.AddSignalR().AddJsonProtocol(options =>
+{
+    options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+});
+
+var databaseUrl = builder.Configuration["DATABASE_URL"]
+    ?? Environment.GetEnvironmentVariable("DATABASE_URL");
+
+if (!string.IsNullOrWhiteSpace(databaseUrl))
+{
+    builder.Services.AddSingleton<IRoomSnapshotStore>(_ => new PostgresRoomSnapshotStore(databaseUrl));
+}
+else
+{
+    builder.Services.AddSingleton<IRoomSnapshotStore, InMemoryRoomSnapshotStore>();
+}
+
+builder.Services.AddSingleton<IRandomProvider, SystemRandomProvider>();
+builder.Services.AddSingleton<ExplodingKittensEngine>();
+builder.Services.AddSingleton<RoomManager>();
+builder.Services.AddHostedService<RoomCleanupBackgroundService>();
+
+var app = builder.Build();
+
+var snapshotStore = app.Services.GetRequiredService<IRoomSnapshotStore>();
+try
+{
+    await snapshotStore.InitializeAsync();
+    app.Logger.LogInformation("Snapshot persistence initialized using provider: {Provider}", snapshotStore.ProviderName);
+}
+catch (Exception ex)
+{
+    app.Logger.LogError(ex, "Failed to initialize snapshot store ({Provider}).", snapshotStore.ProviderName);
+    throw;
+}
+
+if (allowedOrigins.Length == 0)
+{
+    app.Logger.LogWarning("ALLOWED_ORIGINS is not configured. Cross-origin browser requests will be blocked by CORS.");
+}
+
+app.UseCors(corsPolicyName);
+
+app.MapGet("/health", (IRoomSnapshotStore store) => Results.Ok(new
+{
+    status = "ok",
+    service = "BoardGame.Api",
+    game = EngineDescriptor.ExplodingKittens.GameCode,
+    storage = store.ProviderName,
+    timestampUtc = DateTimeOffset.UtcNow
+}));
+
+app.MapPost("/api/rooms", async (CreateRoomRequest request, RoomManager roomManager, CancellationToken ct) =>
+{
+    var (auth, error) = await roomManager.CreateRoomAsync(request.DisplayName, ct);
+    return error is not null
+        ? Results.BadRequest(new { error })
+        : Results.Ok(auth);
+});
+
+app.MapPost("/api/rooms/{roomCode}/join", async (
+    string roomCode,
+    JoinRoomRequest request,
+    RoomManager roomManager,
+    CancellationToken ct) =>
+{
+    var (auth, error) = await roomManager.JoinRoomAsync(roomCode, request.DisplayName, ct);
+    return error is not null
+        ? Results.BadRequest(new { error })
+        : Results.Ok(auth);
+});
+
+app.MapHub<GameHub>("/hubs/game");
+
+app.Run();

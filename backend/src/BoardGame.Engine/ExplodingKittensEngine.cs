@@ -1,0 +1,885 @@
+using BoardGame.Engine.Cards;
+using BoardGame.Engine.Models;
+
+namespace BoardGame.Engine;
+
+public sealed class ExplodingKittensEngine
+{
+    public const int MinPlayers = 2;
+    public const int MaxPlayers = 5;
+    public const int InitialRandomCardsPerPlayer = 7;
+    public const int MaxEventLogEntries = 40;
+    public static readonly TimeSpan ReactionWindowDuration = TimeSpan.FromSeconds(5);
+
+    private readonly IRandomProvider _random;
+    private readonly Func<DateTimeOffset> _utcNow;
+
+    public ExplodingKittensEngine(
+        IRandomProvider? random = null,
+        Func<DateTimeOffset>? utcNow = null)
+    {
+        _random = random ?? new SystemRandomProvider();
+        _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+    }
+
+    public GameState CreateRoom(
+        string roomCode,
+        string hostPlayerId,
+        string hostDisplayName,
+        string reconnectToken)
+    {
+        var normalizedName = NormalizeDisplayName(hostDisplayName);
+        var state = new GameState
+        {
+            RoomCode = roomCode.Trim().ToUpperInvariant(),
+            StateVersion = 1,
+            Phase = GamePhase.WaitingForPlayers,
+            Players =
+            [
+                new PlayerState
+                {
+                    PlayerId = hostPlayerId,
+                    DisplayName = normalizedName,
+                    ReconnectToken = reconnectToken,
+                    IsHost = true,
+                    IsAlive = true,
+                    IsConnected = true
+                }
+            ]
+        };
+
+        AppendEvent(state, "ROOM_CREATED", $"{normalizedName} đã tạo phòng {state.RoomCode}.", hostPlayerId);
+        return state;
+    }
+
+    public EngineResult JoinRoom(
+        GameState state,
+        string playerId,
+        string displayName,
+        string reconnectToken)
+    {
+        if (state.Phase != GamePhase.WaitingForPlayers)
+        {
+            return EngineResult.Fail("Phòng đã bắt đầu ván chơi, không thể tham gia mới.");
+        }
+
+        if (state.Players.Count >= MaxPlayers)
+        {
+            return EngineResult.Fail($"Phòng đã đủ tối đa {MaxPlayers} người chơi.");
+        }
+
+        var normalizedName = NormalizeDisplayName(displayName);
+        if (string.IsNullOrWhiteSpace(normalizedName))
+        {
+            return EngineResult.Fail("Tên người chơi không được để trống.");
+        }
+
+        if (state.Players.Any(p => p.PlayerId == playerId))
+        {
+            return EngineResult.Fail("Người chơi đã có trong phòng.");
+        }
+
+        state.Players.Add(new PlayerState
+        {
+            PlayerId = playerId,
+            DisplayName = normalizedName,
+            ReconnectToken = reconnectToken,
+            IsHost = false,
+            IsAlive = true,
+            IsConnected = true
+        });
+
+        AppendEvent(state, "PLAYER_JOINED", $"{normalizedName} đã vào phòng.", playerId);
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    public EngineResult SetConnectionStatus(GameState state, string playerId, bool isConnected)
+    {
+        var player = state.Players.FirstOrDefault(p => p.PlayerId == playerId);
+        if (player is null)
+        {
+            return EngineResult.Fail("Không tìm thấy người chơi trong phòng.");
+        }
+
+        if (player.IsConnected == isConnected)
+        {
+            return EngineResult.Ok();
+        }
+
+        player.IsConnected = isConnected;
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    public EngineResult StartGame(GameState state, string requesterPlayerId)
+    {
+        if (state.Phase != GamePhase.WaitingForPlayers)
+        {
+            return EngineResult.Fail("Ván chơi đang diễn ra hoặc đã kết thúc.");
+        }
+
+        var host = state.Players.FirstOrDefault(p => p.PlayerId == requesterPlayerId);
+        if (host is null || !host.IsHost)
+        {
+            return EngineResult.Fail("Chỉ chủ phòng mới có quyền bắt đầu ván chơi.");
+        }
+
+        if (state.Players.Count < MinPlayers)
+        {
+            return EngineResult.Fail($"Cần ít nhất {MinPlayers} người chơi để bắt đầu.");
+        }
+
+        state.DrawPile.Clear();
+        state.DiscardPile.Clear();
+        state.PendingAction = null;
+        state.PendingExplodingKitten = null;
+        state.DefusingPlayerId = null;
+        state.PeekPlayerId = null;
+        state.PeekCards.Clear();
+        state.WinnerPlayerId = null;
+
+        // Build base deck (without Exploding Kittens and Defuses)
+        var baseDeck = new List<Card>();
+        AddCards(state, baseDeck, CardType.Nope, 5);
+        AddCards(state, baseDeck, CardType.Skip, 4);
+        AddCards(state, baseDeck, CardType.Attack, 4);
+        AddCards(state, baseDeck, CardType.Shuffle, 4);
+        AddCards(state, baseDeck, CardType.SeeTheFuture, 5);
+        AddCards(state, baseDeck, CardType.Favor, 4);
+        AddCards(state, baseDeck, CardType.TacoCat, 4);
+        AddCards(state, baseDeck, CardType.BeardCat, 4);
+        AddCards(state, baseDeck, CardType.HairyPotatoCat, 4);
+        AddCards(state, baseDeck, CardType.Cattermelon, 4);
+        AddCards(state, baseDeck, CardType.RainbowRalphingCat, 4);
+
+        ShuffleList(baseDeck);
+
+        foreach (var player in state.Players)
+        {
+            player.IsAlive = true;
+            player.Hand.Clear();
+            player.Hand.Add(CreateCard(state, CardType.Defuse));
+
+            for (var i = 0; i < InitialRandomCardsPerPlayer; i++)
+            {
+                player.Hand.Add(baseDeck[0]);
+                baseDeck.RemoveAt(0);
+            }
+        }
+
+        var extraDefuseCount = state.Players.Count <= 3 ? 2 : Math.Max(1, 6 - state.Players.Count);
+        AddCards(state, baseDeck, CardType.Defuse, extraDefuseCount);
+        AddCards(state, baseDeck, CardType.ExplodingKitten, state.Players.Count - 1);
+
+        ShuffleList(baseDeck);
+        state.DrawPile.AddRange(baseDeck);
+
+        state.CurrentTurnPlayerIndex = 0;
+        state.RemainingDrawsForCurrentTurn = 1;
+        state.Phase = GamePhase.TurnActionWindow;
+
+        AppendEvent(
+            state,
+            "GAME_STARTED",
+            $"Ván Mèo Nổ bắt đầu với {state.Players.Count} người chơi! Lượt của {state.Players[0].DisplayName}.",
+            requesterPlayerId);
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    public EngineResult PlayCards(
+        GameState state,
+        string playerId,
+        IReadOnlyList<string> cardIds,
+        string? targetPlayerId = null)
+    {
+        if (state.Phase != GamePhase.TurnActionWindow)
+        {
+            return EngineResult.Fail("Hiện không phải giai đoạn đánh bài trong lượt.");
+        }
+
+        var currentPlayer = GetCurrentPlayer(state);
+        if (currentPlayer is null || currentPlayer.PlayerId != playerId || !currentPlayer.IsAlive)
+        {
+            return EngineResult.Fail("Chưa tới lượt của bạn.");
+        }
+
+        if (cardIds is null || cardIds.Count == 0)
+        {
+            return EngineResult.Fail("Vui lòng chọn ít nhất 1 lá bài.");
+        }
+
+        var distinctIds = cardIds.Distinct().ToList();
+        if (distinctIds.Count != cardIds.Count)
+        {
+            return EngineResult.Fail("Danh sách lá bài bị trùng lặp.");
+        }
+
+        var selectedCards = new List<Card>();
+        foreach (var id in distinctIds)
+        {
+            var card = currentPlayer.Hand.FirstOrDefault(c => c.Id == id);
+            if (card is null)
+            {
+                return EngineResult.Fail("Lá bài không tồn tại trên tay bạn.");
+            }
+            selectedCards.Add(card);
+        }
+
+        PendingActionKind kind;
+        if (selectedCards.Count == 1)
+        {
+            if (!IsPlayableSingleAction(selectedCards[0].Type))
+            {
+                return EngineResult.Fail($"Không thể đánh trực tiếp lá {CardCatalog.GetDisplayName(selectedCards[0].Type)}.");
+            }
+
+            kind = selectedCards[0].Type switch
+            {
+                CardType.Skip => PendingActionKind.Skip,
+                CardType.Attack => PendingActionKind.Attack,
+                CardType.Shuffle => PendingActionKind.Shuffle,
+                CardType.SeeTheFuture => PendingActionKind.SeeTheFuture,
+                CardType.Favor => PendingActionKind.Favor,
+                _ => throw new InvalidOperationException("Unreachable.")
+            };
+        }
+        else if (selectedCards.Count == 2)
+        {
+            if (!CardCatalog.IsCatCard(selectedCards[0].Type) ||
+                selectedCards[0].Type != selectedCards[1].Type)
+            {
+                return EngineResult.Fail("Combo 2 lá phải là 2 lá Mèo thường giống hệt nhau.");
+            }
+            kind = PendingActionKind.TwoOfAKindSteal;
+        }
+        else
+        {
+            return EngineResult.Fail("Chỉ hỗ trợ đánh 1 lá hành động hoặc combo 2 lá Mèo giống nhau.");
+        }
+
+        string? validatedTargetId = null;
+        if (kind is PendingActionKind.Favor or PendingActionKind.TwoOfAKindSteal)
+        {
+            if (!string.IsNullOrWhiteSpace(targetPlayerId))
+            {
+                var targetError = ValidateTarget(state, playerId, targetPlayerId);
+                if (targetError is not null)
+                {
+                    return EngineResult.Fail(targetError);
+                }
+                validatedTargetId = targetPlayerId;
+            }
+        }
+
+        // Commit cards from hand to discard pile
+        foreach (var card in selectedCards)
+        {
+            currentPlayer.Hand.Remove(card);
+            state.DiscardPile.Add(card);
+        }
+
+        ClearPeek(state);
+
+        state.PendingAction = new PendingAction
+        {
+            Kind = kind,
+            ActorPlayerId = playerId,
+            TargetPlayerId = validatedTargetId,
+            PlayedCards = selectedCards,
+            NopeCount = 0,
+            PassedNopePlayerIds = [],
+            ReactionDeadlineUtc = _utcNow().Add(ReactionWindowDuration),
+            IsWaitingForTargetSelection = false,
+            IsWaitingForFavorCard = false
+        };
+
+        state.Phase = GamePhase.ReactionWindowNope;
+
+        var actionLabel = kind == PendingActionKind.TwoOfAKindSteal
+            ? $"combo 2 lá {CardCatalog.GetDisplayName(selectedCards[0].Type)}"
+            : CardCatalog.GetDisplayName(selectedCards[0].Type);
+
+        AppendEvent(
+            state,
+            "CARD_PLAYED",
+            $"{currentPlayer.DisplayName} đánh {actionLabel}. Đang mở cửa sổ Nope!",
+            playerId);
+        BumpVersion(state);
+        return EngineResult.Ok(startOrResetReactionTimer: true);
+    }
+
+    public EngineResult PlayNope(GameState state, string playerId, string nopeCardId)
+    {
+        if (state.Phase != GamePhase.ReactionWindowNope || state.PendingAction is null)
+        {
+            return EngineResult.Fail("Hiện không có hành động nào đang mở cửa sổ Nope.");
+        }
+
+        var player = state.Players.FirstOrDefault(p => p.PlayerId == playerId && p.IsAlive);
+        if (player is null)
+        {
+            return EngineResult.Fail("Chỉ người chơi còn sống mới có thể đánh Nope.");
+        }
+
+        var nopeCard = player.Hand.FirstOrDefault(c => c.Id == nopeCardId && c.Type == CardType.Nope);
+        if (nopeCard is null)
+        {
+            return EngineResult.Fail("Bạn không có lá Nope hợp lệ này trên tay.");
+        }
+
+        player.Hand.Remove(nopeCard);
+        state.DiscardPile.Add(nopeCard);
+
+        state.PendingAction.NopeCount++;
+        state.PendingAction.PassedNopePlayerIds.Clear();
+        state.PendingAction.ReactionDeadlineUtc = _utcNow().Add(ReactionWindowDuration);
+
+        var effectHint = state.PendingAction.NopeCount % 2 == 1
+            ? "hành động sẽ bị HỦY"
+            : "YUP! hành động được khôi phục";
+
+        AppendEvent(
+            state,
+            "NOPE_PLAYED",
+            $"{player.DisplayName} đánh Nope! (Lần #{state.PendingAction.NopeCount} — {effectHint}).",
+            playerId);
+        BumpVersion(state);
+        return EngineResult.Ok(startOrResetReactionTimer: true);
+    }
+
+    public EngineResult PassNope(GameState state, string playerId)
+    {
+        if (state.Phase != GamePhase.ReactionWindowNope || state.PendingAction is null)
+        {
+            return EngineResult.Fail("Hiện không trong cửa sổ Nope.");
+        }
+
+        var player = state.Players.FirstOrDefault(p => p.PlayerId == playerId && p.IsAlive);
+        if (player is null)
+        {
+            return EngineResult.Fail("Người chơi không hợp lệ.");
+        }
+
+        state.PendingAction.PassedNopePlayerIds.Add(playerId);
+
+        var allAlivePassed = state.Players
+            .Where(p => p.IsAlive)
+            .All(p => state.PendingAction.PassedNopePlayerIds.Contains(p.PlayerId));
+
+        if (allAlivePassed)
+        {
+            return ResolveReactionWindow(state);
+        }
+
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    public EngineResult ResolveReactionWindow(GameState state)
+    {
+        if (state.Phase != GamePhase.ReactionWindowNope || state.PendingAction is null)
+        {
+            return EngineResult.Fail("Không có cửa sổ Nope nào cần giải quyết.");
+        }
+
+        var pending = state.PendingAction;
+        pending.ReactionDeadlineUtc = null;
+
+        // Odd Nope count cancels the pending action
+        if (pending.NopeCount % 2 == 1)
+        {
+            AppendEvent(
+                state,
+                "ACTION_NOPED",
+                $"Hành động {pending.Kind} đã bị vô hiệu hóa bởi Nope!",
+                pending.ActorPlayerId);
+            state.PendingAction = null;
+            state.Phase = GamePhase.TurnActionWindow;
+            BumpVersion(state);
+            return EngineResult.Ok(cancelReactionTimer: true);
+        }
+
+        var actor = state.Players.First(p => p.PlayerId == pending.ActorPlayerId);
+
+        switch (pending.Kind)
+        {
+            case PendingActionKind.Skip:
+                state.PendingAction = null;
+                state.Phase = GamePhase.TurnActionWindow;
+                AppendEvent(state, "SKIP_RESOLVED", $"{actor.DisplayName} đã bỏ qua 1 lượt rút bài.", actor.PlayerId);
+                ConsumeDrawTurnOrAdvance(state);
+                break;
+
+            case PendingActionKind.Attack:
+                state.PendingAction = null;
+                state.Phase = GamePhase.TurnActionWindow;
+                var nextDraws = state.RemainingDrawsForCurrentTurn > 1
+                    ? state.RemainingDrawsForCurrentTurn + 2
+                    : 2;
+                AdvanceToNextAlivePlayer(state, nextDraws);
+                var victim = GetCurrentPlayer(state)!;
+                AppendEvent(
+                    state,
+                    "ATTACK_RESOLVED",
+                    $"{actor.DisplayName} tấn công! {victim.DisplayName} phải đi {nextDraws} lượt liên tiếp.",
+                    actor.PlayerId);
+                break;
+
+            case PendingActionKind.Shuffle:
+                ShuffleList(state.DrawPile);
+                state.PendingAction = null;
+                state.Phase = GamePhase.TurnActionWindow;
+                AppendEvent(state, "SHUFFLE_RESOLVED", $"{actor.DisplayName} đã xào lại bộ bài rút.", actor.PlayerId);
+                break;
+
+            case PendingActionKind.SeeTheFuture:
+                state.PeekPlayerId = actor.PlayerId;
+                state.PeekCards = state.DrawPile.Take(3).ToList();
+                state.PendingAction = null;
+                state.Phase = GamePhase.TurnActionWindow;
+                AppendEvent(
+                    state,
+                    "SEE_THE_FUTURE_RESOLVED",
+                    $"{actor.DisplayName} đã nhìn trộm {state.PeekCards.Count} lá bài đầu tiên.",
+                    actor.PlayerId);
+                break;
+
+            case PendingActionKind.Favor:
+                if (string.IsNullOrWhiteSpace(pending.TargetPlayerId))
+                {
+                    pending.IsWaitingForTargetSelection = true;
+                    pending.IsWaitingForFavorCard = false;
+                    state.Phase = GamePhase.PendingChoiceTarget;
+                    AppendEvent(
+                        state,
+                        "TARGET_REQUIRED",
+                        $"{actor.DisplayName} cần chọn người chơi để xin bài (Favor).",
+                        actor.PlayerId);
+                }
+                else
+                {
+                    BeginFavorCardSelection(state, actor, pending.TargetPlayerId);
+                }
+                break;
+
+            case PendingActionKind.TwoOfAKindSteal:
+                if (string.IsNullOrWhiteSpace(pending.TargetPlayerId))
+                {
+                    pending.IsWaitingForTargetSelection = true;
+                    pending.IsWaitingForFavorCard = false;
+                    state.Phase = GamePhase.PendingChoiceTarget;
+                    AppendEvent(
+                        state,
+                        "TARGET_REQUIRED",
+                        $"{actor.DisplayName} cần chọn mục tiêu để cướp bài ngẫu nhiên.",
+                        actor.PlayerId);
+                }
+                else
+                {
+                    ExecuteRandomSteal(state, actor, pending.TargetPlayerId);
+                }
+                break;
+        }
+
+        BumpVersion(state);
+        return EngineResult.Ok(cancelReactionTimer: true);
+    }
+
+    public EngineResult SelectTarget(GameState state, string actorPlayerId, string targetPlayerId)
+    {
+        if (state.Phase != GamePhase.PendingChoiceTarget ||
+            state.PendingAction is null ||
+            !state.PendingAction.IsWaitingForTargetSelection)
+        {
+            return EngineResult.Fail("Hiện không phải bước chọn mục tiêu.");
+        }
+
+        if (state.PendingAction.ActorPlayerId != actorPlayerId)
+        {
+            return EngineResult.Fail("Bạn không phải người được chọn mục tiêu.");
+        }
+
+        var targetError = ValidateTarget(state, actorPlayerId, targetPlayerId);
+        if (targetError is not null)
+        {
+            return EngineResult.Fail(targetError);
+        }
+
+        var actor = state.Players.First(p => p.PlayerId == actorPlayerId);
+        state.PendingAction.TargetPlayerId = targetPlayerId;
+
+        if (state.PendingAction.Kind == PendingActionKind.TwoOfAKindSteal)
+        {
+            ExecuteRandomSteal(state, actor, targetPlayerId);
+        }
+        else if (state.PendingAction.Kind == PendingActionKind.Favor)
+        {
+            BeginFavorCardSelection(state, actor, targetPlayerId);
+        }
+
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    public EngineResult GiveFavorCard(GameState state, string targetPlayerId, string cardId)
+    {
+        if (state.Phase != GamePhase.PendingChoiceTarget ||
+            state.PendingAction is null ||
+            !state.PendingAction.IsWaitingForFavorCard)
+        {
+            return EngineResult.Fail("Hiện không có yêu cầu giao bài Favor.");
+        }
+
+        if (state.PendingAction.TargetPlayerId != targetPlayerId)
+        {
+            return EngineResult.Fail("Bạn không phải người bị yêu cầu đưa bài.");
+        }
+
+        var target = state.Players.First(p => p.PlayerId == targetPlayerId);
+        var actor = state.Players.First(p => p.PlayerId == state.PendingAction.ActorPlayerId);
+
+        var card = target.Hand.FirstOrDefault(c => c.Id == cardId);
+        if (card is null)
+        {
+            return EngineResult.Fail("Lá bài không tồn tại trên tay bạn.");
+        }
+
+        target.Hand.Remove(card);
+        actor.Hand.Add(card);
+
+        state.PendingAction = null;
+        state.Phase = GamePhase.TurnActionWindow;
+
+        AppendEvent(
+            state,
+            "FAVOR_COMPLETED",
+            $"{target.DisplayName} đã đưa 1 lá bài cho {actor.DisplayName}.",
+            targetPlayerId);
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    public EngineResult DrawCard(GameState state, string playerId)
+    {
+        if (state.Phase != GamePhase.TurnActionWindow)
+        {
+            return EngineResult.Fail("Hiện không thể rút bài.");
+        }
+
+        var currentPlayer = GetCurrentPlayer(state);
+        if (currentPlayer is null || currentPlayer.PlayerId != playerId || !currentPlayer.IsAlive)
+        {
+            return EngineResult.Fail("Chưa tới lượt rút bài của bạn.");
+        }
+
+        if (state.DrawPile.Count == 0)
+        {
+            return EngineResult.Fail("Bộ bài rút đã hết.");
+        }
+
+        ClearPeek(state);
+
+        var drawn = state.DrawPile[0];
+        state.DrawPile.RemoveAt(0);
+
+        if (drawn.Type == CardType.ExplodingKitten)
+        {
+            var defuse = currentPlayer.Hand.FirstOrDefault(c => c.Type == CardType.Defuse);
+            if (defuse is not null)
+            {
+                currentPlayer.Hand.Remove(defuse);
+                state.DiscardPile.Add(defuse);
+                state.PendingExplodingKitten = drawn;
+                state.DefusingPlayerId = currentPlayer.PlayerId;
+                state.Phase = GamePhase.PendingChoiceDefuse;
+
+                AppendEvent(
+                    state,
+                    "EXPLODING_DEFUSED",
+                    $"{currentPlayer.DisplayName} rút trúng Mèo Nổ nhưng đã dùng Defuse! Đang chọn vị trí đặt lại bom...",
+                    currentPlayer.PlayerId);
+                BumpVersion(state);
+                return EngineResult.Ok();
+            }
+
+            // Player explodes!
+            currentPlayer.IsAlive = false;
+            state.DiscardPile.Add(drawn);
+            state.DiscardPile.AddRange(currentPlayer.Hand);
+            currentPlayer.Hand.Clear();
+            state.Phase = GamePhase.PlayerEliminated;
+
+            AppendEvent(
+                state,
+                "PLAYER_ELIMINATED",
+                $"BÙM! {currentPlayer.DisplayName} rút trúng Mèo Nổ và không có Defuse — đã bị loại!",
+                currentPlayer.PlayerId);
+
+            var alivePlayers = state.Players.Where(p => p.IsAlive).ToList();
+            if (alivePlayers.Count <= 1)
+            {
+                state.WinnerPlayerId = alivePlayers.FirstOrDefault()?.PlayerId;
+                state.Phase = GamePhase.GameOver;
+                var winnerName = alivePlayers.FirstOrDefault()?.DisplayName ?? "Không xác định";
+                AppendEvent(
+                    state,
+                    "GAME_OVER",
+                    $"Trò chơi kết thúc! Người chiến thắng là {winnerName}!",
+                    state.WinnerPlayerId);
+            }
+            else
+            {
+                AdvanceToNextAlivePlayer(state, 1);
+                state.Phase = GamePhase.TurnActionWindow;
+            }
+
+            BumpVersion(state);
+            return EngineResult.Ok();
+        }
+
+        currentPlayer.Hand.Add(drawn);
+        AppendEvent(
+            state,
+            "CARD_DRAWN",
+            $"{currentPlayer.DisplayName} đã rút 1 lá bài an toàn.",
+            currentPlayer.PlayerId);
+
+        ConsumeDrawTurnOrAdvance(state);
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    public EngineResult ReinsertExplodingKitten(GameState state, string playerId, int insertIndex)
+    {
+        if (state.Phase != GamePhase.PendingChoiceDefuse || state.PendingExplodingKitten is null)
+        {
+            return EngineResult.Fail("Hiện không có Mèo Nổ nào cần đặt lại.");
+        }
+
+        if (state.DefusingPlayerId != playerId)
+        {
+            return EngineResult.Fail("Bạn không phải người đang gỡ bom.");
+        }
+
+        if (insertIndex < 0 || insertIndex > state.DrawPile.Count)
+        {
+            return EngineResult.Fail($"Vị trí đặt bom phải nằm trong khoảng 0 đến {state.DrawPile.Count}.");
+        }
+
+        state.DrawPile.Insert(insertIndex, state.PendingExplodingKitten);
+        state.PendingExplodingKitten = null;
+        state.DefusingPlayerId = null;
+        state.Phase = GamePhase.TurnActionWindow;
+
+        var player = state.Players.First(p => p.PlayerId == playerId);
+        AppendEvent(
+            state,
+            "BOMB_REINSERTED",
+            $"{player.DisplayName} đã bí mật nhét lại Mèo Nổ vào bộ bài.",
+            playerId);
+
+        ConsumeDrawTurnOrAdvance(state);
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    public EngineResult RestartGame(GameState state, string requesterPlayerId)
+    {
+        if (state.Phase != GamePhase.GameOver)
+        {
+            return EngineResult.Fail("Chỉ có thể khởi động lại khi ván chơi đã kết thúc.");
+        }
+
+        var host = state.Players.FirstOrDefault(p => p.PlayerId == requesterPlayerId);
+        if (host is null || !host.IsHost)
+        {
+            return EngineResult.Fail("Chỉ chủ phòng mới có quyền tạo ván mới.");
+        }
+
+        state.DrawPile.Clear();
+        state.DiscardPile.Clear();
+        state.PendingAction = null;
+        state.PendingExplodingKitten = null;
+        state.DefusingPlayerId = null;
+        state.PeekPlayerId = null;
+        state.PeekCards.Clear();
+        state.WinnerPlayerId = null;
+        state.CurrentTurnPlayerIndex = 0;
+        state.RemainingDrawsForCurrentTurn = 1;
+        state.Phase = GamePhase.WaitingForPlayers;
+
+        foreach (var player in state.Players)
+        {
+            player.IsAlive = true;
+            player.Hand.Clear();
+        }
+
+        AppendEvent(state, "GAME_RESET", $"{host.DisplayName} đã đưa phòng về sảnh chờ cho ván mới.", requesterPlayerId);
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    private void BeginFavorCardSelection(GameState state, PlayerState actor, string targetPlayerId)
+    {
+        var target = state.Players.First(p => p.PlayerId == targetPlayerId);
+        if (target.Hand.Count == 0)
+        {
+            state.PendingAction = null;
+            state.Phase = GamePhase.TurnActionWindow;
+            AppendEvent(
+                state,
+                "FAVOR_EMPTY",
+                $"{target.DisplayName} không còn lá bài nào trên tay để đưa cho {actor.DisplayName}.",
+                actor.PlayerId);
+            return;
+        }
+
+        state.PendingAction!.IsWaitingForTargetSelection = false;
+        state.PendingAction.IsWaitingForFavorCard = true;
+        state.Phase = GamePhase.PendingChoiceTarget;
+
+        AppendEvent(
+            state,
+            "FAVOR_WAITING_CARD",
+            $"{target.DisplayName} đang chọn 1 lá bài để đưa cho {actor.DisplayName}.",
+            target.PlayerId);
+    }
+
+    private void ExecuteRandomSteal(GameState state, PlayerState actor, string targetPlayerId)
+    {
+        var target = state.Players.First(p => p.PlayerId == targetPlayerId);
+        state.PendingAction = null;
+        state.Phase = GamePhase.TurnActionWindow;
+
+        if (target.Hand.Count == 0)
+        {
+            AppendEvent(
+                state,
+                "STEAL_EMPTY",
+                $"{target.DisplayName} không còn bài trên tay để {actor.DisplayName} cướp.",
+                actor.PlayerId);
+            return;
+        }
+
+        var stealIndex = _random.Next(target.Hand.Count);
+        var stolenCard = target.Hand[stealIndex];
+        target.Hand.RemoveAt(stealIndex);
+        actor.Hand.Add(stolenCard);
+
+        AppendEvent(
+            state,
+            "STEAL_COMPLETED",
+            $"{actor.DisplayName} đã cướp ngẫu nhiên 1 lá bài từ tay {target.DisplayName}!",
+            actor.PlayerId);
+    }
+
+    private void ConsumeDrawTurnOrAdvance(GameState state)
+    {
+        state.RemainingDrawsForCurrentTurn--;
+        if (state.RemainingDrawsForCurrentTurn <= 0)
+        {
+            AdvanceToNextAlivePlayer(state, 1);
+        }
+    }
+
+    private void AdvanceToNextAlivePlayer(GameState state, int drawsForNextPlayer)
+    {
+        var count = state.Players.Count;
+        for (var offset = 1; offset <= count; offset++)
+        {
+            var nextIndex = (state.CurrentTurnPlayerIndex + offset) % count;
+            if (state.Players[nextIndex].IsAlive)
+            {
+                state.CurrentTurnPlayerIndex = nextIndex;
+                state.RemainingDrawsForCurrentTurn = drawsForNextPlayer;
+                return;
+            }
+        }
+    }
+
+    private static PlayerState? GetCurrentPlayer(GameState state)
+    {
+        if (state.Players.Count == 0 ||
+            state.CurrentTurnPlayerIndex < 0 ||
+            state.CurrentTurnPlayerIndex >= state.Players.Count)
+        {
+            return null;
+        }
+
+        return state.Players[state.CurrentTurnPlayerIndex];
+    }
+
+    private static string? ValidateTarget(GameState state, string actorPlayerId, string targetPlayerId)
+    {
+        if (actorPlayerId == targetPlayerId)
+        {
+            return "Không thể tự chọn chính mình làm mục tiêu.";
+        }
+
+        var target = state.Players.FirstOrDefault(p => p.PlayerId == targetPlayerId);
+        if (target is null || !target.IsAlive)
+        {
+            return "Mục tiêu không tồn tại hoặc đã bị loại.";
+        }
+
+        return null;
+    }
+
+    private static bool IsPlayableSingleAction(CardType type) => type is
+        CardType.Skip or
+        CardType.Attack or
+        CardType.Shuffle or
+        CardType.SeeTheFuture or
+        CardType.Favor;
+
+    private static void ClearPeek(GameState state)
+    {
+        state.PeekPlayerId = null;
+        state.PeekCards.Clear();
+    }
+
+    private static Card CreateCard(GameState state, CardType type)
+    {
+        var id = $"c-{state.NextCardSeq++}";
+        return new Card(id, type);
+    }
+
+    private static void AddCards(GameState state, List<Card> list, CardType type, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            list.Add(CreateCard(state, type));
+        }
+    }
+
+    private void ShuffleList<T>(List<T> list)
+    {
+        for (var i = list.Count - 1; i > 0; i--)
+        {
+            var j = _random.Next(i + 1);
+            (list[i], list[j]) = (list[j], list[i]);
+        }
+    }
+
+    private void AppendEvent(GameState state, string type, string message, string? actorPlayerId = null)
+    {
+        state.EventLog.Add(new GameEvent(state.NextEventSeq++, _utcNow(), type, message, actorPlayerId));
+        if (state.EventLog.Count > MaxEventLogEntries)
+        {
+            state.EventLog.RemoveRange(0, state.EventLog.Count - MaxEventLogEntries);
+        }
+    }
+
+    private static void BumpVersion(GameState state)
+    {
+        state.StateVersion++;
+    }
+
+    private static string NormalizeDisplayName(string name)
+    {
+        var trimmed = (name ?? string.Empty).Trim();
+        return trimmed.Length > 24 ? trimmed[..24] : trimmed;
+    }
+}

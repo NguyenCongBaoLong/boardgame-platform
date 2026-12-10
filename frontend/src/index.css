@@ -1,0 +1,27 @@
+:root {
+  color-scheme: light;
+  font-family: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  line-height: 1.45;
+  font-weight: 500;
+  color: #2b1e16;
+  background-color: #f3ddb9;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: #f3ddb9;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(161, 114, 59, 0.06) 0px,
+      rgba(161, 114, 59, 0.06) 2px,
+      transparent 2px,
+      transparent 16px
+    );
+  color: #2b1e16;
+}
