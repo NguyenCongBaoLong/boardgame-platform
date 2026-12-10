@@ -972,19 +972,41 @@ button:disabled {
 .ek-hand-strip {
   display: flex;
   align-items: flex-end;
-  justify-content: safe center;
-  overflow-x: auto;
-  overflow-y: visible;
-  padding: 30px 10px 8px;
-  min-height: 178px;
-  scrollbar-width: thin;
+  justify-content: center;
+  overflow: visible;
+  padding: 28px 6px 6px;
+  min-height: 174px;
+  width: 100%;
   user-select: none;
   -webkit-user-select: none;
 }
 
 .ek-hand-strip.is-reordering {
-  overflow-x: hidden;
   touch-action: none;
+}
+
+.ek-hand-footer-bar {
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 2px;
+}
+
+.ek-zoom-pill {
+  border: 2.5px solid #2b1e16;
+  border-radius: 999px;
+  background: #fef08a;
+  color: #2b1e16;
+  font-weight: 900;
+  font-size: 0.8rem;
+  padding: 0.3rem 0.9rem;
+  box-shadow: 0 2.5px 0 #2b1e16;
+  cursor: pointer;
+}
+
+.ek-zoom-pill:hover {
+  background: #fde047;
 }
 
 .ek-reorder-hint {
@@ -992,7 +1014,6 @@ button:disabled {
   font-size: 0.74rem;
   font-weight: 700;
   color: #7c5c43;
-  margin-top: -2px;
 }
 
 .ek-empty-hand-msg {
@@ -1027,13 +1048,22 @@ button:disabled {
   --ek-blob-bottom: #581c87;
 }
 
-/* Overlapping fan layout in player's hand */
+/* Full-fit overlapping fan layout (dynamically sized via --ek-card-overlap so ALL cards stay visible) */
 .ek-card.in-hand {
-  margin-left: -40px;
+  width: 114px;
+  height: 162px;
+  margin-left: var(--ek-card-overlap, -36px);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+@media (max-width: 430px) {
+  .ek-card.in-hand {
+    width: 96px;
+    height: 142px;
+  }
 }
 
 .ek-card.in-hand:first-child {
@@ -1436,4 +1466,47 @@ button:disabled {
 .ek-sub-hint {
   text-align: center;
   font-size: 0.88rem;
+}
+
+/* Zoomed Card Preview Modal */
+.ek-zoom-modal {
+  background: #fff9ee;
+  border: 3px solid #2b1e16;
+  border-radius: 22px;
+  box-shadow: 0 8px 0 #2b1e16;
+  padding: 1.5rem 1.75rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  max-width: 92vw;
+}
+
+.ek-zoom-card-stage {
+  width: 225px;
+  height: 318px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ek-zoom-card-stage .ek-card {
+  transform: scale(1.88);
+  transform-origin: center center;
+  pointer-events: none;
+}
+
+.ek-zoom-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  color: #5c4330;
+}
+
+.ek-zoom-caption strong {
+  color: #2b1e16;
+  font-size: 1rem;
 }

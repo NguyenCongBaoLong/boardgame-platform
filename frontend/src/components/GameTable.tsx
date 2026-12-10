@@ -70,7 +70,10 @@ export function GameTable({
   onLeaveRoom,
 }: GameTableProps) {
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
+  const [previewCardId, setPreviewCardId] = useState<string | null>(null);
+  const [zoomedCard, setZoomedCard] = useState<Card | null>(null);
   const [handOrderIds, setHandOrderIds] = useState<string[]>([]);
+  const [handContainerWidth, setHandContainerWidth] = useState<number>(0);
   const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
   const [defuseIndex, setDefuseIndex] = useState<number>(0);
   const [showLogModal, setShowLogModal] = useState(false);
@@ -91,7 +94,24 @@ export function GameTable({
 
   useEffect(() => {
     setSelectedCardIds([]);
+    setPreviewCardId(null);
   }, [state.stateVersion, state.phase]);
+
+  // Measure hand container width so ALL cards dynamically fit in 1 row without horizontal scrolling
+  useEffect(() => {
+    const el = handStripRef.current;
+    if (!el) return;
+    const updateWidth = () => setHandContainerWidth(el.clientWidth);
+    updateWidth();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(updateWidth);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, []);
 
   // Keep user's custom card order in sync whenever cards are drawn/played
   useEffect(() => {
@@ -151,6 +171,30 @@ export function GameTable({
     return result;
   }, [state.myHand, handOrderIds]);
 
+  // Dynamically compute negative margin-left so ALL cards fit in one screen width (like Tiến Lên)
+  const handOverlapMarginPx = useMemo(() => {
+    const count = orderedHand.length;
+    if (count <= 1 || handContainerWidth <= 0) return 0;
+
+    const cardWidth = handContainerWidth < 430 ? 96 : 114;
+    const usableWidth = Math.max(200, handContainerWidth - 16);
+    const totalUnoverlapped = count * cardWidth + (count - 1) * 4;
+    if (totalUnoverlapped <= usableWidth) {
+      return 4;
+    }
+
+    const step = (usableWidth - cardWidth) / (count - 1);
+    const computed = Math.floor(step - cardWidth);
+    // Keep at least ~20px exposed on the left of each card so the corner icon & tag stay readable
+    return Math.max(-(cardWidth - 20), computed);
+  }, [orderedHand.length, handContainerWidth]);
+
+  const activeFocusCard = useMemo(() => {
+    const id = selectedCardIds[selectedCardIds.length - 1] ?? previewCardId;
+    if (!id) return null;
+    return orderedHand.find((c) => c.id === id) ?? null;
+  }, [selectedCardIds, previewCardId, orderedHand]);
+
   const myNopeCards = useMemo(
     () => state.myHand.filter((c) => c.type === 'Nope'),
     [state.myHand]
@@ -208,8 +252,12 @@ export function GameTable({
       return;
     }
 
-    if (!isMyTurn) return;
+    if (!isMyTurn) {
+      setPreviewCardId((prev) => (prev === card.id ? null : card.id));
+      return;
+    }
 
+    setPreviewCardId(null);
     setSelectedCardIds((prev) => {
       if (prev.includes(card.id)) {
         return prev.filter((id) => id !== card.id);
@@ -479,8 +527,16 @@ export function GameTable({
               <span>{mascotEmoji}</span>
             </div>
 
-            {/* Discard Pile */}
-            <div className="ek-discard-pile">
+            {/* Discard Pile (click to zoom top card) */}
+            <div
+              className="ek-discard-pile"
+              onClick={() => {
+                if (state.topDiscardCard) {
+                  setZoomedCard(state.topDiscardCard);
+                }
+              }}
+              title={state.topDiscardCard ? 'Chạm để phóng to lá bài bỏ' : undefined}
+            >
               {state.topDiscardCard ? (
                 <CardView card={state.topDiscardCard} />
               ) : (
@@ -609,41 +665,88 @@ export function GameTable({
           </div>
         </section>
 
-        {/* Bottom Overlapping Player Hand (supports long-press drag to reorder on PC + Mobile!) */}
+        {/* Bottom Full-Fit Overlapping Player Hand (no horizontal scrolling needed!) */}
         <section className="ek-hand-dock" aria-label="Bài của bạn">
           <div
             ref={handStripRef}
             className={`ek-hand-strip${draggingCardId ? ' is-reordering' : ''}`}
+            style={{ ['--ek-card-overlap' as string]: `${handOverlapMarginPx}px` }}
           >
             {orderedHand.length === 0 ? (
               <div className="ek-empty-hand-msg">Bạn không còn lá bài nào trên tay.</div>
             ) : (
-              orderedHand.map((card) => (
-                <CardView
-                  key={card.id}
-                  card={card}
-                  inHand
-                  selected={selectedCardIds.includes(card.id)}
-                  dragging={draggingCardId === card.id}
-                  cardRef={(el) => {
-                    cardRefs.current[card.id] = el;
-                  }}
-                  onClick={() => handleToggleCard(card)}
-                  onPointerDown={(e) => handleCardPointerDown(card.id, e)}
-                  onContextMenu={(e) => e.preventDefault()}
-                />
-              ))
+              orderedHand.map((card) => {
+                const isElevated =
+                  selectedCardIds.includes(card.id) || previewCardId === card.id;
+                return (
+                  <CardView
+                    key={card.id}
+                    card={card}
+                    inHand
+                    selected={isElevated}
+                    dragging={draggingCardId === card.id}
+                    cardRef={(el) => {
+                      cardRefs.current[card.id] = el;
+                    }}
+                    onClick={() => handleToggleCard(card)}
+                    onPointerDown={(e) => handleCardPointerDown(card.id, e)}
+                    onContextMenu={(e) => e.preventDefault()}
+                  />
+                );
+              })
             )}
           </div>
-          {orderedHand.length > 1 && (
-            <div className="ek-reorder-hint">
-              {draggingCardId
-                ? '↔️ Đang kéo — di chuyển trái/phải để đổi vị trí lá bài'
-                : '💡 Nhấn giữ 1 lá bài rồi kéo trái/phải để sắp xếp lại'}
-            </div>
-          )}
+
+          <div className="ek-hand-footer-bar">
+            {activeFocusCard ? (
+              <button
+                type="button"
+                className="ek-zoom-pill"
+                onClick={() => setZoomedCard(activeFocusCard)}
+              >
+                🔍 Phóng to: {CARD_META[activeFocusCard.type].title}
+              </button>
+            ) : (
+              orderedHand.length > 1 && (
+                <span className="ek-reorder-hint">
+                  {draggingCardId
+                    ? '↔️ Đang kéo — di chuyển trái/phải để đổi vị trí'
+                    : '💡 Chạm để nhấc bài & xem phóng to · Nhấn giữ để sắp xếp'}
+                </span>
+              )
+            )}
+          </div>
         </section>
       </div>
+
+      {/* Modal: Zoomed Card Preview */}
+      {zoomedCard && (
+        <div className="ek-modal-backdrop" onClick={() => setZoomedCard(null)}>
+          <div
+            className="ek-zoom-modal"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ek-zoom-card-stage">
+              <CardView card={zoomedCard} />
+            </div>
+            <div className="ek-zoom-caption">
+              <strong>
+                {CARD_META[zoomedCard.type].title} ({CARD_META[zoomedCard.type].subtitle})
+              </strong>
+              <span>{CARD_META[zoomedCard.type].shortDesc}</span>
+            </div>
+            <button
+              type="button"
+              className="ek-pass-btn"
+              onClick={() => setZoomedCard(null)}
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Modal: Event Log */}
       {showLogModal && (
