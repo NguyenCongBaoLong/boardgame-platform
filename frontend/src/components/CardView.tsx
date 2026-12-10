@@ -49,27 +49,48 @@ export function CardView({
       onContextMenu={onContextMenu}
       disabled={!interactive}
       aria-pressed={selected}
-      title={`${meta.title}: ${meta.shortDesc}`}
+      title={`${meta.title} (${meta.subtitle}): ${meta.shortDesc}`}
     >
-      <div className="ek-card-inner">
-        <div className="ek-card-corner">
-          <span className="ek-corner-icon" aria-hidden="true">
-            {meta.cornerIcon}
-          </span>
-          <span className="ek-corner-tag">{meta.cornerTag}</span>
+      {/* Authentic Exploding Kittens Card Frame: white paper stock + colored inner border */}
+      <div className="ek-card-frame">
+        {/* Top Header: corner icon + condensed title & subtitle */}
+        <div className="ek-card-header">
+          <div className="ek-card-corner-badge">
+            <span className="ek-corner-icon" aria-hidden="true">
+              {meta.cornerIcon}
+            </span>
+            <span className="ek-corner-tag">{meta.cornerTag}</span>
+          </div>
+          <div className="ek-card-titles">
+            <span className="ek-card-title">{meta.title}</span>
+            {!compact && <span className="ek-card-subtitle">{meta.subtitle}</span>}
+          </div>
         </div>
 
-        {meta.isCatCard && (
-          <span className="ek-cat-combo-badge" aria-label="Combo 2 lá">
-            🐾×2
-          </span>
+        {/* Center Hand-Painted Colored Blob with Artwork + { Rule Text } */}
+        <div className="ek-card-blob">
+          <div className="ek-card-art">
+            <CardArtwork type={card.type} />
+          </div>
+          {!compact && (
+            <div className="ek-card-rule">
+              <span className="ek-brace">{'{'}</span>
+              <span className="ek-rule-text">{meta.shortDesc}</span>
+              <span className="ek-brace">{'}'}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom Inverted Playing-Card Footer */}
+        {!compact && (
+          <div className="ek-card-footer" aria-hidden="true">
+            <span className="ek-pack-tag">MVP</span>
+            <div className="ek-footer-inverted">
+              <span className="ek-footer-title">{meta.title}</span>
+              <span className="ek-footer-icon">{meta.cornerIcon}</span>
+            </div>
+          </div>
         )}
-
-        <div className="ek-card-art">
-          <CardArtwork type={card.type} />
-        </div>
-
-        <div className="ek-card-banner">{meta.title}</div>
       </div>
     </button>
   );

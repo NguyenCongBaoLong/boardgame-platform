@@ -98,14 +98,18 @@ export type CardTheme =
   | 'shuffle'
   | 'future'
   | 'favor'
-  | 'cat';
+  | 'cat-taco'
+  | 'cat-beard'
+  | 'cat-potato'
+  | 'cat-melon'
+  | 'cat-rainbow';
 
 export interface CardMeta {
   title: string;
+  subtitle: string;
   cornerTag: string;
   shortDesc: string;
   cornerIcon: string;
-  artIcon: string;
   theme: CardTheme;
   isCatCard?: boolean;
   isSinglePlayable?: boolean;
@@ -113,117 +117,117 @@ export interface CardMeta {
 
 export const CARD_META: Record<CardType, CardMeta> = {
   ExplodingKitten: {
-    title: 'MÈO NỔ',
+    title: 'EXPLODING KITTEN',
+    subtitle: 'BÙM! MÈO NỔ',
     cornerTag: 'BÙM',
-    shortDesc: 'Nổ ngay nếu không có Gỡ Bom!',
+    shortDesc: 'GỠ BOM NGAY HOẶC BỊ LOẠI',
     cornerIcon: '💣',
-    artIcon: '💥🐱',
     theme: 'bomb',
   },
   Defuse: {
-    title: 'GỠ BOM',
+    title: 'DEFUSE',
+    subtitle: 'GỠ BOM',
     cornerTag: 'GỠ',
-    shortDesc: 'Gỡ Mèo Nổ và nhét lại vào bộ bài',
+    shortDesc: 'GỠ MÈO NỔ & NHÉT LẠI BỘ BÀI',
     cornerIcon: '✂️',
-    artIcon: '🛠️💣',
     theme: 'defuse',
   },
   Nope: {
-    title: 'HUỶ KÈO!',
-    cornerTag: 'HUỶ',
-    shortDesc: 'Vô hiệu hóa hành động vừa đánh',
-    cornerIcon: '🙅',
-    artIcon: '🐱🚫',
+    title: 'NOPE',
+    subtitle: 'HUỶ KÈO!',
+    cornerTag: 'NOPE',
+    shortDesc: 'VÔ HIỆU HÓA HÀNH ĐỘNG VỪA ĐÁNH',
+    cornerIcon: '🚫',
     theme: 'nope',
   },
   Skip: {
-    title: 'NÉ GẮT',
-    cornerTag: 'NÉ',
-    shortDesc: 'Bỏ qua 1 lượt rút bài',
-    cornerIcon: '🏃',
-    artIcon: '💨🐱',
+    title: 'SKIP',
+    subtitle: 'NÉ LƯỢT',
+    cornerTag: 'SKIP',
+    shortDesc: 'KẾT THÚC LƯỢT KHÔNG CẦN RÚT BÀI',
+    cornerIcon: '⏭️',
     theme: 'skip',
     isSinglePlayable: true,
   },
   Attack: {
-    title: 'TẤN CÔNG',
-    cornerTag: 'ĐÁNH',
-    shortDesc: 'Kết thúc lượt & ép người kế đi +2 lượt',
+    title: 'ATTACK (2X)',
+    subtitle: 'TẤN CÔNG',
+    cornerTag: 'ATK',
+    shortDesc: 'BỎ RÚT & ÉP NGƯỜI KẾ ĐI 2 LƯỢT',
     cornerIcon: '⚔️',
-    artIcon: '🥊😼',
     theme: 'attack',
     isSinglePlayable: true,
   },
   Shuffle: {
-    title: 'XÀO BÀI',
+    title: 'SHUFFLE',
+    subtitle: 'XÀO BÀI',
     cornerTag: 'XÀO',
-    shortDesc: 'Xào ngẫu nhiên bộ bài rút',
+    shortDesc: 'XÀO NGẪU NHIÊN BỘ BÀI RÚT',
     cornerIcon: '🔀',
-    artIcon: '🃏🌀',
     theme: 'shuffle',
     isSinglePlayable: true,
   },
   SeeTheFuture: {
-    title: 'SOI BÀI',
+    title: 'SEE THE FUTURE (3X)',
+    subtitle: 'SOI TƯƠNG LAI',
     cornerTag: 'SOI',
-    shortDesc: 'Xem bí mật 3 lá trên cùng bộ bài',
-    cornerIcon: '🔮',
-    artIcon: '🧙‍♂️🐱',
+    shortDesc: 'XEM BÍ MẬT 3 LÁ TRÊN CÙNG',
+    cornerIcon: '🧙',
     theme: 'future',
     isSinglePlayable: true,
   },
   Favor: {
-    title: 'XIN VÍA',
+    title: 'FAVOR',
+    subtitle: 'XIN BÀI',
     cornerTag: 'XIN',
-    shortDesc: 'Ép 1 người chơi tự chọn 1 lá đưa bạn',
+    shortDesc: 'ÉP 1 ĐỐI THỦ ĐƯA BẠN 1 LÁ BÀI',
     cornerIcon: '🙏',
-    artIcon: '🥺🐱',
     theme: 'favor',
     isSinglePlayable: true,
   },
   TacoCat: {
-    title: 'MÈO TACO',
+    title: 'TACOCAT',
+    subtitle: 'MÈO TACO · ×2',
     cornerTag: 'TACO',
-    shortDesc: 'Đánh 2 lá giống nhau để cướp bài',
-    cornerIcon: '🐾',
-    artIcon: '🌮🐱',
-    theme: 'cat',
+    shortDesc: 'ĐÁNH CẶP 2 LÁ ĐỂ CƯỚP BÀI',
+    cornerIcon: '🌮',
+    theme: 'cat-taco',
     isCatCard: true,
   },
   BeardCat: {
-    title: 'MÈO RÂU',
+    title: 'BEARD CAT',
+    subtitle: 'MÈO RÂU · ×2',
     cornerTag: 'RÂU',
-    shortDesc: 'Đánh 2 lá giống nhau để cướp bài',
-    cornerIcon: '🐾',
-    artIcon: '🧔🐱',
-    theme: 'cat',
+    shortDesc: 'ĐÁNH CẶP 2 LÁ ĐỂ CƯỚP BÀI',
+    cornerIcon: '🧔',
+    theme: 'cat-beard',
     isCatCard: true,
   },
   HairyPotatoCat: {
-    title: 'MÈO KHOAI',
+    title: 'HAIRY POTATO CAT',
+    subtitle: 'MÈO KHOAI · ×2',
     cornerTag: 'KHOAI',
-    shortDesc: 'Đánh 2 lá giống nhau để cướp bài',
-    cornerIcon: '🐾',
-    artIcon: '🥔🐱',
-    theme: 'cat',
+    shortDesc: 'ĐÁNH CẶP 2 LÁ ĐỂ CƯỚP BÀI',
+    cornerIcon: '🥔',
+    theme: 'cat-potato',
     isCatCard: true,
   },
   Cattermelon: {
-    title: 'MÈO DƯA',
+    title: 'CATTERMELON',
+    subtitle: 'MÈO DƯA · ×2',
     cornerTag: 'DƯA',
-    shortDesc: 'Đánh 2 lá giống nhau để cướp bài',
-    cornerIcon: '🐾',
-    artIcon: '🍉🐱',
-    theme: 'cat',
+    shortDesc: 'ĐÁNH CẶP 2 LÁ ĐỂ CƯỚP BÀI',
+    cornerIcon: '🍉',
+    theme: 'cat-melon',
     isCatCard: true,
   },
   RainbowRalphingCat: {
-    title: 'MÈO CẦU VỒNG',
+    title: 'RAINBOW CAT',
+    subtitle: 'MÈO CẦU VỒNG · ×2',
     cornerTag: 'VỒNG',
-    shortDesc: 'Đánh 2 lá giống nhau để cướp bài',
-    cornerIcon: '🐾',
-    artIcon: '🌈🐱',
-    theme: 'cat',
+    shortDesc: 'ĐÁNH CẶP 2 LÁ ĐỂ CƯỚP BÀI',
+    cornerIcon: '🌈',
+    theme: 'cat-rainbow',
     isCatCard: true,
   },
 };
