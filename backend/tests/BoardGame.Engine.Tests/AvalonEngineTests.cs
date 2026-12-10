@@ -152,4 +152,33 @@ public class AvalonEngineTests
         Assert.Equal(AvalonPhase.GameOver, state.Phase);
         Assert.NotNull(state.WinningAlignment);
     }
+
+    [Fact]
+    public void TeamVotes_AreHiddenFromOtherPlayers_BothDuringAndAfterVoting()
+    {
+        var state = CreateStartedRoom(5, seed: 55);
+        var leader = state.Players[state.LeaderIndex];
+        var team = state.Players.Take(2).Select(p => p.Id).ToList();
+        Assert.True(AvalonEngine.ProposeTeam(state, leader.Id, team).IsOk);
+
+        // First player votes Approve; another player checks view during voting
+        Assert.True(AvalonEngine.SubmitTeamVote(state, "p1", true).IsOk);
+        var midView = AvalonEngine.ToPlayerView(state, "p2");
+        Assert.Null(midView.Players.Single(p => p.Id == "p1").LastVote);
+
+        // Remaining players vote (3 approve, 2 reject)
+        Assert.True(AvalonEngine.SubmitTeamVote(state, "p2", false).IsOk);
+        Assert.True(AvalonEngine.SubmitTeamVote(state, "p3", true).IsOk);
+        Assert.True(AvalonEngine.SubmitTeamVote(state, "p4", false).IsOk);
+        Assert.True(AvalonEngine.SubmitTeamVote(state, "p5", true).IsOk);
+
+        var postView = AvalonEngine.ToPlayerView(state, "p2");
+        Assert.Equal(AvalonPhase.QuestExecution, postView.Phase);
+        // No individual votes leaked on player cards or vote history
+        Assert.All(postView.Players, p => Assert.Null(p.LastVote));
+        Assert.NotNull(postView.LastVoteRound);
+        Assert.Equal(3, postView.LastVoteRound!.ApproveCount);
+        Assert.Equal(2, postView.LastVoteRound.RejectCount);
+        Assert.Empty(postView.LastVoteRound.Votes);
+    }
 }

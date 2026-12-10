@@ -84,6 +84,8 @@ public sealed class AvalonVoteRoundRecord
     public int ProposalNumber { get; set; } // 1..5
     public string LeaderPlayerId { get; set; } = string.Empty;
     public List<string> ProposedTeamIds { get; set; } = [];
+    public int ApproveCount { get; set; }
+    public int RejectCount { get; set; }
     public Dictionary<string, bool> Votes { get; set; } = [];
     public bool Approved { get; set; }
 }

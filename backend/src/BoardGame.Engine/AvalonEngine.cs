@@ -231,6 +231,8 @@ public static class AvalonEngine
             ProposalNumber = state.RejectedProposalsCount + 1,
             LeaderPlayerId = leader.Id,
             ProposedTeamIds = [.. state.ProposedTeamIds],
+            ApproveCount = approveCount,
+            RejectCount = rejectCount,
             Votes = new Dictionary<string, bool>(state.CurrentTeamVotes),
             Approved = approved
         });
@@ -384,7 +386,20 @@ public static class AvalonEngine
             : [];
 
         var knownMap = knownIntel.ToDictionary(k => k.PlayerId, k => k.Tag);
-        var lastVoteRound = state.VoteHistory.LastOrDefault();
+
+        // Hide individual vote choices (anonymous team voting): only expose totals!
+        var sanitizedVoteHistory = state.VoteHistory.Select(v => new AvalonVoteRoundRecord
+        {
+            QuestNumber = v.QuestNumber,
+            ProposalNumber = v.ProposalNumber,
+            LeaderPlayerId = v.LeaderPlayerId,
+            ProposedTeamIds = [.. v.ProposedTeamIds],
+            ApproveCount = v.ApproveCount,
+            RejectCount = v.RejectCount,
+            Votes = [],
+            Approved = v.Approved
+        }).ToList();
+        var lastVoteRound = sanitizedVoteHistory.LastOrDefault();
 
         var leaderPlayerId = isStarted && state.Players.Count > 0
             ? state.Players[state.LeaderIndex].Id
@@ -393,11 +408,7 @@ public static class AvalonEngine
         var playersDto = state.Players.Select(p =>
         {
             bool? lastVote = null;
-            if (state.Phase != AvalonPhase.TeamVoting && lastVoteRound is not null && lastVoteRound.Votes.TryGetValue(p.Id, out var lv))
-            {
-                lastVote = lv;
-            }
-            else if (state.Phase == AvalonPhase.TeamVoting && p.Id == viewerId && state.CurrentTeamVotes.TryGetValue(p.Id, out var mv))
+            if (state.Phase == AvalonPhase.TeamVoting && p.Id == viewerId && state.CurrentTeamVotes.TryGetValue(p.Id, out var mv))
             {
                 lastVote = mv;
             }
@@ -447,7 +458,7 @@ public static class AvalonEngine
             state.Phase == AvalonPhase.Assassination && viewer?.Role == AvalonRole.Assassin,
             playersDto,
             lastVoteRound,
-            state.VoteHistory,
+            sanitizedVoteHistory,
             state.AssassinatedPlayerId,
             state.WinningAlignment,
             state.WinReason,

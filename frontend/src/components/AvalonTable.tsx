@@ -132,6 +132,12 @@ export function AvalonTable({
             <div className="av-score-pills">
               <span className="av-score good">🛡️ Phe Thiện: {state.goodScore}/3</span>
               <span className="av-score evil">😈 Phe Ác: {state.evilScore}/3</span>
+              {state.lastVoteRound && (
+                <span className="av-room-pill">
+                  🗳️ Phiếu gần nhất: ✅ {state.lastVoteRound.approveCount} / ❌{' '}
+                  {state.lastVoteRound.rejectCount} (Ẩn danh)
+                </span>
+              )}
             </div>
             <div className="av-reject-track">
               <span>Từ chối liên tiếp:</span>
@@ -424,12 +430,7 @@ export function AvalonTable({
                   )}
 
                   {state.phase === 'TeamVoting' && p.hasVoted && (
-                    <span className="av-badge voted">✓ Đã vote</span>
-                  )}
-                  {state.phase !== 'TeamVoting' && p.lastVote !== null && (
-                    <span className={`av-badge ${p.lastVote ? 'yes' : 'no'}`}>
-                      {p.lastVote ? '✅ Đồng ý' : '❌ Phản đối'}
-                    </span>
+                    <span className="av-badge voted">✓ Đã bỏ phiếu (ẩn)</span>
                   )}
                   {state.phase === 'QuestExecution' && p.hasSubmittedQuestCard && (
                     <span className="av-badge voted">📩 Đã nộp thẻ</span>

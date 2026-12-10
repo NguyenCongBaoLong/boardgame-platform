@@ -37,6 +37,8 @@ export interface AvalonVoteRoundRecord {
   proposalNumber: number;
   leaderPlayerId: string;
   proposedTeamIds: string[];
+  approveCount: number;
+  rejectCount: number;
   votes: Record<string, boolean>;
   approved: boolean;
 }
