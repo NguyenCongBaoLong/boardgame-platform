@@ -31,6 +31,7 @@ export function RoomChatWidget({ roomKey, playerId, displayName }: RoomChatWidge
   const [isMuted, setIsMuted] = useState(false);
   const [voicePeers, setVoicePeers] = useState<VoicePeerDto[]>([]);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [audioBlocked, setAudioBlocked] = useState(false);
 
   // 15-second Voice Note Recording
   const [isRecording, setIsRecording] = useState(false);
@@ -57,6 +58,9 @@ export function RoomChatWidget({ roomKey, playerId, displayName }: RoomChatWidge
         },
         onVoicePeersChanged: (peers) => {
           setVoicePeers(peers);
+        },
+        onAudioPlayBlocked: (blocked) => {
+          setAudioBlocked(blocked);
         },
       })
       .catch(() => {
@@ -232,16 +236,52 @@ export function RoomChatWidget({ roomKey, playerId, displayName }: RoomChatWidge
               </div>
             )}
 
+            {audioBlocked && inVoice && (
+              <button
+                type="button"
+                className="comm-audio-unlock-btn"
+                onClick={() => void clientRef.current?.resumeAllRemoteAudio()}
+              >
+                🔊 Trình duyệt đang chặn loa — Bấm vào đây để nghe
+              </button>
+            )}
+
             {voicePeers.length > 0 && (
               <div className="comm-voice-peers">
-                {voicePeers.map((peer) => (
-                  <span
-                    key={peer.connectionId}
-                    className={`comm-peer-chip${peer.isMuted ? ' muted' : ''}`}
-                  >
-                    {peer.isMuted ? '🔇' : '🔊'} {peer.displayName}
-                  </span>
-                ))}
+                {voicePeers.map((peer) => {
+                  const stateIcon =
+                    peer.audioState === 'connected'
+                      ? '🟢'
+                      : peer.audioState === 'failed'
+                        ? '🔴'
+                        : peer.audioState === 'connecting' && inVoice
+                          ? '⏳'
+                          : '';
+                  return (
+                    <span
+                      key={peer.connectionId}
+                      className={`comm-peer-chip${peer.isMuted ? ' muted' : ''}${peer.audioState === 'failed' ? ' failed' : ''}`}
+                      title={
+                        peer.audioState === 'connected'
+                          ? 'Đã kết nối âm thanh'
+                          : peer.audioState === 'failed'
+                            ? 'Không kết nối được P2P (do mạng NAT chặt/4G)'
+                            : peer.audioState === 'connecting'
+                              ? 'Đang kết nối âm thanh...'
+                              : 'Bạn'
+                      }
+                    >
+                      {peer.isMuted ? '🔇' : '🔊'} {peer.displayName}{' '}
+                      {stateIcon && <span className="comm-peer-dot">{stateIcon}</span>}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+
+            {inVoice && voicePeers.some((p) => p.audioState === 'failed') && (
+              <div className="comm-voice-error">
+                Mạng 4G/WiFi đang chặn kết nối P2P trực tiếp. Hãy thử bấm Rời thoại rồi Bật Mic lại, hoặc dùng nút Ghi âm 15s bên dưới.
               </div>
             )}
 
