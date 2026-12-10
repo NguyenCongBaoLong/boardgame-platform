@@ -108,6 +108,15 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
           >
             💀 Skull
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={game === 'side-effects'}
+            className={`rules-game-btn${game === 'side-effects' ? ' is-active' : ''}`}
+            onClick={() => setGame('side-effects')}
+          >
+            💊 Side Effects
+          </button>
         </div>
 
         {/* Sub-tabs */}
@@ -663,6 +672,32 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>🌸 Lật đủ số Hoa đã cược:</strong> Ghi <strong>+1 điểm 🌹</strong>! Đủ <strong>2 điểm</strong> → <strong>THẮNG NGAY</strong>!</li>
                 <li><strong>💀 Lật trúng Đầu Lâu đối thủ:</strong> Mất ngẫu nhiên <strong>1 thẻ vĩnh viễn</strong>!</li>
                 <li><strong>💀 Tự lật trúng Đầu Lâu của chính mình:</strong> Bạn được tự chọn bỏ 1 thẻ (Hoa hoặc Đầu Lâu). Mất hết cả 4 thẻ sẽ bị loại khỏi ván đấu!</li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'side-effects' && (
+            <div className="rules-section">
+              <h3>💊 Luật chơi Side Effects (2–8 người chơi)</h3>
+              <p>
+                Mỗi người chơi bắt đầu với <strong>4 Hội chứng tâm lý</strong> (3 hội chứng nếu 6–8
+                người) và 4 lá bài trên tay. Ai là người đầu tiên{' '}
+                <strong>chữa khỏi toàn bộ hội chứng</strong> trên bảng Tâm lý sẽ thắng ngay!
+              </p>
+
+              <h3>🔄 Trong lượt của bạn</h3>
+              <ol>
+                <li><strong>Rút bài:</strong> Đầu lượt hệ thống tự rút sẵn cho bạn <strong>2 lá</strong>.</li>
+                <li><strong>Đánh tối đa 2 lá bài:</strong> Chọn uống Thuốc, dùng Trị Liệu, gán Tác dụng phụ lên đối thủ hoặc đánh Biến cố (hoặc bấm Kết thúc lượt sớm).</li>
+                <li><strong>Bỏ bài dư:</strong> Cuối lượt chỉ được giữ tối đa <strong>6 lá</strong> trên tay.</li>
+              </ol>
+
+              <h3>🃏 4 Nhóm bài chính</h3>
+              <ul className="rules-list-cards">
+                <li><strong>💊 Thuốc (Drug):</strong> Trị 1 hội chứng của bạn, nhưng sẽ để lộ danh sách <strong>☣️ Tác dụng phụ</strong> trên bảng tâm lý.</li>
+                <li><strong>☣️ Hội chứng (Disorder):</strong> Đánh lên đối thủ đang dùng thuốc có Tác dụng phụ trùng khớp để gán thêm bệnh mới lên họ!</li>
+                <li><strong>🛋️ Trị Liệu Tâm Lý (Therapy):</strong> Chữa dứt điểm &amp; xoá sạch 1 hội chứng mà không để lại tác dụng phụ.</li>
+                <li><strong>⚡ Biến cố:</strong> <em>Quá Liều</em> (gỡ thuốc đối thủ), <em>Tái Phát</em> (gỡ thuốc + ép bỏ bài), <em>Đổi Đơn Thuốc</em> (trộm bài), <em>Thanh Lọc</em> (xoá sạch bệnh đã uống thuốc &amp; tác dụng phụ), <em>Trị Liệu Nhóm</em> (+2 lá).</li>
               </ul>
             </div>
           )}

@@ -166,6 +166,16 @@ export function LobbyScreen({
             <span className="game-choice-title">💀 Skull</span>
             <span className="game-choice-meta">Lừa gạt &amp; Cược · 3–6 người · Có máy AI</span>
           </button>
+
+          <button
+            type="button"
+            className={`game-choice-card${selectedGame === 'side-effects' ? ' is-active' : ''}`}
+            onClick={() => setSelectedGame('side-effects')}
+            aria-pressed={selectedGame === 'side-effects'}
+          >
+            <span className="game-choice-title">💊 Side Effects</span>
+            <span className="game-choice-meta">Thuốc &amp; Tác dụng phụ · 2–8 người · Có máy AI</span>
+          </button>
         </div>
 
         <button
@@ -188,7 +198,9 @@ export function LobbyScreen({
                       ? 'Splendor'
                       : selectedGame === 'skull'
                         ? 'Skull'
-                        : 'Mèo Nổ'}
+                        : selectedGame === 'side-effects'
+                          ? 'Side Effects'
+                          : 'Mèo Nổ'}
         </button>
 
         <section className="health-panel" aria-live="polite">

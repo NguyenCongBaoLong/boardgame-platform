@@ -1,0 +1,135 @@
+using System.Text.Json.Serialization;
+
+namespace BoardGame.Engine;
+
+public sealed record SideEffectsActionResult(bool IsOk, string? Error = null)
+{
+    public static SideEffectsActionResult Ok() => new(true);
+    public static SideEffectsActionResult Fail(string error) => new(false, error);
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum SideEffectsPhase
+{
+    WaitingForPlayers,
+    PlayerTurn,
+    DiscardExcess,
+    GameOver
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum DisorderKind
+{
+    Anxiety,        // Lo Âu
+    Depression,     // Trầm Cảm
+    Insomnia,       // Mất Ngủ
+    Paranoia,       // Hoang Tưởng
+    Mania,          // Hưng Cảm
+    Hallucinations, // Ảo Giác
+    Addiction,      // Nghiện Ngập
+    Amnesia         // Mất Trí Nhớ
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum SideEffectsCardKind
+{
+    Disorder,
+    Drug,
+    Therapy,
+    Overdose,
+    Relapse,
+    GroupTherapy,
+    SwitchMeds,
+    Rehab
+}
+
+public sealed record SideEffectsCard(
+    string Id,
+    SideEffectsCardKind Kind,
+    string Name,
+    DisorderKind? DisorderType,
+    IReadOnlyList<DisorderKind> TreatsDisorders,
+    bool TreatsAnyDisorder,
+    IReadOnlyList<DisorderKind> SideEffects);
+
+public sealed class PsycheSlot
+{
+    public string DisorderCardId { get; set; } = string.Empty;
+    public DisorderKind Disorder { get; set; }
+    public SideEffectsCard? AttachedDrug { get; set; }
+    public bool IsTreated => AttachedDrug is not null;
+}
+
+public sealed class SideEffectsPlayer
+{
+    public string Id { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public int SeatIndex { get; set; }
+    public bool IsHost { get; set; }
+    public bool IsBot { get; set; }
+    public bool IsConnected { get; set; } = true;
+
+    public List<PsycheSlot> Psyche { get; set; } = [];
+    public List<SideEffectsCard> Hand { get; set; } = [];
+
+    public int UntreatedCount => Psyche.Count(s => !s.IsTreated);
+
+    public HashSet<DisorderKind> ExposedSideEffects =>
+        Psyche
+            .Where(s => s.AttachedDrug is not null)
+            .SelectMany(s => s.AttachedDrug!.SideEffects)
+            .ToHashSet();
+}
+
+public sealed class SideEffectsRoomState
+{
+    public string RoomCode { get; set; } = string.Empty;
+    public SideEffectsPhase Phase { get; set; } = SideEffectsPhase.WaitingForPlayers;
+    public List<SideEffectsPlayer> Players { get; set; } = [];
+    public int CurrentPlayerIndex { get; set; }
+    public int TurnNumber { get; set; } = 1;
+    public int PlaysRemaining { get; set; } = 2;
+
+    public List<SideEffectsCard> DrawPile { get; set; } = [];
+    public List<SideEffectsCard> DiscardPile { get; set; } = [];
+
+    public string? WinnerPlayerId { get; set; }
+    public string? WinSummary { get; set; }
+    public List<string> ActionLog { get; set; } = [];
+}
+
+public sealed record PsycheSlotDto(
+    string DisorderCardId,
+    DisorderKind Disorder,
+    bool IsTreated,
+    SideEffectsCard? AttachedDrug);
+
+public sealed record SideEffectsPlayerPublicDto(
+    string Id,
+    string DisplayName,
+    int SeatIndex,
+    bool IsHost,
+    bool IsBot,
+    bool IsConnected,
+    bool IsCurrentTurn,
+    int HandCount,
+    int UntreatedCount,
+    IReadOnlyList<PsycheSlotDto> Psyche,
+    IReadOnlyList<DisorderKind> ExposedSideEffects);
+
+public sealed record SideEffectsPlayerViewDto(
+    string RoomCode,
+    SideEffectsPhase Phase,
+    string ViewerPlayerId,
+    string? CurrentPlayerId,
+    bool IsMyTurn,
+    int TurnNumber,
+    int PlaysRemaining,
+    int ExcessCardsToDiscard,
+    int DrawPileCount,
+    int DiscardPileCount,
+    IReadOnlyList<SideEffectsCard> MyHand,
+    IReadOnlyList<SideEffectsPlayerPublicDto> Players,
+    string? WinnerPlayerId,
+    string? WinSummary,
+    IReadOnlyList<string> ActionLog);

@@ -3,6 +3,7 @@ import { LobbyScreen } from './components/LobbyScreen';
 import { AvalonHubClient } from './services/avalonHubClient';
 import { SplendorHubClient } from './services/splendorHubClient';
 import { SkullHubClient } from './services/skullHubClient';
+import { SideEffectsHubClient } from './services/sideEffectsHubClient';
 import { BangHubClient } from './services/bangHubClient';
 import { GameHubClient } from './services/gameHubClient';
 import { NanaHubClient } from './services/nanaHubClient';
@@ -20,6 +21,7 @@ import {
 import type { AvalonPlayerViewState } from './types/avalon';
 import type { SplendorPlayerViewState } from './types/splendor';
 import type { SkullPlayerViewState } from './types/skull';
+import type { SideEffectsPlayerViewState } from './types/sideEffects';
 import type { BangPlayerViewState } from './types/bang';
 import type { HubActionResult, PlayerViewState } from './types/game';
 import type { NanaPlayerViewState } from './types/nana';
@@ -76,6 +78,12 @@ const SkullWaitingRoom = lazy(() =>
 const SkullTable = lazy(() =>
   import('./components/SkullTable').then((m) => ({ default: m.SkullTable }))
 );
+const SideEffectsWaitingRoom = lazy(() =>
+  import('./components/SideEffectsWaitingRoom').then((m) => ({ default: m.SideEffectsWaitingRoom }))
+);
+const SideEffectsTable = lazy(() =>
+  import('./components/SideEffectsTable').then((m) => ({ default: m.SideEffectsTable }))
+);
 const RoomChatWidget = lazy(() =>
   import('./components/RoomChatWidget').then((m) => ({ default: m.RoomChatWidget }))
 );
@@ -93,6 +101,7 @@ export function App() {
   const avalonHubRef = useRef<AvalonHubClient | null>(null);
   const splendorHubRef = useRef<SplendorHubClient | null>(null);
   const skullHubRef = useRef<SkullHubClient | null>(null);
+  const sideEffectsHubRef = useRef<SideEffectsHubClient | null>(null);
 
   const [ekState, setEkState] = useState<PlayerViewState | null>(null);
   const [bangState, setBangState] = useState<BangPlayerViewState | null>(null);
@@ -102,6 +111,7 @@ export function App() {
   const [avalonState, setAvalonState] = useState<AvalonPlayerViewState | null>(null);
   const [splendorState, setSplendorState] = useState<SplendorPlayerViewState | null>(null);
   const [skullState, setSkullState] = useState<SkullPlayerViewState | null>(null);
+  const [sideEffectsState, setSideEffectsState] = useState<SideEffectsPlayerViewState | null>(null);
   const [activeSession, setActiveSession] = useState<StoredGameSession | null>(null);
   const [signalRConnected, setSignalRConnected] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -115,6 +125,7 @@ export function App() {
   if (!avalonHubRef.current) avalonHubRef.current = new AvalonHubClient();
   if (!splendorHubRef.current) splendorHubRef.current = new SplendorHubClient();
   if (!skullHubRef.current) skullHubRef.current = new SkullHubClient();
+  if (!sideEffectsHubRef.current) sideEffectsHubRef.current = new SideEffectsHubClient();
 
   const connectWithSession = useCallback(async (session: StoredGameSession) => {
     setBusy(true);
@@ -128,6 +139,7 @@ export function App() {
       await avalonHubRef.current!.disconnect();
       await splendorHubRef.current!.disconnect();
       await skullHubRef.current!.disconnect();
+      await sideEffectsHubRef.current!.disconnect();
       setEkState(null);
       setBangState(null);
       setUnoState(null);
@@ -136,6 +148,7 @@ export function App() {
       setAvalonState(null);
       setSplendorState(null);
       setSkullState(null);
+      setSideEffectsState(null);
       setActiveSession(session);
 
       if (session.gameType === 'bang') {
@@ -250,6 +263,22 @@ export function App() {
           setErrorMessage(result.error ?? 'Không thể kết nối vào phòng Skull.');
           await skullHubRef.current!.disconnect();
         }
+      } else if (session.gameType === 'side-effects') {
+        const result = await sideEffectsHubRef.current!.connect(
+          session,
+          (nextState) => {
+            setSideEffectsState(nextState);
+            setErrorMessage(null);
+          },
+          (connected) => setSignalRConnected(connected)
+        );
+        if (!result.ok) {
+          clearRoomSession();
+          setSideEffectsState(null);
+          setActiveSession(null);
+          setErrorMessage(result.error ?? 'Không thể kết nối vào phòng Side Effects.');
+          await sideEffectsHubRef.current!.disconnect();
+        }
       } else {
         const result = await ekHubRef.current!.connect(
           session,
@@ -280,6 +309,7 @@ export function App() {
       setAvalonState(null);
       setSplendorState(null);
       setSkullState(null);
+      setSideEffectsState(null);
       setActiveSession(null);
     } finally {
       setBusy(false);
@@ -300,6 +330,7 @@ export function App() {
       void avalonHubRef.current?.disconnect();
       void splendorHubRef.current?.disconnect();
       void skullHubRef.current?.disconnect();
+      void sideEffectsHubRef.current?.disconnect();
     };
   }, [connectWithSession]);
 
@@ -339,6 +370,7 @@ export function App() {
     await avalonHubRef.current?.disconnect();
     await splendorHubRef.current?.disconnect();
     await skullHubRef.current?.disconnect();
+    await sideEffectsHubRef.current?.disconnect();
     setEkState(null);
     setBangState(null);
     setUnoState(null);
@@ -347,6 +379,7 @@ export function App() {
     setAvalonState(null);
     setSplendorState(null);
     setSkullState(null);
+    setSideEffectsState(null);
     setActiveSession(null);
     setSignalRConnected(false);
     setErrorMessage(null);
@@ -369,6 +402,50 @@ export function App() {
       />
     </Suspense>
   ) : null;
+
+  if (sideEffectsState) {
+    return (
+      <>
+        <Suspense fallback={<LoadingFallback />}>
+          {sideEffectsState.phase === 'WaitingForPlayers' ? (
+            <SideEffectsWaitingRoom
+              state={sideEffectsState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onStartGame={async () =>
+                handleHubResult(await sideEffectsHubRef.current!.startGame())
+              }
+              onAddBot={async () => handleHubResult(await sideEffectsHubRef.current!.addBot())}
+              onRemoveBot={async (botId) =>
+                handleHubResult(await sideEffectsHubRef.current!.removeBot(botId))
+              }
+              onLeaveRoom={handleLeaveRoom}
+            />
+          ) : (
+            <SideEffectsTable
+              state={sideEffectsState}
+              signalRConnected={signalRConnected}
+              errorMessage={errorMessage}
+              onPlayCard={async (cardId, targetPlayerId, targetDisorder) =>
+                handleHubResult(
+                  await sideEffectsHubRef.current!.playCard(cardId, targetPlayerId, targetDisorder)
+                )
+              }
+              onEndTurn={async () => handleHubResult(await sideEffectsHubRef.current!.endTurn())}
+              onDiscardCard={async (cardId) =>
+                handleHubResult(await sideEffectsHubRef.current!.discardCard(cardId))
+              }
+              onRestartGame={async () =>
+                handleHubResult(await sideEffectsHubRef.current!.restartGame())
+              }
+              onLeaveRoom={handleLeaveRoom}
+            />
+          )}
+        </Suspense>
+        {chatOverlay}
+      </>
+    );
+  }
 
   if (skullState) {
     return (
