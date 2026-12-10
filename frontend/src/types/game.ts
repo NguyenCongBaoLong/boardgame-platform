@@ -31,6 +31,7 @@ export interface PlayerPublicView {
   playerId: string;
   displayName: string;
   isHost: boolean;
+  isBot: boolean;
   isAlive: boolean;
   isConnected: boolean;
   handCount: number;

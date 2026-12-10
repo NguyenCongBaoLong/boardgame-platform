@@ -21,9 +21,11 @@ public sealed class RoomManager
         public Dictionary<string, HashSet<string>> PlayerConnections { get; } = [];
         public CancellationTokenSource? ReactionTimerCts { get; set; }
         public DateTimeOffset LastActivityUtc { get; set; } = DateTimeOffset.UtcNow;
+        public bool BotTaskScheduled { get; set; }
     }
 
     private readonly ExplodingKittensEngine _engine;
+    private readonly IRandomProvider _random;
     private readonly IRoomSnapshotStore _snapshotStore;
     private readonly IHubContext<GameHub> _hubContext;
     private readonly ILogger<RoomManager> _logger;
@@ -33,11 +35,13 @@ public sealed class RoomManager
 
     public RoomManager(
         ExplodingKittensEngine engine,
+        IRandomProvider random,
         IRoomSnapshotStore snapshotStore,
         IHubContext<GameHub> hubContext,
         ILogger<RoomManager> logger)
     {
         _engine = engine;
+        _random = random;
         _snapshotStore = snapshotStore;
         _hubContext = hubContext;
         _logger = logger;
@@ -155,6 +159,7 @@ public sealed class RoomManager
             }
 
             await BroadcastStateLockedAsync(session);
+            ScheduleBotIfNeededLocked(session);
             return HubActionResult.Success();
         }
         finally
@@ -232,12 +237,63 @@ public sealed class RoomManager
             }
 
             await BroadcastStateLockedAsync(session);
+            ScheduleBotIfNeededLocked(session);
             return HubActionResult.Success();
         }
         finally
         {
             session.Lock.Release();
         }
+    }
+
+    private void ScheduleBotIfNeededLocked(RoomSession session)
+    {
+        if (session.BotTaskScheduled || !ExplodingKittensBot.NeedsBotAction(session.State))
+        {
+            return;
+        }
+
+        session.BotTaskScheduled = true;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(750);
+                await session.Lock.WaitAsync();
+                try
+                {
+                    session.BotTaskScheduled = false;
+                    if (!ExplodingKittensBot.NeedsBotAction(session.State)) return;
+
+                    var botResult = ExplodingKittensBot.ExecuteOneBotStep(_engine, session.State, _random);
+                    if (botResult is { Success: true })
+                    {
+                        session.LastActivityUtc = DateTimeOffset.UtcNow;
+                        await _snapshotStore.SaveSnapshotAsync(session.State);
+
+                        if (botResult.CancelReactionTimer)
+                        {
+                            CancelReactionTimerLocked(session);
+                        }
+                        else if (botResult.StartOrResetReactionTimer)
+                        {
+                            ScheduleReactionTimerLocked(session);
+                        }
+
+                        await BroadcastStateLockedAsync(session);
+                        ScheduleBotIfNeededLocked(session);
+                    }
+                }
+                finally
+                {
+                    session.Lock.Release();
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error executing Exploding Kittens bot turn for room {RoomCode}", session.State.RoomCode);
+            }
+        });
     }
 
     public async Task<int> EvictIdleRoomsAsync(TimeSpan idleTimeout, CancellationToken ct = default)
@@ -329,6 +385,7 @@ public sealed class RoomManager
                         session.ReactionTimerCts = null;
                         await _snapshotStore.SaveSnapshotAsync(session.State);
                         await BroadcastStateLockedAsync(session);
+                        ScheduleBotIfNeededLocked(session);
                     }
                 }
                 finally

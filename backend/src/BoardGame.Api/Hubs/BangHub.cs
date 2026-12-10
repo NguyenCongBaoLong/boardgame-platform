@@ -24,6 +24,16 @@ public sealed class BangHub : Hub
             Context.ConnectionId,
             (state, playerId) => _engine.StartGame(state, playerId));
 
+    public Task<HubActionResult> AddBot() =>
+        _roomManager.ExecuteCommandAsync(
+            Context.ConnectionId,
+            (state, playerId) => _engine.AddBot(state, playerId));
+
+    public Task<HubActionResult> RemoveBot(string botPlayerId) =>
+        _roomManager.ExecuteCommandAsync(
+            Context.ConnectionId,
+            (state, playerId) => _engine.RemoveBot(state, playerId, botPlayerId));
+
     public Task<HubActionResult> PlayCard(
         string cardId,
         string? targetPlayerId = null,

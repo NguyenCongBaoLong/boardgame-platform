@@ -46,6 +46,7 @@ export interface BangPlayerPublicView {
   playerId: string;
   displayName: string;
   isHost: boolean;
+  isBot: boolean;
   isConnected: boolean;
   isAlive: boolean;
   revealedRole: string | null;

@@ -117,10 +117,33 @@
   font-size: 0.86rem;
 }
 
+.bg-opp-char-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
 .bg-opp-char {
   font-size: 0.76rem;
   font-weight: 800;
   color: #7c2d12;
+}
+
+.bg-inspect-btn {
+  border: 1.5px solid #2b1e16;
+  border-radius: 999px;
+  background: #fef08a;
+  color: #2b1e16;
+  font-size: 0.68rem;
+  font-weight: 900;
+  padding: 2px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bg-inspect-btn:hover {
+  background: #fde047;
 }
 
 .bg-opp-stats {
@@ -196,9 +219,9 @@
   background: #dbeafe;
   color: #1e40af;
   border: 1.5px solid #1e3a8a;
-  border-radius: 6px;
-  padding: 1px 5px;
-  font-size: 0.68rem;
+  border-radius: 7px;
+  padding: 2px 6px;
+  font-size: 0.72rem;
   font-weight: 800;
 }
 
@@ -206,6 +229,80 @@
   background: #ffedd5;
   color: #9a3412;
   border-color: #9a3412;
+}
+
+.bg-eq-chip.muted {
+  background: #f5f5f4;
+  color: #78716c;
+  border-color: #a8a29e;
+}
+
+.bg-eq-chip.is-clickable {
+  cursor: pointer;
+  transition: transform 100ms ease, filter 100ms ease;
+}
+
+.bg-eq-chip.is-clickable:hover {
+  transform: translateY(-1px);
+  filter: brightness(0.96);
+}
+
+.bg-inspect-summary {
+  background: #f6e7cc;
+  border: 2px solid #cbb184;
+  border-radius: 12px;
+  padding: 0.7rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.86rem;
+}
+
+.bg-inspect-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+  font-size: 0.82rem;
+}
+
+.bg-inspect-section-title {
+  display: block;
+  margin-bottom: 0.55rem;
+  font-size: 0.88rem;
+}
+
+.bg-no-eq-text {
+  font-style: italic;
+  color: #78716c;
+}
+
+/* Waiting Room Bot Controls */
+.waiting-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.waiting-list-header h2 {
+  margin: 0 !important;
+}
+
+.waiting-player-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pill-bot {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.remove-bot-btn {
+  padding: 0.2rem 0.5rem;
+  font-size: 0.78rem;
 }
 
 /* Center Saloon Table */

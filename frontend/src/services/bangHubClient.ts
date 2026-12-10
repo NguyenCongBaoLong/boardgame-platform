@@ -80,6 +80,14 @@ export class BangHubClient {
     return this.invokeAction('StartGame');
   }
 
+  addBot(): Promise<HubActionResult> {
+    return this.invokeAction('AddBot');
+  }
+
+  removeBot(botPlayerId: string): Promise<HubActionResult> {
+    return this.invokeAction('RemoveBot', botPlayerId);
+  }
+
   playCard(
     cardId: string,
     targetPlayerId?: string | null,

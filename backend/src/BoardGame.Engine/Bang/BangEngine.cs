@@ -91,6 +91,73 @@ public sealed class BangEngine
         return EngineResult.Ok();
     }
 
+    public EngineResult AddBot(BangGameState state, string requesterPlayerId)
+    {
+        if (state.Phase != BangPhase.WaitingForPlayers)
+        {
+            return EngineResult.Fail("Chỉ có thể thêm máy khi đang ở phòng chờ.");
+        }
+
+        var host = state.Players.FirstOrDefault(p => p.PlayerId == requesterPlayerId);
+        if (host is null || !host.IsHost)
+        {
+            return EngineResult.Fail("Chỉ chủ phòng mới có quyền thêm máy.");
+        }
+
+        if (state.Players.Count >= MaxPlayers)
+        {
+            return EngineResult.Fail($"Phòng BANG! đã đủ tối đa {MaxPlayers} người chơi.");
+        }
+
+        var botNumber = 1;
+        while (state.Players.Any(p => p.DisplayName == $"Cao Bồi Máy {botNumber}"))
+        {
+            botNumber++;
+        }
+
+        var botId = $"bbot-{Guid.NewGuid():N}"[..10];
+        var botName = $"Cao Bồi Máy {botNumber}";
+        state.Players.Add(new BangPlayerState
+        {
+            PlayerId = botId,
+            DisplayName = botName,
+            ReconnectToken = string.Empty,
+            IsHost = false,
+            IsBot = true,
+            IsConnected = true,
+            IsAlive = true
+        });
+
+        AppendEvent(state, "BOT_ADDED", $"🤖 {botName} đã gia nhập thị trấn.", botId);
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    public EngineResult RemoveBot(BangGameState state, string requesterPlayerId, string botPlayerId)
+    {
+        if (state.Phase != BangPhase.WaitingForPlayers)
+        {
+            return EngineResult.Fail("Chỉ có thể xóa máy khi đang ở phòng chờ.");
+        }
+
+        var host = state.Players.FirstOrDefault(p => p.PlayerId == requesterPlayerId);
+        if (host is null || !host.IsHost)
+        {
+            return EngineResult.Fail("Chỉ chủ phòng mới có quyền xóa máy.");
+        }
+
+        var bot = state.Players.FirstOrDefault(p => p.PlayerId == botPlayerId && p.IsBot);
+        if (bot is null)
+        {
+            return EngineResult.Fail("Không tìm thấy máy này trong phòng.");
+        }
+
+        state.Players.Remove(bot);
+        AppendEvent(state, "BOT_REMOVED", $"Đã xóa {bot.DisplayName} khỏi thị trấn.", requesterPlayerId);
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
     public EngineResult SetConnectionStatus(BangGameState state, string playerId, bool isConnected)
     {
         var player = state.Players.FirstOrDefault(p => p.PlayerId == playerId);

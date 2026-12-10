@@ -45,6 +45,7 @@ export function BangTable({
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [targetingCard, setTargetingCard] = useState<BangCard | null>(null);
   const [zoomedCard, setZoomedCard] = useState<BangCard | null>(null);
+  const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
   const [hideMyRole, setHideMyRole] = useState(false);
   const [showLogModal, setShowLogModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
@@ -366,20 +367,34 @@ export function BangTable({
         <section className="bg-opponents-grid" aria-label="Đối thủ">
           {opponents.map((opp) => {
             const roleMeta = opp.revealedRole ? BANG_ROLE_META[opp.revealedRole] : null;
+            const eqTotal = (opp.weapon ? 1 : 0) + opp.equipment.length;
             return (
               <article
                 key={opp.playerId}
                 className={`bg-opp-card${opp.isCurrentTurn ? ' is-turn' : ''}${!opp.isAlive ? ' is-dead' : ''}`}
               >
                 <div className="bg-opp-top">
-                  <strong>{opp.displayName}</strong>
+                  <strong>
+                    {opp.isBot ? '🤖 ' : ''}
+                    {opp.displayName}
+                  </strong>
                   <span className={`bg-role-tag ${roleMeta ? roleMeta.tone : 'hidden'}`}>
                     {roleMeta ? `${roleMeta.icon} ${roleMeta.label}` : '❓ Ẩn'}
                   </span>
                 </div>
 
-                <div className="bg-opp-char" title={opp.characterAbility}>
-                  🤠 {opp.characterName}
+                <div className="bg-opp-char-row">
+                  <span className="bg-opp-char" title={opp.characterAbility}>
+                    🤠 {opp.characterName}
+                  </span>
+                  <button
+                    type="button"
+                    className="bg-inspect-btn"
+                    onClick={() => setInspectedPlayerId(opp.playerId)}
+                    title="Xem chi tiết kỹ năng & trang bị"
+                  >
+                    🔍 Trang bị{eqTotal > 0 ? ` (${eqTotal})` : ''}
+                  </button>
                 </div>
 
                 <div className="bg-opp-stats">
@@ -393,20 +408,31 @@ export function BangTable({
                   )}
                 </div>
 
-                {(opp.weapon || opp.equipment.length > 0) && (
-                  <div className="bg-eq-strip">
-                    {opp.weapon && (
-                      <span className="bg-eq-chip weapon">
-                        🔫 {BANG_CARD_META[opp.weapon.type].title}
-                      </span>
-                    )}
-                    {opp.equipment.map((eq) => (
-                      <span key={eq.id} className="bg-eq-chip">
-                        {BANG_CARD_META[eq.type].icon} {BANG_CARD_META[eq.type].tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                <div className="bg-eq-strip">
+                  {opp.weapon ? (
+                    <button
+                      type="button"
+                      className="bg-eq-chip weapon is-clickable"
+                      onClick={() => setZoomedCard(opp.weapon)}
+                      title="Chạm để phóng to súng"
+                    >
+                      🔫 {BANG_CARD_META[opp.weapon.type].title}
+                    </button>
+                  ) : (
+                    <span className="bg-eq-chip muted">🔫 Colt .45 (1)</span>
+                  )}
+                  {opp.equipment.map((eq) => (
+                    <button
+                      key={eq.id}
+                      type="button"
+                      className="bg-eq-chip is-clickable"
+                      onClick={() => setZoomedCard(eq)}
+                      title={`${BANG_CARD_META[eq.type].title}: ${BANG_CARD_META[eq.type].desc} (Chạm để xem rõ)`}
+                    >
+                      {BANG_CARD_META[eq.type].icon} {BANG_CARD_META[eq.type].title}
+                    </button>
+                  ))}
+                </div>
               </article>
             );
           })}
@@ -759,6 +785,89 @@ export function BangTable({
           </div>
         </div>
       )}
+
+      {/* Modal: Inspect Opponent Equipment & Character */}
+      {inspectedPlayerId &&
+        (() => {
+          const target = state.players.find((p) => p.playerId === inspectedPlayerId);
+          if (!target) return null;
+          const roleMeta = target.revealedRole ? BANG_ROLE_META[target.revealedRole] : null;
+          return (
+            <div className="ek-modal-backdrop" onClick={() => setInspectedPlayerId(null)}>
+              <div
+                className="ek-modal-box ek-modal-wide"
+                role="dialog"
+                aria-modal="true"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="ek-modal-header">
+                  <h2>
+                    🔍 {target.isBot ? '🤖 ' : ''}
+                    {target.displayName}
+                  </h2>
+                  <button
+                    type="button"
+                    className="ek-pass-btn"
+                    onClick={() => setInspectedPlayerId(null)}
+                  >
+                    Đóng
+                  </button>
+                </div>
+
+                <div className="bg-inspect-summary">
+                  <div>
+                    <strong>🤠 Nhân vật:</strong> {target.characterName} —{' '}
+                    <span>{target.characterAbility}</span>
+                  </div>
+                  <div className="bg-inspect-meta-row">
+                    <span>
+                      <strong>Vai trò:</strong>{' '}
+                      {roleMeta ? `${roleMeta.icon} ${roleMeta.label}` : '❓ Chưa tiết lộ'}
+                    </span>
+                    <span>
+                      <strong>HP:</strong> {target.hp}/{target.maxHp}
+                    </span>
+                    <span>
+                      <strong>Bài trên tay:</strong> {target.handCount} lá
+                    </span>
+                    {target.distanceFromViewer !== null && (
+                      <span>
+                        <strong>Khoảng cách từ bạn:</strong> {target.distanceFromViewer}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <strong className="bg-inspect-section-title">
+                    Trang bị trước mặt (chạm lá bài để phóng to):
+                  </strong>
+                  {!target.weapon && target.equipment.length === 0 ? (
+                    <p className="bg-no-eq-text">
+                      Hiện chưa có trang bị nào (đang dùng súng mặc định Colt .45 — tầm 1).
+                    </p>
+                  ) : (
+                    <div className="ek-favor-cards-grid">
+                      {target.weapon && (
+                        <BangCardView
+                          card={target.weapon}
+                          onClick={() => setZoomedCard(target.weapon)}
+                        />
+                      )}
+                      {target.equipment.map((eq) => (
+                        <BangCardView
+                          key={eq.id}
+                          card={eq}
+                          onClick={() => setZoomedCard(eq)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
       {/* Modal: Zoomed Card */}
       {zoomedCard && (

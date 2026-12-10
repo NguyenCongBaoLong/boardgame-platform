@@ -8,6 +8,7 @@ public sealed class BangPlayerState
     public string DisplayName { get; set; } = string.Empty;
     public string ReconnectToken { get; set; } = string.Empty;
     public bool IsHost { get; set; }
+    public bool IsBot { get; set; }
     public bool IsConnected { get; set; } = true;
     public bool IsAlive { get; set; } = true;
     public BangRole Role { get; set; } = BangRole.Outlaw;

@@ -20,6 +20,7 @@ public static class GameStateProjector
                 p.PlayerId,
                 p.DisplayName,
                 p.IsHost,
+                p.IsBot,
                 p.IsAlive,
                 p.IsConnected,
                 p.Hand.Count,

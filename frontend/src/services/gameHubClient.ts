@@ -84,6 +84,14 @@ export class GameHubClient {
     return this.invokeAction('StartGame');
   }
 
+  addBot(): Promise<HubActionResult> {
+    return this.invokeAction('AddBot');
+  }
+
+  removeBot(botPlayerId: string): Promise<HubActionResult> {
+    return this.invokeAction('RemoveBot', botPlayerId);
+  }
+
   playCards(cardIds: string[], targetPlayerId?: string | null): Promise<HubActionResult> {
     return this.invokeAction('PlayCards', cardIds, targetPlayerId ?? null);
   }

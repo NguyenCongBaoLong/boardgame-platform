@@ -340,4 +340,30 @@ public class ExplodingKittensEngineTests
             Assert.DoesNotContain(bobView.MyHand, c => c.Id == aliceCard.Id));
         Assert.Equal(state.DrawPile.Count, bobView.DrawPileCount);
     }
+
+    [Fact]
+    public void AddAndRemoveBot_AllowsSoloHostToPlayExplodingKittensWithBots()
+    {
+        var rng = new FixedRandomProvider(0);
+        var engine = new ExplodingKittensEngine(rng);
+        var state = engine.CreateRoom("BOTEK1", "p1", "Host", "t1");
+
+        Assert.True(engine.AddBot(state, "p1").Success);
+        Assert.True(engine.AddBot(state, "p1").Success);
+        Assert.Equal(3, state.Players.Count);
+
+        var botId = state.Players.Last(p => p.IsBot).PlayerId;
+        Assert.True(engine.RemoveBot(state, "p1", botId).Success);
+        Assert.Equal(2, state.Players.Count);
+
+        Assert.True(engine.StartGame(state, "p1").Success);
+        // Host draws a safe card (or bomb) -> turn moves to bot
+        state.DrawPile.Insert(0, new Card("safe-1", CardType.TacoCat));
+        Assert.True(engine.DrawCard(state, "p1").Success);
+        Assert.True(ExplodingKittensBot.NeedsBotAction(state));
+
+        var step = ExplodingKittensBot.ExecuteOneBotStep(engine, state, rng);
+        Assert.NotNull(step);
+        Assert.True(step!.Success, step.Error);
+    }
 }

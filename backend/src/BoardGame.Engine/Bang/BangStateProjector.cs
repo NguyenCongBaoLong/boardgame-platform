@@ -38,6 +38,7 @@ public static class BangStateProjector
                 p.PlayerId,
                 p.DisplayName,
                 p.IsHost,
+                p.IsBot,
                 p.IsConnected,
                 p.IsAlive,
                 revealedRole,

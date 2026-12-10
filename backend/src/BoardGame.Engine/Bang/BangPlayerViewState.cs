@@ -6,6 +6,7 @@ public sealed record BangPlayerPublicView(
     string PlayerId,
     string DisplayName,
     bool IsHost,
+    bool IsBot,
     bool IsConnected,
     bool IsAlive,
     string? RevealedRole,

@@ -7,6 +7,7 @@ public sealed record PlayerPublicView(
     string PlayerId,
     string DisplayName,
     bool IsHost,
+    bool IsBot,
     bool IsAlive,
     bool IsConnected,
     int HandCount,

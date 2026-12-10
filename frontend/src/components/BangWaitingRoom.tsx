@@ -7,6 +7,8 @@ interface BangWaitingRoomProps {
   signalRConnected: boolean;
   errorMessage: string | null;
   onStartGame: () => Promise<void>;
+  onAddBot: () => Promise<void>;
+  onRemoveBot: (botPlayerId: string) => Promise<void>;
   onLeaveRoom: () => Promise<void>;
 }
 
@@ -15,6 +17,8 @@ export function BangWaitingRoom({
   signalRConnected,
   errorMessage,
   onStartGame,
+  onAddBot,
+  onRemoveBot,
   onLeaveRoom,
 }: BangWaitingRoomProps) {
   const [copied, setCopied] = useState(false);
@@ -85,7 +89,19 @@ export function BangWaitingRoom({
         )}
 
         <section className="player-list-panel">
-          <h2>Danh sách cao bồi trong thị trấn</h2>
+          <div className="waiting-list-header">
+            <h2>Danh sách cao bồi trong thị trấn</h2>
+            {isHost && state.players.length < 7 && (
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={!signalRConnected || starting}
+                onClick={() => void onAddBot()}
+              >
+                🤖 + Thêm máy
+              </button>
+            )}
+          </div>
           <ul className="waiting-player-list">
             {state.players.map((player) => (
               <li key={player.playerId} className="waiting-player-item">
@@ -94,10 +110,23 @@ export function BangWaitingRoom({
                   <strong>{player.displayName}</strong>
                   {player.playerId === state.viewerPlayerId && <span className="pill">Bạn</span>}
                   {player.isHost && <span className="pill pill-host">Chủ phòng</span>}
+                  {player.isBot && <span className="pill pill-bot">🤖 Máy</span>}
                 </div>
-                <span className="player-ready-text">
-                  {player.isConnected ? 'Sẵn sàng' : 'Đang kết nối lại'}
-                </span>
+                <div className="waiting-player-right">
+                  <span className="player-ready-text">
+                    {player.isBot ? 'Tự động' : player.isConnected ? 'Sẵn sàng' : 'Đang kết nối lại'}
+                  </span>
+                  {isHost && player.isBot && (
+                    <button
+                      type="button"
+                      className="ghost-button remove-bot-btn"
+                      title="Xóa máy"
+                      onClick={() => void onRemoveBot(player.playerId)}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

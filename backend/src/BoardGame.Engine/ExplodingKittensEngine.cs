@@ -94,6 +94,73 @@ public sealed class ExplodingKittensEngine
         return EngineResult.Ok();
     }
 
+    public EngineResult AddBot(GameState state, string requesterPlayerId)
+    {
+        if (state.Phase != GamePhase.WaitingForPlayers)
+        {
+            return EngineResult.Fail("Chỉ có thể thêm máy khi đang ở phòng chờ.");
+        }
+
+        var host = state.Players.FirstOrDefault(p => p.PlayerId == requesterPlayerId);
+        if (host is null || !host.IsHost)
+        {
+            return EngineResult.Fail("Chỉ chủ phòng mới có quyền thêm máy.");
+        }
+
+        if (state.Players.Count >= MaxPlayers)
+        {
+            return EngineResult.Fail($"Phòng đã đủ tối đa {MaxPlayers} người chơi.");
+        }
+
+        var botNumber = 1;
+        while (state.Players.Any(p => p.DisplayName == $"Mèo Máy {botNumber}"))
+        {
+            botNumber++;
+        }
+
+        var botId = $"bot-{Guid.NewGuid():N}"[..10];
+        var botName = $"Mèo Máy {botNumber}";
+        state.Players.Add(new PlayerState
+        {
+            PlayerId = botId,
+            DisplayName = botName,
+            ReconnectToken = string.Empty,
+            IsHost = false,
+            IsBot = true,
+            IsAlive = true,
+            IsConnected = true
+        });
+
+        AppendEvent(state, "BOT_ADDED", $"🤖 {botName} đã được thêm vào phòng.", botId);
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    public EngineResult RemoveBot(GameState state, string requesterPlayerId, string botPlayerId)
+    {
+        if (state.Phase != GamePhase.WaitingForPlayers)
+        {
+            return EngineResult.Fail("Chỉ có thể xóa máy khi đang ở phòng chờ.");
+        }
+
+        var host = state.Players.FirstOrDefault(p => p.PlayerId == requesterPlayerId);
+        if (host is null || !host.IsHost)
+        {
+            return EngineResult.Fail("Chỉ chủ phòng mới có quyền xóa máy.");
+        }
+
+        var bot = state.Players.FirstOrDefault(p => p.PlayerId == botPlayerId && p.IsBot);
+        if (bot is null)
+        {
+            return EngineResult.Fail("Không tìm thấy máy này trong phòng.");
+        }
+
+        state.Players.Remove(bot);
+        AppendEvent(state, "BOT_REMOVED", $"Đã xóa {bot.DisplayName} khỏi phòng.", requesterPlayerId);
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
     public EngineResult SetConnectionStatus(GameState state, string playerId, bool isConnected)
     {
         var player = state.Players.FirstOrDefault(p => p.PlayerId == playerId);

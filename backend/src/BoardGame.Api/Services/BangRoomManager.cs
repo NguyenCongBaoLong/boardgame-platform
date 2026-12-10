@@ -19,11 +19,13 @@ public sealed class BangRoomManager
         public SemaphoreSlim Lock { get; } = new(1, 1);
         public Dictionary<string, HashSet<string>> PlayerConnections { get; } = [];
         public DateTimeOffset LastActivityUtc { get; set; } = DateTimeOffset.UtcNow;
+        public bool BotTaskScheduled { get; set; }
     }
 
     private readonly BangEngine _engine;
     private readonly IBangSnapshotStore _snapshotStore;
     private readonly IHubContext<BangHub> _hubContext;
+    private readonly ILogger<BangRoomManager> _logger;
 
     private readonly ConcurrentDictionary<string, BangRoomSession> _rooms = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (string RoomCode, string PlayerId)> _connections = new();
@@ -31,11 +33,13 @@ public sealed class BangRoomManager
     public BangRoomManager(
         BangEngine engine,
         IBangSnapshotStore snapshotStore,
-        IHubContext<BangHub> hubContext)
+        IHubContext<BangHub> hubContext,
+        ILogger<BangRoomManager> logger)
     {
         _engine = engine;
         _snapshotStore = snapshotStore;
         _hubContext = hubContext;
+        _logger = logger;
     }
 
     public async Task<(RoomAuthResponse? Auth, string? Error)> CreateRoomAsync(
@@ -186,12 +190,53 @@ public sealed class BangRoomManager
             session.LastActivityUtc = DateTimeOffset.UtcNow;
             await _snapshotStore.SaveSnapshotAsync(session.State);
             await BroadcastStateLockedAsync(session);
+            ScheduleBotIfNeededLocked(session);
             return HubActionResult.Success();
         }
         finally
         {
             session.Lock.Release();
         }
+    }
+
+    private void ScheduleBotIfNeededLocked(BangRoomSession session)
+    {
+        if (session.BotTaskScheduled || !BangBot.NeedsBotAction(session.State))
+        {
+            return;
+        }
+
+        session.BotTaskScheduled = true;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(750);
+                await session.Lock.WaitAsync();
+                try
+                {
+                    session.BotTaskScheduled = false;
+                    if (!BangBot.NeedsBotAction(session.State)) return;
+
+                    var botResult = BangBot.ExecuteOneBotStep(_engine, session.State);
+                    if (botResult is { Success: true })
+                    {
+                        session.LastActivityUtc = DateTimeOffset.UtcNow;
+                        await _snapshotStore.SaveSnapshotAsync(session.State);
+                        await BroadcastStateLockedAsync(session);
+                        ScheduleBotIfNeededLocked(session);
+                    }
+                }
+                finally
+                {
+                    session.Lock.Release();
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error executing BANG! bot step for room {RoomCode}", session.State.RoomCode);
+            }
+        });
     }
 
     public async Task<int> EvictIdleRoomsAsync(TimeSpan idleTimeout, CancellationToken ct = default)

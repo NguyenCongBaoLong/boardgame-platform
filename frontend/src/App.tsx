@@ -147,6 +147,10 @@ export function App() {
           signalRConnected={signalRConnected}
           errorMessage={errorMessage}
           onStartGame={async () => handleHubResult(await bangHubRef.current!.startGame())}
+          onAddBot={async () => handleHubResult(await bangHubRef.current!.addBot())}
+          onRemoveBot={async (botId) =>
+            handleHubResult(await bangHubRef.current!.removeBot(botId))
+          }
           onLeaveRoom={handleLeaveRoom}
         />
       );
@@ -189,6 +193,8 @@ export function App() {
           signalRConnected={signalRConnected}
           errorMessage={errorMessage}
           onStartGame={async () => handleHubResult(await ekHubRef.current!.startGame())}
+          onAddBot={async () => handleHubResult(await ekHubRef.current!.addBot())}
+          onRemoveBot={async (botId) => handleHubResult(await ekHubRef.current!.removeBot(botId))}
           onLeaveRoom={handleLeaveRoom}
         />
       );

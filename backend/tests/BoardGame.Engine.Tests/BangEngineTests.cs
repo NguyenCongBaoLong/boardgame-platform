@@ -207,4 +207,32 @@ public class BangEngineTests
         // Renegade's role is strictly hidden from Outlaw!
         Assert.Null(outlawView.Players.First(p => p.PlayerId == renegade.PlayerId).RevealedRole);
     }
+
+    [Fact]
+    public void AddAndRemoveBot_AllowsSoloHostToStartAndRunBotTurns()
+    {
+        var rng = new FixedRandomProvider(0);
+        var engine = new BangEngine(rng);
+        var state = engine.CreateRoom("BOTB01", "p1", "Host", "t1");
+
+        Assert.True(engine.AddBot(state, "p1").Success);
+        Assert.True(engine.AddBot(state, "p1").Success);
+        Assert.True(engine.AddBot(state, "p1").Success);
+        Assert.True(engine.AddBot(state, "p1").Success);
+        Assert.Equal(5, state.Players.Count);
+
+        var lastBotId = state.Players.Last(p => p.IsBot).PlayerId;
+        Assert.True(engine.RemoveBot(state, "p1", lastBotId).Success);
+        Assert.Equal(4, state.Players.Count);
+
+        Assert.True(engine.StartGame(state, "p1").Success);
+
+        // Execute up to 15 bot steps if bots need to act — must never fail or throw
+        for (var i = 0; i < 15 && BangBot.NeedsBotAction(state); i++)
+        {
+            var res = BangBot.ExecuteOneBotStep(engine, state);
+            Assert.NotNull(res);
+            Assert.True(res!.Success, res.Error);
+        }
+    }
 }
