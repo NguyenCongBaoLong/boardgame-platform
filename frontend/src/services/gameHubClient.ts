@@ -5,7 +5,7 @@ import {
   LogLevel,
 } from '@microsoft/signalr';
 import { getApiBaseUrl } from './healthApi';
-import type { HubActionResult, PlayerViewState, RoomAuthSession } from '../types/game';
+import type { CardType, HubActionResult, PlayerViewState, RoomAuthSession } from '../types/game';
 
 export class GameHubClient {
   private connection: HubConnection | null = null;
@@ -106,6 +106,17 @@ export class GameHubClient {
 
   giveFavorCard(cardId: string): Promise<HubActionResult> {
     return this.invokeAction('GiveFavorCard', cardId);
+  }
+
+  resolveThreeOfAKind(
+    targetPlayerId: string,
+    requestedCardType: CardType
+  ): Promise<HubActionResult> {
+    return this.invokeAction('ResolveThreeOfAKind', targetPlayerId, requestedCardType);
+  }
+
+  pickDiscardCard(cardId: string): Promise<HubActionResult> {
+    return this.invokeAction('PickDiscardCard', cardId);
   }
 
   reinsertExplodingKitten(insertIndex: number): Promise<HubActionResult> {

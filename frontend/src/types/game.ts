@@ -48,6 +48,8 @@ export interface PendingActionView {
   hasViewerPassedNope: boolean;
   isWaitingForTargetSelection: boolean;
   isWaitingForFavorCard: boolean;
+  isWaitingForThreeOfAKindChoice: boolean;
+  isWaitingForDiscardPick: boolean;
 }
 
 export interface GameEvent {
@@ -68,6 +70,7 @@ export interface PlayerViewState {
   drawPileCount: number;
   topDiscardCard: Card | null;
   discardPileCount: number;
+  selectableDiscardCards: Card[] | null;
   currentTurnPlayerId: string | null;
   remainingDrawsForCurrentTurn: number;
   pendingAction: PendingActionView | null;

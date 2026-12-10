@@ -22,7 +22,9 @@ public sealed record PendingActionView(
     bool CanViewerReactNope,
     bool HasViewerPassedNope,
     bool IsWaitingForTargetSelection,
-    bool IsWaitingForFavorCard);
+    bool IsWaitingForFavorCard,
+    bool IsWaitingForThreeOfAKindChoice,
+    bool IsWaitingForDiscardPick);
 
 public sealed record PlayerViewState(
     string RoomCode,
@@ -34,6 +36,7 @@ public sealed record PlayerViewState(
     int DrawPileCount,
     Card? TopDiscardCard,
     int DiscardPileCount,
+    IReadOnlyList<Card>? SelectableDiscardCards,
     string? CurrentTurnPlayerId,
     int RemainingDrawsForCurrentTurn,
     PendingActionView? PendingAction,

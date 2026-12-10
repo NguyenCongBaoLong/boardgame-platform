@@ -1,6 +1,7 @@
 using BoardGame.Api.Contracts;
 using BoardGame.Api.Services;
 using BoardGame.Engine;
+using BoardGame.Engine.Cards;
 using Microsoft.AspNetCore.SignalR;
 
 namespace BoardGame.Api.Hubs;
@@ -53,6 +54,16 @@ public sealed class GameHub : Hub
         _roomManager.ExecuteCommandAsync(
             Context.ConnectionId,
             (state, playerId) => _engine.GiveFavorCard(state, playerId, cardId));
+
+    public Task<HubActionResult> ResolveThreeOfAKind(string targetPlayerId, CardType requestedCardType) =>
+        _roomManager.ExecuteCommandAsync(
+            Context.ConnectionId,
+            (state, playerId) => _engine.ResolveThreeOfAKind(state, playerId, targetPlayerId, requestedCardType));
+
+    public Task<HubActionResult> PickDiscardCard(string cardId) =>
+        _roomManager.ExecuteCommandAsync(
+            Context.ConnectionId,
+            (state, playerId) => _engine.PickDiscardCard(state, playerId, cardId));
 
     public Task<HubActionResult> ReinsertExplodingKitten(int insertIndex) =>
         _roomManager.ExecuteCommandAsync(

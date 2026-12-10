@@ -32,6 +32,7 @@ public static class GameStateProjector
             : new List<Card>();
 
         PendingActionView? pendingActionView = null;
+        IReadOnlyList<Card>? selectableDiscardCards = null;
         if (state.PendingAction is { } pa)
         {
             var canViewerReactNope =
@@ -49,7 +50,14 @@ public static class GameStateProjector
                 canViewerReactNope,
                 pa.PassedNopePlayerIds.Contains(viewerPlayerId),
                 pa.IsWaitingForTargetSelection,
-                pa.IsWaitingForFavorCard);
+                pa.IsWaitingForFavorCard,
+                pa.IsWaitingForThreeOfAKindChoice,
+                pa.IsWaitingForDiscardPick);
+
+            if (pa.IsWaitingForDiscardPick && pa.ActorPlayerId == viewerPlayerId)
+            {
+                selectableDiscardCards = ExplodingKittensEngine.GetEligibleDiscardCards(state, pa);
+            }
         }
 
         IReadOnlyList<Card>? peekCards =
@@ -71,6 +79,7 @@ public static class GameStateProjector
             state.DrawPile.Count,
             topDiscard,
             state.DiscardPile.Count,
+            selectableDiscardCards,
             currentTurnPlayerId,
             state.RemainingDrawsForCurrentTurn,
             pendingActionView,

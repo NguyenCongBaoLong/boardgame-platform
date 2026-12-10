@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { CARD_META, type Card, type PlayerViewState } from '../types/game';
+import { CARD_META, type Card, type CardType, type PlayerViewState } from '../types/game';
 import { CardView } from './CardView';
 
 interface GameTableProps {
@@ -12,6 +12,8 @@ interface GameTableProps {
   onPassNope: () => Promise<void>;
   onSelectTarget: (targetPlayerId: string) => Promise<void>;
   onGiveFavorCard: (cardId: string) => Promise<void>;
+  onResolveThreeOfAKind: (targetPlayerId: string, requestedCardType: CardType) => Promise<void>;
+  onPickDiscardCard: (cardId: string) => Promise<void>;
   onReinsertBomb: (insertIndex: number) => Promise<void>;
   onRestartGame: () => Promise<void>;
   onLeaveRoom: () => Promise<void>;
@@ -20,13 +22,30 @@ interface GameTableProps {
 const AVATAR_COLORS = ['#ec4899', '#a855f7', '#06b6d4', '#f97316', '#22c55e'];
 
 const PENDING_KIND_LABELS: Record<string, string> = {
-  Skip: 'Né Gắt',
-  Attack: 'Tấn Công',
-  Shuffle: 'Xào Bài',
-  SeeTheFuture: 'Soi Bài',
-  Favor: 'Xin Vía',
-  TwoOfAKindSteal: 'Combo Cướp Bài',
+  Skip: 'Skip',
+  Attack: 'Attack',
+  Shuffle: 'Shuffle',
+  SeeTheFuture: 'See The Future',
+  Favor: 'Favor',
+  TwoOfAKindSteal: 'Combo 2 lá',
+  ThreeOfAKindDemand: 'Combo 3 lá',
+  FiveDifferentPickDiscard: 'Combo 5 lá khác loại',
 };
+
+const REQUESTABLE_CARD_TYPES: CardType[] = [
+  'Defuse',
+  'Nope',
+  'Attack',
+  'Skip',
+  'SeeTheFuture',
+  'Shuffle',
+  'Favor',
+  'TacoCat',
+  'BeardCat',
+  'HairyPotatoCat',
+  'Cattermelon',
+  'RainbowRalphingCat',
+];
 
 function NopeTimerBar({ deadlineUtc }: { deadlineUtc: string | null }) {
   const [ratio, setRatio] = useState<number>(() => {
@@ -65,6 +84,8 @@ export function GameTable({
   onPassNope,
   onSelectTarget,
   onGiveFavorCard,
+  onResolveThreeOfAKind,
+  onPickDiscardCard,
   onReinsertBomb,
   onRestartGame,
   onLeaveRoom,
@@ -72,6 +93,8 @@ export function GameTable({
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
   const [previewCardId, setPreviewCardId] = useState<string | null>(null);
   const [zoomedCard, setZoomedCard] = useState<Card | null>(null);
+  const [threeOfAKindTargetId, setThreeOfAKindTargetId] = useState<string>('');
+  const [threeOfAKindCardType, setThreeOfAKindCardType] = useState<CardType>('Defuse');
   const [handOrderIds, setHandOrderIds] = useState<string[]>([]);
   const [handContainerWidth, setHandContainerWidth] = useState<number>(0);
   const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
@@ -209,27 +232,61 @@ export function GameTable({
     if (selectedCards.length === 1) {
       const meta = CARD_META[selectedCards[0].type];
       if (meta.isSinglePlayable) {
-        return { valid: true, hint: `Sẵn sàng đánh ${meta.title}` };
+        return { valid: true, hint: `Sẵn sàng đánh ${meta.title} (hoặc chọn thêm để ghép Combo)` };
       }
-      if (meta.isCatCard) {
-        return {
-          valid: false,
-          hint: `Chọn thêm 1 lá ${meta.title} nữa để đánh combo cướp bài`,
-        };
-      }
-      return { valid: false, hint: `Không thể đánh trực tiếp lá ${meta.title}` };
+      return {
+        valid: false,
+        hint: `Đã chọn ${meta.title} — chọn thêm lá giống nhau (Combo 2/3) hoặc 4 lá khác loại (Combo 5)`,
+      };
     }
+
+    const distinctTypes = new Set(selectedCards.map((c) => c.type)).size;
     if (selectedCards.length === 2) {
-      const firstMeta = CARD_META[selectedCards[0].type];
-      if (firstMeta.isCatCard && selectedCards[0].type === selectedCards[1].type) {
+      if (distinctTypes === 1) {
         return {
           valid: true,
-          hint: `Combo 2 lá ${firstMeta.title} — cướp ngẫu nhiên 1 lá!`,
+          hint: `Combo 2 lá ${CARD_META[selectedCards[0].type].title} — cướp ngẫu nhiên 1 lá!`,
         };
       }
-      return { valid: false, hint: 'Combo 2 lá phải là 2 lá Mèo giống nhau' };
+      return {
+        valid: false,
+        hint: 'Đã chọn 2 lá khác loại — chọn thêm 3 lá khác loại nữa để đánh Combo 5 lá',
+      };
     }
-    return { valid: false, hint: 'Chỉ chọn tối đa 2 lá' };
+    if (selectedCards.length === 3) {
+      if (distinctTypes === 1) {
+        return {
+          valid: true,
+          hint: `Combo 3 lá ${CARD_META[selectedCards[0].type].title} — chọn đối thủ & gọi tên lá bài muốn cướp!`,
+        };
+      }
+      if (distinctTypes === 3) {
+        return {
+          valid: false,
+          hint: 'Đã chọn 3 lá khác loại — chọn thêm 2 lá khác loại nữa để đánh Combo 5 lá',
+        };
+      }
+      return { valid: false, hint: 'Combo 3 lá phải cùng 1 loại, hoặc chọn 5 lá khác loại nhau' };
+    }
+    if (selectedCards.length === 4) {
+      if (distinctTypes === 4) {
+        return {
+          valid: false,
+          hint: 'Đã chọn 4 lá khác loại — chọn thêm 1 lá khác loại nữa để đánh Combo 5 lá!',
+        };
+      }
+      return { valid: false, hint: 'Combo 5 lá phải gồm 5 lá khác loại hoàn toàn' };
+    }
+    if (selectedCards.length === 5) {
+      if (distinctTypes === 5) {
+        return {
+          valid: true,
+          hint: 'Combo 5 lá khác loại — chọn lấy 1 lá bất kỳ từ chồng bài bỏ!',
+        };
+      }
+      return { valid: false, hint: 'Combo 5 lá bị trùng loại — cần 5 lá khác loại hoàn toàn' };
+    }
+    return { valid: false, hint: 'Chỉ chọn tối đa 5 lá bài' };
   }, [selectedCards, state.remainingDrawsForCurrentTurn]);
 
   const handleToggleCard = (card: Card) => {
@@ -256,14 +313,10 @@ export function GameTable({
       if (prev.includes(card.id)) {
         return prev.filter((id) => id !== card.id);
       }
-      const meta = CARD_META[card.type];
-      if (meta.isCatCard && prev.length === 1) {
-        const existing = state.myHand.find((c) => c.id === prev[0]);
-        if (existing && existing.type === card.type) {
-          return [...prev, card.id];
-        }
+      if (prev.length >= 5) {
+        return [...prev.slice(1), card.id];
       }
-      return [card.id];
+      return [...prev, card.id];
     });
   };
 
@@ -409,6 +462,22 @@ export function GameTable({
     state.phase === 'PendingChoiceTarget' &&
     Boolean(state.pendingAction?.isWaitingForFavorCard) &&
     state.pendingAction?.targetPlayerId === state.viewerPlayerId;
+
+  const isChoosingThreeOfAKind =
+    state.phase === 'PendingChoiceTarget' &&
+    Boolean(state.pendingAction?.isWaitingForThreeOfAKindChoice) &&
+    state.pendingAction?.actorPlayerId === state.viewerPlayerId;
+
+  const isPickingDiscard =
+    state.phase === 'PendingChoiceTarget' &&
+    Boolean(state.pendingAction?.isWaitingForDiscardPick) &&
+    state.pendingAction?.actorPlayerId === state.viewerPlayerId;
+
+  const aliveOpponents = opponents.filter((o) => o.isAlive);
+  const effectiveThreeTargetId =
+    aliveOpponents.some((o) => o.playerId === threeOfAKindTargetId)
+      ? threeOfAKindTargetId
+      : (aliveOpponents[0]?.playerId ?? '');
 
   const isDefusing =
     state.phase === 'PendingChoiceDefuse' && state.defusingPlayerId === state.viewerPlayerId;
@@ -806,6 +875,84 @@ export function GameTable({
                   card={card}
                   disabled={busy}
                   onClick={() => void runAction(() => onGiveFavorCard(card.id))}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Combo 3 of a Kind — Pick Target & Card Type */}
+      {isChoosingThreeOfAKind && (
+        <div className="ek-modal-backdrop">
+          <div className="ek-modal-box ek-modal-wide" role="dialog" aria-modal="true">
+            <h2>🎯 Combo 3 lá giống nhau!</h2>
+            <p>Chọn đối thủ và gọi tên loại lá bài bạn muốn cướp:</p>
+
+            <div className="ek-combo-section">
+              <strong className="ek-combo-label">1. Chọn đối thủ:</strong>
+              <div className="ek-defuse-presets">
+                {aliveOpponents.map((opp) => (
+                  <button
+                    key={opp.playerId}
+                    type="button"
+                    className={`ek-pass-btn${effectiveThreeTargetId === opp.playerId ? ' is-chosen' : ''}`}
+                    onClick={() => setThreeOfAKindTargetId(opp.playerId)}
+                  >
+                    {opp.displayName} ({opp.handCount} lá)
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="ek-combo-section">
+              <strong className="ek-combo-label">2. Gọi tên loại bài muốn cướp:</strong>
+              <div className="ek-cardtype-grid">
+                {REQUESTABLE_CARD_TYPES.map((type) => {
+                  const meta = CARD_META[type];
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      className={`ek-pass-btn ek-cardtype-btn${threeOfAKindCardType === type ? ' is-chosen' : ''}`}
+                      onClick={() => setThreeOfAKindCardType(type)}
+                    >
+                      <span>{meta.cornerIcon}</span> {meta.title}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="ek-play-cta"
+              disabled={busy || !effectiveThreeTargetId}
+              onClick={() =>
+                void runAction(() =>
+                  onResolveThreeOfAKind(effectiveThreeTargetId, threeOfAKindCardType)
+                )
+              }
+            >
+              Xác nhận cướp {CARD_META[threeOfAKindCardType].title}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Combo 5 Different Cards — Pick Card from Discard Pile */}
+      {isPickingDiscard && (
+        <div className="ek-modal-backdrop">
+          <div className="ek-modal-box ek-modal-wide" role="dialog" aria-modal="true">
+            <h2>♻️ Combo 5 lá khác loại!</h2>
+            <p>Chọn 1 lá bài bất kỳ từ chồng bài bỏ để lấy về tay bạn:</p>
+            <div className="ek-favor-cards-grid">
+              {(state.selectableDiscardCards ?? []).map((card) => (
+                <CardView
+                  key={card.id}
+                  card={card}
+                  disabled={busy}
+                  onClick={() => void runAction(() => onPickDiscardCard(card.id))}
                 />
               ))}
             </div>

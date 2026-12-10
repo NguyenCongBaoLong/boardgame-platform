@@ -144,6 +144,12 @@ export function App() {
       onGiveFavorCard={async (cardId) =>
         handleHubResult(await hubRef.current!.giveFavorCard(cardId))
       }
+      onResolveThreeOfAKind={async (targetId, cardType) =>
+        handleHubResult(await hubRef.current!.resolveThreeOfAKind(targetId, cardType))
+      }
+      onPickDiscardCard={async (cardId) =>
+        handleHubResult(await hubRef.current!.pickDiscardCard(cardId))
+      }
       onReinsertBomb={async (idx) =>
         handleHubResult(await hubRef.current!.reinsertExplodingKitten(idx))
       }

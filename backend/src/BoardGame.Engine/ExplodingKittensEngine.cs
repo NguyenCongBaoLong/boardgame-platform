@@ -247,16 +247,34 @@ public sealed class ExplodingKittensEngine
         }
         else if (selectedCards.Count == 2)
         {
-            if (!CardCatalog.IsCatCard(selectedCards[0].Type) ||
-                selectedCards[0].Type != selectedCards[1].Type)
+            if (selectedCards[0].Type != selectedCards[1].Type ||
+                selectedCards[0].Type == CardType.ExplodingKitten)
             {
-                return EngineResult.Fail("Combo 2 lá phải là 2 lá Mèo thường giống hệt nhau.");
+                return EngineResult.Fail("Combo 2 lá phải là 2 lá giống hệt nhau.");
             }
             kind = PendingActionKind.TwoOfAKindSteal;
         }
+        else if (selectedCards.Count == 3)
+        {
+            if (selectedCards.Any(c => c.Type == CardType.ExplodingKitten) ||
+                selectedCards.Select(c => c.Type).Distinct().Count() != 1)
+            {
+                return EngineResult.Fail("Combo 3 lá phải là 3 lá giống hệt nhau.");
+            }
+            kind = PendingActionKind.ThreeOfAKindDemand;
+        }
+        else if (selectedCards.Count == 5)
+        {
+            if (selectedCards.Any(c => c.Type == CardType.ExplodingKitten) ||
+                selectedCards.Select(c => c.Type).Distinct().Count() != 5)
+            {
+                return EngineResult.Fail("Combo 5 lá phải gồm 5 lá khác loại hoàn toàn.");
+            }
+            kind = PendingActionKind.FiveDifferentPickDiscard;
+        }
         else
         {
-            return EngineResult.Fail("Chỉ hỗ trợ đánh 1 lá hành động hoặc combo 2 lá Mèo giống nhau.");
+            return EngineResult.Fail("Chỉ hỗ trợ đánh 1 lá hành động, combo 2 hoặc 3 lá giống nhau, hoặc combo 5 lá khác loại.");
         }
 
         string? validatedTargetId = null;
@@ -298,9 +316,13 @@ public sealed class ExplodingKittensEngine
 
         state.Phase = GamePhase.ReactionWindowNope;
 
-        var actionLabel = kind == PendingActionKind.TwoOfAKindSteal
-            ? $"combo 2 lá {CardCatalog.GetDisplayName(selectedCards[0].Type)}"
-            : CardCatalog.GetDisplayName(selectedCards[0].Type);
+        var actionLabel = kind switch
+        {
+            PendingActionKind.TwoOfAKindSteal => $"combo 2 lá {CardCatalog.GetDisplayName(selectedCards[0].Type)}",
+            PendingActionKind.ThreeOfAKindDemand => $"combo 3 lá {CardCatalog.GetDisplayName(selectedCards[0].Type)}",
+            PendingActionKind.FiveDifferentPickDiscard => "combo 5 lá khác loại",
+            _ => CardCatalog.GetDisplayName(selectedCards[0].Type)
+        };
 
         AppendEvent(
             state,
@@ -493,6 +515,40 @@ public sealed class ExplodingKittensEngine
                     ExecuteRandomSteal(state, actor, pending.TargetPlayerId);
                 }
                 break;
+
+            case PendingActionKind.ThreeOfAKindDemand:
+                pending.IsWaitingForThreeOfAKindChoice = true;
+                state.Phase = GamePhase.PendingChoiceTarget;
+                AppendEvent(
+                    state,
+                    "THREE_OF_A_KIND_CHOICE",
+                    $"{actor.DisplayName} đang chọn đối thủ và gọi tên lá bài muốn cướp (Combo 3 lá).",
+                    actor.PlayerId);
+                break;
+
+            case PendingActionKind.FiveDifferentPickDiscard:
+                var eligibleDiscard = GetEligibleDiscardCards(state, pending);
+                if (eligibleDiscard.Count == 0)
+                {
+                    state.PendingAction = null;
+                    state.Phase = GamePhase.TurnActionWindow;
+                    AppendEvent(
+                        state,
+                        "FIVE_DIFFERENT_EMPTY",
+                        $"Chồng bài bỏ không có lá bài hợp lệ nào để {actor.DisplayName} lấy.",
+                        actor.PlayerId);
+                }
+                else
+                {
+                    pending.IsWaitingForDiscardPick = true;
+                    state.Phase = GamePhase.PendingChoiceTarget;
+                    AppendEvent(
+                        state,
+                        "DISCARD_PICK_REQUIRED",
+                        $"{actor.DisplayName} đang chọn lấy 1 lá bài từ chồng bài bỏ (Combo 5 lá).",
+                        actor.PlayerId);
+                }
+                break;
         }
 
         BumpVersion(state);
@@ -571,6 +627,111 @@ public sealed class ExplodingKittensEngine
             targetPlayerId);
         BumpVersion(state);
         return EngineResult.Ok();
+    }
+
+    public EngineResult ResolveThreeOfAKind(
+        GameState state,
+        string actorPlayerId,
+        string targetPlayerId,
+        CardType requestedCardType)
+    {
+        if (state.Phase != GamePhase.PendingChoiceTarget ||
+            state.PendingAction is null ||
+            !state.PendingAction.IsWaitingForThreeOfAKindChoice)
+        {
+            return EngineResult.Fail("Hiện không phải bước chọn bài cho Combo 3 lá.");
+        }
+
+        if (state.PendingAction.ActorPlayerId != actorPlayerId)
+        {
+            return EngineResult.Fail("Bạn không phải người thực hiện Combo 3 lá.");
+        }
+
+        if (requestedCardType == CardType.ExplodingKitten)
+        {
+            return EngineResult.Fail("Không thể yêu cầu lá Mèo Nổ.");
+        }
+
+        var targetError = ValidateTarget(state, actorPlayerId, targetPlayerId);
+        if (targetError is not null)
+        {
+            return EngineResult.Fail(targetError);
+        }
+
+        var actor = state.Players.First(p => p.PlayerId == actorPlayerId);
+        var target = state.Players.First(p => p.PlayerId == targetPlayerId);
+
+        var matchedCard = target.Hand.FirstOrDefault(c => c.Type == requestedCardType);
+        state.PendingAction = null;
+        state.Phase = GamePhase.TurnActionWindow;
+
+        var requestedName = CardCatalog.GetDisplayName(requestedCardType);
+        if (matchedCard is not null)
+        {
+            target.Hand.Remove(matchedCard);
+            actor.Hand.Add(matchedCard);
+            AppendEvent(
+                state,
+                "THREE_OF_A_KIND_HIT",
+                $"{actor.DisplayName} đoán đúng! Cướp được 1 lá {requestedName} từ tay {target.DisplayName}.",
+                actorPlayerId);
+        }
+        else
+        {
+            AppendEvent(
+                state,
+                "THREE_OF_A_KIND_MISS",
+                $"{target.DisplayName} không có lá {requestedName} nào. {actor.DisplayName} đoán hụt!",
+                actorPlayerId);
+        }
+
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    public EngineResult PickDiscardCard(GameState state, string actorPlayerId, string cardId)
+    {
+        if (state.Phase != GamePhase.PendingChoiceTarget ||
+            state.PendingAction is null ||
+            !state.PendingAction.IsWaitingForDiscardPick)
+        {
+            return EngineResult.Fail("Hiện không phải bước chọn bài từ chồng bài bỏ.");
+        }
+
+        if (state.PendingAction.ActorPlayerId != actorPlayerId)
+        {
+            return EngineResult.Fail("Bạn không phải người thực hiện Combo 5 lá.");
+        }
+
+        var eligible = GetEligibleDiscardCards(state, state.PendingAction);
+        var chosen = eligible.FirstOrDefault(c => c.Id == cardId);
+        if (chosen is null)
+        {
+            return EngineResult.Fail("Lá bài không hợp lệ hoặc không có trong chồng bài bỏ.");
+        }
+
+        var actor = state.Players.First(p => p.PlayerId == actorPlayerId);
+        state.DiscardPile.Remove(chosen);
+        actor.Hand.Add(chosen);
+
+        state.PendingAction = null;
+        state.Phase = GamePhase.TurnActionWindow;
+
+        AppendEvent(
+            state,
+            "DISCARD_PICKED",
+            $"{actor.DisplayName} đã lấy lại 1 lá {CardCatalog.GetDisplayName(chosen.Type)} từ chồng bài bỏ!",
+            actorPlayerId);
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    public static List<Card> GetEligibleDiscardCards(GameState state, PendingAction pending)
+    {
+        var playedIds = pending.PlayedCards.Select(c => c.Id).ToHashSet();
+        return state.DiscardPile
+            .Where(c => c.Type != CardType.ExplodingKitten && !playedIds.Contains(c.Id))
+            .ToList();
     }
 
     public EngineResult DrawCard(GameState state, string playerId)

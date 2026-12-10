@@ -9,7 +9,9 @@ public enum PendingActionKind
     Shuffle,
     SeeTheFuture,
     Favor,
-    TwoOfAKindSteal
+    TwoOfAKindSteal,
+    ThreeOfAKindDemand,
+    FiveDifferentPickDiscard
 }
 
 public sealed class PendingAction
@@ -24,4 +26,6 @@ public sealed class PendingAction
     public DateTimeOffset? ReactionDeadlineUtc { get; set; }
     public bool IsWaitingForTargetSelection { get; set; }
     public bool IsWaitingForFavorCard { get; set; }
+    public bool IsWaitingForThreeOfAKindChoice { get; set; }
+    public bool IsWaitingForDiscardPick { get; set; }
 }

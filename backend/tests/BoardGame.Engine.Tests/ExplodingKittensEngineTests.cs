@@ -219,6 +219,77 @@ public class ExplodingKittensEngineTests
     }
 
     [Fact]
+    public void ThreeOfAKindCombo_StealsNamedCardOnHitAndMissesGracefully()
+    {
+        var (engine, state) = CreateTwoPlayerStartedGame();
+        var c1 = new Card("3k-1", CardType.TacoCat);
+        var c2 = new Card("3k-2", CardType.TacoCat);
+        var c3 = new Card("3k-3", CardType.TacoCat);
+        state.Players[0].Hand.AddRange([c1, c2, c3]);
+
+        var bobDefuse = state.Players[1].Hand.First(c => c.Type == CardType.Defuse);
+
+        Assert.True(engine.PlayCards(state, "p1", [c1.Id, c2.Id, c3.Id]).Success);
+        Assert.True(engine.ResolveReactionWindow(state).Success);
+        Assert.Equal(GamePhase.PendingChoiceTarget, state.Phase);
+        Assert.True(state.PendingAction!.IsWaitingForThreeOfAKindChoice);
+
+        Assert.True(engine.ResolveThreeOfAKind(state, "p1", "p2", CardType.Defuse).Success);
+        Assert.Equal(GamePhase.TurnActionWindow, state.Phase);
+        Assert.Contains(state.Players[0].Hand, c => c.Id == bobDefuse.Id);
+        Assert.DoesNotContain(state.Players[1].Hand, c => c.Id == bobDefuse.Id);
+
+        // Miss case: Bob no longer has any Defuse
+        var s1 = new Card("3m-1", CardType.Skip);
+        var s2 = new Card("3m-2", CardType.Skip);
+        var s3 = new Card("3m-3", CardType.Skip);
+        state.Players[0].Hand.AddRange([s1, s2, s3]);
+        var aliceCountBefore = state.Players[0].Hand.Count;
+
+        Assert.True(engine.PlayCards(state, "p1", [s1.Id, s2.Id, s3.Id]).Success);
+        Assert.True(engine.ResolveReactionWindow(state).Success);
+        Assert.True(engine.ResolveThreeOfAKind(state, "p1", "p2", CardType.Defuse).Success);
+        Assert.Equal(GamePhase.TurnActionWindow, state.Phase);
+        Assert.Equal(aliceCountBefore - 3, state.Players[0].Hand.Count);
+    }
+
+    [Fact]
+    public void FiveDifferentCombo_PicksEligibleCardFromDiscardPile()
+    {
+        var (engine, state) = CreateTwoPlayerStartedGame();
+        var discardedDefuse = new Card("disc-defuse", CardType.Defuse);
+        var discardedBomb = new Card("disc-bomb", CardType.ExplodingKitten);
+        state.DiscardPile.AddRange([discardedDefuse, discardedBomb]);
+
+        var d1 = new Card("5d-1", CardType.TacoCat);
+        var d2 = new Card("5d-2", CardType.BeardCat);
+        var d3 = new Card("5d-3", CardType.Skip);
+        var d4 = new Card("5d-4", CardType.Shuffle);
+        var d5 = new Card("5d-5", CardType.Favor);
+        state.Players[0].Hand.AddRange([d1, d2, d3, d4, d5]);
+
+        Assert.True(engine.PlayCards(state, "p1", [d1.Id, d2.Id, d3.Id, d4.Id, d5.Id]).Success);
+        Assert.True(engine.ResolveReactionWindow(state).Success);
+        Assert.Equal(GamePhase.PendingChoiceTarget, state.Phase);
+        Assert.True(state.PendingAction!.IsWaitingForDiscardPick);
+
+        var aliceView = GameStateProjector.ProjectFor(state, "p1");
+        Assert.NotNull(aliceView.SelectableDiscardCards);
+        Assert.Single(aliceView.SelectableDiscardCards);
+        Assert.Equal(discardedDefuse.Id, aliceView.SelectableDiscardCards[0].Id);
+
+        // Cannot pick own played card or bomb
+        Assert.False(engine.PickDiscardCard(state, "p1", d1.Id).Success);
+        Assert.False(engine.PickDiscardCard(state, "p1", discardedBomb.Id).Success);
+
+        // Picking eligible Defuse succeeds
+        Assert.True(engine.PickDiscardCard(state, "p1", discardedDefuse.Id).Success);
+        Assert.Equal(GamePhase.TurnActionWindow, state.Phase);
+        Assert.Contains(state.Players[0].Hand, c => c.Id == discardedDefuse.Id);
+        Assert.DoesNotContain(state.DiscardPile, c => c.Id == discardedDefuse.Id);
+    }
+
+    [Fact]
     public void DrawingExplodingKitten_WithDefuse_ReinsertsAtChosenIndex()
     {
         var (engine, state) = CreateTwoPlayerStartedGame();
