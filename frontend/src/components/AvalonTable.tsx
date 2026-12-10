@@ -202,6 +202,30 @@ export function AvalonTable({
 
         {errorMessage && <div className="av-error-banner">⚠️ {errorMessage}</div>}
 
+        {/* Prominent Anonymous Vote Result Banner */}
+        {state.lastVoteRound && state.phase !== 'TeamVoting' && (
+          <div
+            className={`av-last-vote-banner ${state.lastVoteRound.approved ? 'approved' : 'rejected'}`}
+          >
+            <div className="av-last-vote-left">
+              <strong>
+                🗳️ Kết quả bỏ phiếu lập đội (NV {state.lastVoteRound.questNumber} • Lần{' '}
+                {state.lastVoteRound.proposalNumber} • Ẩn danh):
+              </strong>{' '}
+              <span className="av-vote-count yes">
+                ✅ {state.lastVoteRound.approveCount} Đồng ý
+              </span>{' '}
+              /{' '}
+              <span className="av-vote-count no">
+                ❌ {state.lastVoteRound.rejectCount} Phản đối
+              </span>
+            </div>
+            <span className="av-last-vote-verdict">
+              {state.lastVoteRound.approved ? '✅ ĐỘI ĐƯỢC THÔNG QUA' : '❌ ĐỘI BỊ TỪ CHỐI'}
+            </span>
+          </div>
+        )}
+
         {/* Phase Action Banner */}
         <section className="av-action-panel">
           {state.phase === 'TeamBuilding' && currentQuest && (
