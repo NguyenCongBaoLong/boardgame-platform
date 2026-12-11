@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { GAME_CATALOG, type PartyRoomViewDto } from '../services/partyApi';
 import type { GameKind } from '../services/roomApi';
+import {
+  buildRecommendedWerewolfRoles,
+  WEREWOLF_ROLES,
+  type WerewolfRole,
+} from '../types/werewolf';
 import { RulesModal } from './RulesModal';
 import '../party.css';
 
@@ -10,6 +15,7 @@ interface PartyLobbyScreenProps {
   errorMessage: string | null;
   onSelectGame: (game: GameKind) => Promise<void>;
   onToggleExpansion: (expansionId: string) => Promise<void>;
+  onSetWerewolfRoles: (roles: string[]) => Promise<void>;
   onAddBot: () => Promise<void>;
   onRemoveBot: (botId: string) => Promise<void>;
   onStartGame: () => Promise<void>;
@@ -22,6 +28,7 @@ export function PartyLobbyScreen({
   errorMessage,
   onSelectGame,
   onToggleExpansion,
+  onSetWerewolfRoles,
   onAddBot,
   onRemoveBot,
   onStartGame,
@@ -33,9 +40,31 @@ export function PartyLobbyScreen({
   const selectedMeta =
     GAME_CATALOG.find((g) => g.id === party.selectedGame) ?? GAME_CATALOG[0];
   const memberCount = party.members.length;
+  const isWerewolf = party.selectedGame === 'werewolf';
+  const wwRoles = party.werewolfRoles as WerewolfRole[];
+  const wwWolfCount = wwRoles.filter((r) =>
+    ['Werewolf', 'AlphaWolf', 'WolfCub', 'WolfSeer'].includes(r)
+  ).length;
+  const isWerewolfDeckValid =
+    !isWerewolf || (wwRoles.length === memberCount && wwWolfCount >= 1);
+
   const isCountValid =
-    memberCount >= selectedMeta.minPlayers && memberCount <= selectedMeta.maxPlayers;
+    memberCount >= selectedMeta.minPlayers &&
+    memberCount <= selectedMeta.maxPlayers &&
+    isWerewolfDeckValid;
   const canAddBot = party.isHost && memberCount < selectedMeta.maxPlayers;
+
+  const adjustWerewolfRole = (roleId: WerewolfRole, delta: number) => {
+    if (!party.isHost) return;
+    const next = [...wwRoles];
+    if (delta > 0) {
+      next.push(roleId);
+    } else {
+      const idx = next.lastIndexOf(roleId);
+      if (idx >= 0) next.splice(idx, 1);
+    }
+    void onSetWerewolfRoles(next);
+  };
 
   const handleCopyCode = async () => {
     try {
@@ -170,42 +199,109 @@ export function PartyLobbyScreen({
               })}
             </div>
 
-            {/* Expansions & Game Options */}
-            <div className="pt-expansions-box">
-              <div className="pt-exp-head">
-                <h3>
-                  🧩 Thiết lập &amp; Phiên bản mở rộng — {selectedMeta.icon} {selectedMeta.name}
-                </h3>
-              </div>
-              <div className="pt-exp-list">
-                {selectedMeta.expansions.map((exp, idx) => {
-                  const isBase = idx === 0;
-                  const isChecked = isBase || party.enabledExpansions.includes(exp.id);
-                  return (
-                    <label
-                      key={exp.id}
-                      className={`pt-exp-item${exp.comingSoon ? ' coming-soon' : ''}${isChecked ? ' active' : ''}`}
+            {/* Custom 14-Role Builder when Werewolf is selected */}
+            {isWerewolf ? (
+              <div className="pt-expansions-box">
+                <div className="pt-ww-builder-head">
+                  <h3>
+                    🐺 Tự chọn bộ vai trò Ma Sói ({wwRoles.length}/{memberCount} vai ·{' '}
+                    {wwWolfCount} Sói)
+                  </h3>
+                  {party.isHost && (
+                    <button
+                      type="button"
+                      className="pt-btn-gold"
+                      onClick={() =>
+                        void onSetWerewolfRoles(
+                          buildRecommendedWerewolfRoles(Math.max(5, memberCount))
+                        )
+                      }
                     >
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        disabled={isBase || Boolean(exp.comingSoon) || !party.isHost}
-                        onChange={() => void onToggleExpansion(exp.id)}
-                      />
-                      <div className="pt-exp-info">
-                        <strong>
-                          {exp.name}
-                          {exp.comingSoon && (
-                            <span className="pt-soon-badge">Sắp phát triển</span>
+                      ⚡ Gợi ý bộ {Math.max(5, memberCount)} vai chuẩn
+                    </button>
+                  )}
+                </div>
+
+                <div className="pt-ww-roles-grid">
+                  {WEREWOLF_ROLES.map((r) => {
+                    const count = wwRoles.filter((x) => x === r.id).length;
+                    return (
+                      <div
+                        key={r.id}
+                        className={`pt-ww-role-row faction-${r.faction.toLowerCase()}${count > 0 ? ' active' : ''}`}
+                      >
+                        <div className="pt-ww-role-info">
+                          <strong>
+                            {r.icon} {r.name}
+                          </strong>
+                          <small>{r.desc}</small>
+                        </div>
+                        <div className="pt-ww-stepper">
+                          {party.isHost ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={count <= 0}
+                                onClick={() => adjustWerewolfRole(r.id, -1)}
+                              >
+                                −
+                              </button>
+                              <span>{count}</span>
+                              <button
+                                type="button"
+                                disabled={count >= r.maxRecommended}
+                                onClick={() => adjustWerewolfRole(r.id, 1)}
+                              >
+                                +
+                              </button>
+                            </>
+                          ) : (
+                            <span className="pt-ww-readonly">×{count}</span>
                           )}
-                        </strong>
-                        <small>{exp.desc}</small>
+                        </div>
                       </div>
-                    </label>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            ) : (
+              /* Expansions & Game Options for other games */
+              <div className="pt-expansions-box">
+                <div className="pt-exp-head">
+                  <h3>
+                    🧩 Thiết lập &amp; Phiên bản mở rộng — {selectedMeta.icon} {selectedMeta.name}
+                  </h3>
+                </div>
+                <div className="pt-exp-list">
+                  {selectedMeta.expansions.map((exp, idx) => {
+                    const isBase = idx === 0;
+                    const isChecked = isBase || party.enabledExpansions.includes(exp.id);
+                    return (
+                      <label
+                        key={exp.id}
+                        className={`pt-exp-item${exp.comingSoon ? ' coming-soon' : ''}${isChecked ? ' active' : ''}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          disabled={isBase || Boolean(exp.comingSoon) || !party.isHost}
+                          onChange={() => void onToggleExpansion(exp.id)}
+                        />
+                        <div className="pt-exp-info">
+                          <strong>
+                            {exp.name}
+                            {exp.comingSoon && (
+                              <span className="pt-soon-badge">Sắp phát triển</span>
+                            )}
+                          </strong>
+                          <small>{exp.desc}</small>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Start Bar */}
             <footer className="pt-start-footer">
@@ -220,7 +316,11 @@ export function PartyLobbyScreen({
                     ? `🚀 Bắt đầu ${selectedMeta.icon} ${selectedMeta.name} (${memberCount} người)`
                     : memberCount < selectedMeta.minPlayers
                       ? `Cần thêm ${selectedMeta.minPlayers - memberCount} người nữa (hoặc bấm + Thêm Máy)`
-                      : `${selectedMeta.name} tối đa ${selectedMeta.maxPlayers} người — hãy bớt ${memberCount - selectedMeta.maxPlayers} máy`}
+                      : memberCount > selectedMeta.maxPlayers
+                        ? `${selectedMeta.name} tối đa ${selectedMeta.maxPlayers} người — hãy bớt ${memberCount - selectedMeta.maxPlayers} máy`
+                        : wwWolfCount < 1
+                          ? 'Bộ vai Ma Sói phải có ít nhất 1 Sói!'
+                          : `Số vai đã chọn (${wwRoles.length}) phải bằng số người chơi (${memberCount})`}
                 </button>
               ) : (
                 <div className="pt-wait-host">

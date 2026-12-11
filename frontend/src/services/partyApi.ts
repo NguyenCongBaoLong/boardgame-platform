@@ -30,6 +30,7 @@ export interface PartyRoomViewDto {
   isHost: boolean;
   selectedGame: GameKind;
   enabledExpansions: string[];
+  werewolfRoles: string[];
   members: PartyMemberViewDto[];
   activeGame: PartyActiveGameDto | null;
 }
@@ -156,6 +157,17 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     expansions: [
       { id: 'se-base', name: 'Bản chuẩn 95 lá (Kickstarter)', desc: '8 Rối loạn, 7 Thuốc, Liệu pháp, Cơn bộc phát & Đổi bài 1-1.' },
       { id: 'se-booster', name: 'Booster Shot Expansion', desc: 'Thêm Rối loạn & Thuốc mới.', comingSoon: true },
+    ],
+  },
+  {
+    id: 'werewolf',
+    icon: '🐺',
+    name: 'Ma Sói (Werewolf)',
+    tagline: '14 vai trò tùy chỉnh · Tự động Quản Trò',
+    minPlayers: 5,
+    maxPlayers: 16,
+    expansions: [
+      { id: 'ww-custom', name: 'Tự do ghép 14 Vai trò', desc: 'Chủ phòng tự thêm/bớt từng vai ngay bên dưới trước khi vào ván!' },
     ],
   },
 ];
@@ -314,6 +326,10 @@ export class PartyHubClient {
 
   toggleExpansion(expansionId: string): Promise<HubActionResult> {
     return this.invoke('ToggleExpansion', expansionId);
+  }
+
+  setWerewolfRoles(roles: string[]): Promise<HubActionResult> {
+    return this.invoke('SetWerewolfRoles', roles);
   }
 
   addBot(): Promise<HubActionResult> {

@@ -117,6 +117,15 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
           >
             💊 Side Effects
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={game === 'werewolf'}
+            className={`rules-game-btn${game === 'werewolf' ? ' is-active' : ''}`}
+            onClick={() => setGame('werewolf')}
+          >
+            🐺 Ma Sói
+          </button>
         </div>
 
         {/* Sub-tabs */}
@@ -701,6 +710,29 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>⚡ Cơn bộc phát / Episode (10 lá):</strong> Đánh lên đối thủ để kích hoạt hiệu ứng phạt của TẤT CẢ các Rối loạn chưa trị của họ!</li>
                 <li><strong>🔀 Chẩn đoán sai (3 lá):</strong> Hoán đổi 1 rối loạn chưa trị giữa bạn và đối thủ.</li>
                 <li><strong>🛡️ Kháng thuốc cao (3 lá):</strong> Gỡ bỏ 1 lá Thuốc đang gắn trên đối thủ do bị nhờn thuốc!</li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'werewolf' && (
+            <div className="rules-section">
+              <h3>🐺 Luật chơi Ma Sói (5–16 người · 14 Vai trò tùy chỉnh)</h3>
+              <p>
+                Chủ phòng có thể <strong>tự chọn &amp; ghép 14 vai trò</strong> ngay tại Sảnh Phòng
+                Chung trước khi bắt đầu! Server sẽ tự động làm Quản Trò điều phối Đêm và Ngày.
+              </p>
+
+              <h3>🌙 Ban Đêm &amp; ☀️ Ban Ngày</h3>
+              <ol>
+                <li><strong>🌙 Ban Đêm:</strong> Thần Tình Yêu (Đêm 1), Bảo Vệ, Phe Sói, Tiên Tri, Sói Tiên Tri hành động bí mật → sau đó Phù Thủy thấy nạn nhân bị cắn để quyết định Cứu / Độc.</li>
+                <li><strong>☀️ Thảo luận &amp; Bỏ phiếu:</strong> Bật 🎙️ Mic hoặc 💬 Chat tranh luận, rồi bỏ phiếu treo cổ 1 người (hoặc phiếu trắng).</li>
+              </ol>
+
+              <h3>🎭 14 Vai trò nổi bật</h3>
+              <ul className="rules-list-cards">
+                <li><strong>🐺 Phe Sói:</strong> <em>Ma Sói</em>, <em>🩸 Sói Nguyền</em> (1x biến nạn nhân thành Sói), <em>🐾 Sói Con</em> (chết → đêm sau Sói cắn 2 người), <em>🔮🐺 Sói Tiên Tri</em> (soi chính xác vai).</li>
+                <li><strong>🏡 Phe Dân:</strong> <em>🔮 Tiên Tri</em>, <em>🛡️ Bảo Vệ</em>, <em>🧙‍♀️ Phù Thủy</em> (1 Cứu + 1 Độc), <em>🔫 Thợ Săn</em> (chết bắn kéo 1 người), <em>👴 Già Làng</em> (2 mạng trước Sói), <em>⚔️ Hiệp Sĩ</em> (bị cắn chết đâm chết 1 Sói), <em>💘 Thần Tình Yêu</em> (ghép cặp đôi), <em>🎖️ Thị Trưởng</em> (phiếu ×2), <em>🧑‍🌾 Dân Làng</em>.</li>
+                <li><strong>🤡 Phe Thứ 3 — Chán Đời:</strong> Chỉ cần bị treo cổ ban ngày là <strong>THẮNG NGAY LẬP TỨC</strong>!</li>
               </ul>
             </div>
           )}

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using BoardGame.Api.Contracts;
 using BoardGame.Api.Hubs;
+using BoardGame.Engine;
 using Microsoft.AspNetCore.SignalR;
 
 namespace BoardGame.Api.Services;
@@ -26,6 +27,7 @@ public sealed record PartyRoomViewDto(
     bool IsHost,
     string SelectedGame,
     IReadOnlyList<string> EnabledExpansions,
+    IReadOnlyList<string> WerewolfRoles,
     IReadOnlyList<PartyMemberViewDto> Members,
     PartyActiveGameDto? ActiveGame);
 
@@ -43,7 +45,8 @@ public sealed class PartyRoomManager
         ["avalon"] = (5, 10, "Avalon"),
         ["splendor"] = (2, 4, "Splendor"),
         ["skull"] = (3, 6, "Skull"),
-        ["side-effects"] = (2, 8, "Side Effects")
+        ["side-effects"] = (2, 8, "Side Effects"),
+        ["werewolf"] = (5, 16, "Ma Sói (Werewolf)")
     };
 
     private sealed class PartyMember
@@ -63,6 +66,7 @@ public sealed class PartyRoomManager
         public List<PartyMember> Members { get; } = [];
         public string SelectedGame { get; set; } = "exploding-kittens";
         public HashSet<string> EnabledExpansions { get; } = [];
+        public List<WerewolfRole> WerewolfRoles { get; set; } = [];
         public string? ActiveGameType { get; set; }
         public Dictionary<string, PartyGameCredentials> ActiveCredentials { get; set; } = [];
         public Dictionary<string, HashSet<string>> MemberConnections { get; } = [];
@@ -79,6 +83,7 @@ public sealed class PartyRoomManager
     private readonly SplendorRoomManager _splendorManager;
     private readonly SkullRoomManager _skullManager;
     private readonly SideEffectsRoomManager _sideEffectsManager;
+    private readonly WerewolfRoomManager _werewolfManager;
 
     private readonly ConcurrentDictionary<string, PartyRoomSession> _rooms = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (string RoomCode, string MemberId)> _connections = new();
@@ -93,7 +98,8 @@ public sealed class PartyRoomManager
         AvalonRoomManager avalonManager,
         SplendorRoomManager splendorManager,
         SkullRoomManager skullManager,
-        SideEffectsRoomManager sideEffectsManager)
+        SideEffectsRoomManager sideEffectsManager,
+        WerewolfRoomManager werewolfManager)
     {
         _hubContext = hubContext;
         _ekManager = ekManager;
@@ -105,6 +111,7 @@ public sealed class PartyRoomManager
         _splendorManager = splendorManager;
         _skullManager = skullManager;
         _sideEffectsManager = sideEffectsManager;
+        _werewolfManager = werewolfManager;
     }
 
     public Task<(RoomAuthResponse? Auth, string? Error)> CreateRoomAsync(string displayName)
@@ -178,9 +185,9 @@ public sealed class PartyRoomManager
                 return (null, "Phòng đang trong ván đấu! Nếu bạn vừa bị thoát ra, hãy nhập đúng tên cũ để vào lại ghế của mình.");
             }
 
-            if (session.Members.Count >= 11)
+            if (session.Members.Count >= 16)
             {
-                return (null, "Phòng đã đạt tối đa 11 người chơi.");
+                return (null, "Phòng đã đạt tối đa 16 người chơi.");
             }
 
             var memberId = $"pt-{Guid.NewGuid():N}"[..10];
@@ -286,6 +293,42 @@ public sealed class PartyRoomManager
 
             session.SelectedGame = gameType.ToLowerInvariant();
             session.EnabledExpansions.Clear();
+            if (session.SelectedGame == "werewolf" && session.WerewolfRoles.Count == 0)
+            {
+                session.WerewolfRoles = WerewolfEngine.BuildRecommendedRoles(Math.Max(5, session.Members.Count));
+            }
+            session.LastActivityUtc = DateTimeOffset.UtcNow;
+            await BroadcastStateLockedAsync(session);
+            return HubActionResult.Success();
+        }
+        finally
+        {
+            session.Lock.Release();
+        }
+    }
+
+    public async Task<HubActionResult> SetWerewolfRolesAsync(string connectionId, IReadOnlyList<string> roleNames)
+    {
+        if (!_connections.TryGetValue(connectionId, out var info))
+            return HubActionResult.Fail("Chưa kết nối tới phòng.");
+        if (!_rooms.TryGetValue(info.RoomCode, out var session))
+            return HubActionResult.Fail("Phòng không tồn tại.");
+
+        var parsed = new List<WerewolfRole>();
+        foreach (var name in roleNames ?? [])
+        {
+            if (Enum.TryParse<WerewolfRole>(name, true, out var role))
+                parsed.Add(role);
+        }
+
+        await session.Lock.WaitAsync();
+        try
+        {
+            var member = session.Members.FirstOrDefault(m => m.Id == info.MemberId);
+            if (member is null || !member.IsHost)
+                return HubActionResult.Fail("Chỉ chủ phòng mới có thể thiết lập vai trò.");
+
+            session.WerewolfRoles = parsed;
             session.LastActivityUtc = DateTimeOffset.UtcNow;
             await BroadcastStateLockedAsync(session);
             return HubActionResult.Success();
@@ -432,6 +475,10 @@ public sealed class PartyRoomManager
                 "splendor" => await _splendorManager.CreateFromPartyAsync(seeds, ct),
                 "skull" => await _skullManager.CreateFromPartyAsync(seeds, ct),
                 "side-effects" => await _sideEffectsManager.CreateFromPartyAsync(seeds, ct),
+                "werewolf" => await _werewolfManager.CreateFromPartyAsync(
+                    seeds,
+                    session.WerewolfRoles.Count > 0 ? session.WerewolfRoles : null,
+                    ct),
                 _ => PartyGameLaunchResult.Fail("Trò chơi không được hỗ trợ.")
             };
 
@@ -483,6 +530,7 @@ public sealed class PartyRoomManager
             .Select(m => new PartyMemberViewDto(m.Id, m.DisplayName, m.IsHost, m.IsBot, m.IsConnected))
             .ToList();
         var expansions = session.EnabledExpansions.ToList();
+        var wwRoles = session.WerewolfRoles.Select(r => r.ToString()).ToList();
 
         foreach (var (memberId, connIds) in session.MemberConnections)
         {
@@ -508,6 +556,7 @@ public sealed class PartyRoomManager
                 member.IsHost,
                 session.SelectedGame,
                 expansions,
+                wwRoles,
                 membersDto,
                 activeGame);
 

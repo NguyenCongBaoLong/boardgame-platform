@@ -68,7 +68,7 @@ export function LobbyScreen({
     <main className="lobby-page">
       <section className="lobby-card">
         <header className="lobby-header">
-          <p className="eyebrow">Board Game Platform · 9 Trò Chơi</p>
+          <p className="eyebrow">Board Game Platform · 10 Trò Chơi</p>
           <h1>🎲 Tạo phòng &amp; Chơi cùng bạn bè</h1>
           <p className="subtitle">
             Tạo 1 phòng chung rồi thoải mái chọn game, thêm máy, bật mic nói chuyện — bạn bè chỉ
@@ -89,7 +89,7 @@ export function LobbyScreen({
                 className="secondary-button"
                 onClick={() => setShowRules(true)}
               >
-                📖 Luật 9 trò chơi
+                📖 Luật 10 trò chơi
               </button>
               <button
                 type="button"

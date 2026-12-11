@@ -22,6 +22,9 @@ public sealed class PartyHub : Hub
     public Task<HubActionResult> ToggleExpansion(string expansionId) =>
         _partyManager.ToggleExpansionAsync(Context.ConnectionId, expansionId);
 
+    public Task<HubActionResult> SetWerewolfRoles(List<string> roles) =>
+        _partyManager.SetWerewolfRolesAsync(Context.ConnectionId, roles ?? []);
+
     public Task<HubActionResult> AddBot() =>
         _partyManager.AddBotAsync(Context.ConnectionId);
 

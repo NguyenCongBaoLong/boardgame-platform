@@ -20,6 +20,7 @@ import { SideEffectsHubClient } from './services/sideEffectsHubClient';
 import { SkullHubClient } from './services/skullHubClient';
 import { SplendorHubClient } from './services/splendorHubClient';
 import { UnoHubClient } from './services/unoHubClient';
+import { WerewolfHubClient } from './services/werewolfHubClient';
 import type { AvalonPlayerViewState } from './types/avalon';
 import type { BangPlayerViewState } from './types/bang';
 import type { HubActionResult, PlayerViewState, RoomAuthSession } from './types/game';
@@ -29,6 +30,7 @@ import type { SideEffectsPlayerViewState } from './types/sideEffects';
 import type { SkullPlayerViewState } from './types/skull';
 import type { SplendorPlayerViewState } from './types/splendor';
 import type { UnoPlayerViewState } from './types/uno';
+import type { WerewolfPlayerViewState } from './types/werewolf';
 import './App.css';
 
 // Code-split every game's UI & CSS so players only download the game they actually enter!
@@ -59,6 +61,9 @@ const SkullTable = lazy(() =>
 const SideEffectsTable = lazy(() =>
   import('./components/SideEffectsTable').then((m) => ({ default: m.SideEffectsTable }))
 );
+const WerewolfTable = lazy(() =>
+  import('./components/WerewolfTable').then((m) => ({ default: m.WerewolfTable }))
+);
 const RoomChatWidget = lazy(() =>
   import('./components/RoomChatWidget').then((m) => ({ default: m.RoomChatWidget }))
 );
@@ -78,6 +83,7 @@ export function App() {
   const splendorHubRef = useRef<SplendorHubClient | null>(null);
   const skullHubRef = useRef<SkullHubClient | null>(null);
   const sideEffectsHubRef = useRef<SideEffectsHubClient | null>(null);
+  const werewolfHubRef = useRef<WerewolfHubClient | null>(null);
 
   const connectedGameKeyRef = useRef<string | null>(null);
 
@@ -94,6 +100,7 @@ export function App() {
   const [splendorState, setSplendorState] = useState<SplendorPlayerViewState | null>(null);
   const [skullState, setSkullState] = useState<SkullPlayerViewState | null>(null);
   const [sideEffectsState, setSideEffectsState] = useState<SideEffectsPlayerViewState | null>(null);
+  const [werewolfState, setWerewolfState] = useState<WerewolfPlayerViewState | null>(null);
 
   const [signalRConnected, setSignalRConnected] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -109,6 +116,7 @@ export function App() {
   if (!splendorHubRef.current) splendorHubRef.current = new SplendorHubClient();
   if (!skullHubRef.current) skullHubRef.current = new SkullHubClient();
   if (!sideEffectsHubRef.current) sideEffectsHubRef.current = new SideEffectsHubClient();
+  if (!werewolfHubRef.current) werewolfHubRef.current = new WerewolfHubClient();
 
   const disconnectAllGameHubs = useCallback(async () => {
     connectedGameKeyRef.current = null;
@@ -122,6 +130,7 @@ export function App() {
       splendorHubRef.current!.disconnect(),
       skullHubRef.current!.disconnect(),
       sideEffectsHubRef.current!.disconnect(),
+      werewolfHubRef.current!.disconnect(),
     ]);
     setEkState(null);
     setBangState(null);
@@ -132,6 +141,7 @@ export function App() {
     setSplendorState(null);
     setSkullState(null);
     setSideEffectsState(null);
+    setWerewolfState(null);
     setSignalRConnected(false);
   }, []);
 
@@ -214,6 +224,15 @@ export function App() {
             session,
             (s) => {
               setSideEffectsState(s);
+              setErrorMessage(null);
+            },
+            setSignalRConnected
+          );
+        } else if (session.gameType === 'werewolf') {
+          result = await werewolfHubRef.current!.connect(
+            session,
+            (s) => {
+              setWerewolfState(s);
               setErrorMessage(null);
             },
             setSignalRConnected
@@ -351,6 +370,45 @@ export function App() {
   };
 
   const activeGameView = (() => {
+    if (werewolfState) {
+      return (
+        <WerewolfTable
+          state={werewolfState}
+          signalRConnected={signalRConnected}
+          errorMessage={errorMessage}
+          onCupidLink={async (a, b) =>
+            handleHubResult(await werewolfHubRef.current!.cupidLink(a, b))
+          }
+          onBodyguardProtect={async (t) =>
+            handleHubResult(await werewolfHubRef.current!.bodyguardProtect(t))
+          }
+          onSeerInspect={async (t) =>
+            handleHubResult(await werewolfHubRef.current!.seerInspect(t))
+          }
+          onWolfSeerInspect={async (t) =>
+            handleHubResult(await werewolfHubRef.current!.wolfSeerInspect(t))
+          }
+          onWolfVoteBite={async (t, curse, t2) =>
+            handleHubResult(await werewolfHubRef.current!.wolfVoteBite(t, curse, t2))
+          }
+          onWitchAct={async (heal, poison) =>
+            handleHubResult(await werewolfHubRef.current!.witchAct(heal, poison))
+          }
+          onHunterShoot={async (t) =>
+            handleHubResult(await werewolfHubRef.current!.hunterShoot(t))
+          }
+          onStartDayVoting={async () =>
+            handleHubResult(await werewolfHubRef.current!.startDayVoting())
+          }
+          onCastDayVote={async (t) =>
+            handleHubResult(await werewolfHubRef.current!.castDayVote(t))
+          }
+          onRestartGame={async () => handleHubResult(await werewolfHubRef.current!.restartGame())}
+          onLeaveRoom={handleLeaveParty}
+        />
+      );
+    }
+
     if (sideEffectsState) {
       return (
         <SideEffectsTable
@@ -625,6 +683,9 @@ export function App() {
             onSelectGame={async (g) => handleHubResult(await partyHubRef.current!.selectGame(g))}
             onToggleExpansion={async (id) =>
               handleHubResult(await partyHubRef.current!.toggleExpansion(id))
+            }
+            onSetWerewolfRoles={async (roles) =>
+              handleHubResult(await partyHubRef.current!.setWerewolfRoles(roles))
             }
             onAddBot={async () => handleHubResult(await partyHubRef.current!.addBot())}
             onRemoveBot={async (botId) =>

@@ -93,6 +93,7 @@ builder.Services.AddSingleton<AvalonRoomManager>();
 builder.Services.AddSingleton<SplendorRoomManager>();
 builder.Services.AddSingleton<SkullRoomManager>();
 builder.Services.AddSingleton<SideEffectsRoomManager>();
+builder.Services.AddSingleton<WerewolfRoomManager>();
 builder.Services.AddSingleton<PartyRoomManager>();
 builder.Services.AddHostedService<RoomCleanupBackgroundService>();
 
@@ -332,6 +333,7 @@ app.MapPost("/api/side-effects/rooms/{roomCode}/join", async (
 });
 
 app.MapHub<SideEffectsHub>("/hubs/side-effects");
+app.MapHub<WerewolfHub>("/hubs/werewolf");
 
 app.MapPost("/api/party/rooms", async (CreateRoomRequest request, PartyRoomManager partyManager) =>
 {

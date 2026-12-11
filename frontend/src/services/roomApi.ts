@@ -10,7 +10,8 @@ export type GameKind =
   | 'avalon'
   | 'splendor'
   | 'skull'
-  | 'side-effects';
+  | 'side-effects'
+  | 'werewolf';
 
 export interface StoredGameSession extends RoomAuthSession {
   gameType: GameKind;
