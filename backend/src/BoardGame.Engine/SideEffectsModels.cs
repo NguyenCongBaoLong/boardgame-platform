@@ -20,14 +20,14 @@ public enum SideEffectsPhase
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum DisorderKind
 {
-    Anxiety,        // Lo Âu
-    Depression,     // Trầm Cảm
-    Insomnia,       // Mất Ngủ
-    Paranoia,       // Hoang Tưởng
-    Mania,          // Hưng Cảm
-    Hallucinations, // Ảo Giác
-    Addiction,      // Nghiện Ngập
-    Amnesia         // Mất Trí Nhớ
+    Psychosis,        // Sự điên loạn (4)
+    Anorexia,         // Chứng biếng ăn (4) — không có thuốc, chỉ trị bằng Liệu pháp!
+    SuicidalThoughts, // Suy nghĩ tự tử (5)
+    Tremors,          // Rung giật (5)
+    Impotence,        // Yếu sinh lý (5)
+    Gambling,         // Nghiện cờ bạc (5)
+    Anxiety,          // Lo âu (5)
+    Depression        // Trầm cảm (5)
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -35,13 +35,10 @@ public enum SideEffectsCardKind
 {
     Disorder,
     Drug,
-    Therapy,
-    Overdose,
-    Relapse,
-    GroupTherapy,
-    SwitchMeds,
-    Rehab,
-    Misdiagnosis
+    Therapy,       // Liệu pháp (5)
+    Episode,       // Cơn bộc phát / Tập phim (10)
+    Misdiagnosis,  // Chẩn đoán sai (3)
+    HighTolerance  // Kháng thuốc cao (3)
 }
 
 public sealed class SideEffectsTradeOffer

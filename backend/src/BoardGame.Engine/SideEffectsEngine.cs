@@ -268,7 +268,81 @@ public static class SideEffectsEngine
                 break;
             }
 
-            case SideEffectsCardKind.Overdose:
+            case SideEffectsCardKind.Episode:
+            {
+                var target = state.Players.FirstOrDefault(p => p.Id == targetPlayerId && p.Id != player.Id);
+                if (target is null)
+                    return SideEffectsActionResult.Fail("Hãy chọn 1 đối thủ để kích hoạt Cơn bộc phát (Episode).");
+
+                var untreatedSlots = target.Psyche.Where(s => !s.IsTreated).ToList();
+                if (untreatedSlots.Count == 0)
+                    return SideEffectsActionResult.Fail($"{target.DisplayName} không có rối loạn chưa trị nào để kích hoạt.");
+
+                player.Hand.Remove(card);
+                state.DiscardPile.Add(card);
+
+                var effects = new List<string>();
+                foreach (var u in untreatedSlots)
+                {
+                    switch (u.Disorder)
+                    {
+                        case DisorderKind.Psychosis:
+                        {
+                            var treatedSlot = target.Psyche.FirstOrDefault(s => s.IsTreated);
+                            if (treatedSlot is not null)
+                            {
+                                state.DiscardPile.Add(treatedSlot.AttachedDrug!);
+                                treatedSlot.AttachedDrug = null;
+                                effects.Add($"gỡ thuốc {GetDisorderName(treatedSlot.Disorder)}");
+                            }
+                            break;
+                        }
+                        case DisorderKind.SuicidalThoughts:
+                        {
+                            var dropped = DiscardRandomFromHand(state, target, 2, rng);
+                            if (dropped > 0) effects.Add($"bỏ {dropped} lá");
+                            break;
+                        }
+                        case DisorderKind.Impotence:
+                        {
+                            if (target.Hand.Count > 0)
+                            {
+                                var idx = rng.Next(target.Hand.Count);
+                                var stolen = target.Hand[idx];
+                                target.Hand.RemoveAt(idx);
+                                player.Hand.Add(stolen);
+                                effects.Add($"mất 1 lá cho {player.DisplayName}");
+                            }
+                            break;
+                        }
+                        case DisorderKind.Gambling:
+                        {
+                            if (target.Hand.Count > 0)
+                            {
+                                var idx = rng.Next(target.Hand.Count);
+                                var stolen = target.Hand[idx];
+                                target.Hand.RemoveAt(idx);
+                                player.Hand.Add(stolen);
+                                DrawCards(state, target, 1, rng);
+                                effects.Add("bị trộm 1 lá & rút 1 lá");
+                            }
+                            break;
+                        }
+                        default:
+                        {
+                            var dropped = DiscardRandomFromHand(state, target, 1, rng);
+                            if (dropped > 0) effects.Add("bỏ 1 lá");
+                            break;
+                        }
+                    }
+                }
+
+                var summary = effects.Count > 0 ? string.Join(", ", effects) : "hết bài trên tay";
+                AppendLog(state, $"⚡ {player.DisplayName} đánh CƠN BỘC PHÁT lên {target.DisplayName} ({untreatedSlots.Count} rối loạn chưa trị): {summary}!");
+                break;
+            }
+
+            case SideEffectsCardKind.HighTolerance:
             {
                 var target = state.Players.FirstOrDefault(p => p.Id == targetPlayerId && p.Id != player.Id);
                 if (target is null)
@@ -278,85 +352,13 @@ public static class SideEffectsEngine
                     ? target.Psyche.FirstOrDefault(s => s.Disorder == targetDisorder.Value && s.IsTreated)
                     : target.Psyche.FirstOrDefault(s => s.IsTreated);
                 if (treatedSlot is null)
-                    return SideEffectsActionResult.Fail($"{target.DisplayName} chưa có thuốc nào để gỡ.");
+                    return SideEffectsActionResult.Fail($"{target.DisplayName} chưa có thuốc nào để vô hiệu hoá.");
 
                 player.Hand.Remove(card);
                 state.DiscardPile.Add(treatedSlot.AttachedDrug!);
                 treatedSlot.AttachedDrug = null;
                 state.DiscardPile.Add(card);
-                AppendLog(state, $"⚡ {player.DisplayName} đánh Quá Liều! Gỡ thuốc trị {GetDisorderName(treatedSlot.Disorder)} của {target.DisplayName}!");
-                break;
-            }
-
-            case SideEffectsCardKind.Relapse:
-            {
-                var target = state.Players.FirstOrDefault(p => p.Id == targetPlayerId && p.Id != player.Id);
-                if (target is null)
-                    return SideEffectsActionResult.Fail("Hãy chọn 1 đối thủ để gây Tái Phát.");
-
-                var treatedSlot = targetDisorder.HasValue
-                    ? target.Psyche.FirstOrDefault(s => s.Disorder == targetDisorder.Value && s.IsTreated)
-                    : target.Psyche.FirstOrDefault(s => s.IsTreated);
-
-                if (treatedSlot is null && target.Hand.Count == 0)
-                    return SideEffectsActionResult.Fail($"{target.DisplayName} không có thuốc hay bài để tái phát.");
-
-                player.Hand.Remove(card);
-                if (treatedSlot is not null)
-                {
-                    state.DiscardPile.Add(treatedSlot.AttachedDrug!);
-                    treatedSlot.AttachedDrug = null;
-                }
-                if (target.Hand.Count > 0)
-                {
-                    var dropIdx = rng.Next(target.Hand.Count);
-                    var dropped = target.Hand[dropIdx];
-                    target.Hand.RemoveAt(dropIdx);
-                    state.DiscardPile.Add(dropped);
-                }
-                state.DiscardPile.Add(card);
-                AppendLog(state, $"🔄 {player.DisplayName} đánh Tái Phát lên {target.DisplayName} (gỡ thuốc & bỏ 1 lá trên tay)!");
-                break;
-            }
-
-            case SideEffectsCardKind.GroupTherapy:
-            {
-                player.Hand.Remove(card);
-                state.DiscardPile.Add(card);
-                DrawCards(state, player, 2, rng);
-                AppendLog(state, $"✨ {player.DisplayName} đánh Trị Liệu Nhóm và rút thêm 2 lá bài!");
-                break;
-            }
-
-            case SideEffectsCardKind.SwitchMeds:
-            {
-                var target = state.Players.FirstOrDefault(p => p.Id == targetPlayerId && p.Id != player.Id);
-                if (target is null || target.Hand.Count == 0)
-                    return SideEffectsActionResult.Fail("Hãy chọn 1 đối thủ còn bài trên tay để tráo đơn thuốc.");
-
-                player.Hand.Remove(card);
-                state.DiscardPile.Add(card);
-                var stealIdx = rng.Next(target.Hand.Count);
-                var stolen = target.Hand[stealIdx];
-                target.Hand.RemoveAt(stealIdx);
-                player.Hand.Add(stolen);
-                AppendLog(state, $"🔀 {player.DisplayName} đánh Đổi Đơn Thuốc, lấy trộm 1 lá bài từ {target.DisplayName}!");
-                break;
-            }
-
-            case SideEffectsCardKind.Rehab:
-            {
-                var treatedSlot = targetDisorder.HasValue
-                    ? player.Psyche.FirstOrDefault(s => s.Disorder == targetDisorder.Value && s.IsTreated)
-                    : player.Psyche.FirstOrDefault(s => s.IsTreated);
-                if (treatedSlot is null)
-                    return SideEffectsActionResult.Fail("Thanh Lọc chỉ dùng cho hội chứng bạn ĐÃ uống thuốc (để xoá sạch tác dụng phụ).");
-
-                player.Hand.Remove(card);
-                state.DiscardPile.Add(treatedSlot.AttachedDrug!);
-                player.Psyche.Remove(treatedSlot);
-                state.DiscardPile.Add(card);
-                AppendLog(state, $"🌿 {player.DisplayName} dùng Thanh Lọc xoá hoàn toàn {GetDisorderName(treatedSlot.Disorder)} cùng tác dụng phụ!");
+                AppendLog(state, $"🛡️ {player.DisplayName} đánh Kháng Thuốc Cao! Gỡ bỏ thuốc trị {GetDisorderName(treatedSlot.Disorder)} của {target.DisplayName}!");
                 break;
             }
 
@@ -672,9 +674,10 @@ public static class SideEffectsEngine
             return DiscardCard(state, bot.Id, toDrop.Id, rng).IsOk;
         }
 
-        // 1) Try Therapy on untreated disorder
+        // 1) Try Therapy on untreated disorder (prioritize Anorexia since no drug can cure it!)
         var therapy = bot.Hand.FirstOrDefault(c => c.Kind == SideEffectsCardKind.Therapy);
-        var untreated = bot.Psyche.FirstOrDefault(s => !s.IsTreated);
+        var anorexiaSlot = bot.Psyche.FirstOrDefault(s => !s.IsTreated && s.Disorder == DisorderKind.Anorexia);
+        var untreated = anorexiaSlot ?? bot.Psyche.FirstOrDefault(s => !s.IsTreated);
         if (therapy is not null && untreated is not null)
         {
             return PlayCard(state, bot.Id, therapy.Id, null, untreated.Disorder, rng).IsOk;
@@ -706,36 +709,48 @@ public static class SideEffectsEngine
             }
         }
 
-        // 4) Overdose or Relapse on opponent closest to winning who has a treated disorder
-        var attackCard = bot.Hand.FirstOrDefault(c => c.Kind is SideEffectsCardKind.Overdose or SideEffectsCardKind.Relapse);
-        if (attackCard is not null)
+        // 4) HighTolerance on opponent closest to winning who has a treated disorder
+        var highTol = bot.Hand.FirstOrDefault(c => c.Kind == SideEffectsCardKind.HighTolerance);
+        if (highTol is not null)
         {
             var victim = opponents.FirstOrDefault(o => o.Psyche.Any(s => s.IsTreated));
             if (victim is not null)
             {
                 var slot = victim.Psyche.First(s => s.IsTreated);
-                return PlayCard(state, bot.Id, attackCard.Id, victim.Id, slot.Disorder, rng).IsOk;
+                return PlayCard(state, bot.Id, highTol.Id, victim.Id, slot.Disorder, rng).IsOk;
             }
         }
 
-        // 5) GroupTherapy or SwitchMeds or Rehab
-        var group = bot.Hand.FirstOrDefault(c => c.Kind == SideEffectsCardKind.GroupTherapy);
-        if (group is not null && bot.Hand.Count <= 5)
-            return PlayCard(state, bot.Id, group.Id, null, null, rng).IsOk;
-
-        var steal = bot.Hand.FirstOrDefault(c => c.Kind == SideEffectsCardKind.SwitchMeds);
-        if (steal is not null)
+        // 5) Episode on opponent with untreated disorders & cards in hand
+        var episode = bot.Hand.FirstOrDefault(c => c.Kind == SideEffectsCardKind.Episode);
+        if (episode is not null)
         {
-            var victim = opponents.FirstOrDefault(o => o.Hand.Count > 0);
+            var victim = opponents.FirstOrDefault(o => o.UntreatedCount > 0 && o.Hand.Count > 0);
             if (victim is not null)
-                return PlayCard(state, bot.Id, steal.Id, victim.Id, null, rng).IsOk;
+                return PlayCard(state, bot.Id, episode.Id, victim.Id, null, rng).IsOk;
         }
 
-        var rehab = bot.Hand.FirstOrDefault(c => c.Kind == SideEffectsCardKind.Rehab);
-        if (rehab is not null && bot.Psyche.Any(s => s.IsTreated))
+        // 6) Misdiagnosis (especially to swap away Anorexia!)
+        var mis = bot.Hand.FirstOrDefault(c => c.Kind == SideEffectsCardKind.Misdiagnosis);
+        if (mis is not null && bot.Psyche.Any(s => !s.IsTreated))
         {
-            var slot = bot.Psyche.First(s => s.IsTreated);
-            return PlayCard(state, bot.Id, rehab.Id, null, slot.Disorder, rng).IsOk;
+            var myFirst = bot.Psyche.First(s => !s.IsTreated);
+            foreach (var opp in opponents)
+            {
+                var oppSlot = opp.Psyche.FirstOrDefault(s =>
+                    !s.IsTreated &&
+                    bot.Psyche.All(ms => ms.Disorder != s.Disorder) &&
+                    opp.Psyche.All(os => os.Disorder != myFirst.Disorder));
+                if (oppSlot is not null)
+                    return PlayCard(state, bot.Id, mis.Id, opp.Id, oppSlot.Disorder, rng).IsOk;
+            }
+        }
+
+        // 7) Cycle a useless card if hand is getting stuck
+        if (bot.Hand.Count > 0 && state.PlaysRemaining == MaxPlaysPerTurn)
+        {
+            var drop = bot.Hand.FirstOrDefault(c => c.Kind == SideEffectsCardKind.Disorder) ?? bot.Hand[0];
+            return CycleCard(state, bot.Id, drop.Id, rng).IsOk;
         }
 
         // Nothing useful to play -> end turn
@@ -781,42 +796,66 @@ public static class SideEffectsEngine
         }
     }
 
+    private static int DiscardRandomFromHand(SideEffectsRoomState state, SideEffectsPlayer target, int count, Random rng)
+    {
+        var dropped = 0;
+        for (var i = 0; i < count && target.Hand.Count > 0; i++)
+        {
+            var idx = rng.Next(target.Hand.Count);
+            var card = target.Hand[idx];
+            target.Hand.RemoveAt(idx);
+            state.DiscardPile.Add(card);
+            dropped++;
+        }
+        return dropped;
+    }
+
     public static string GetDisorderName(DisorderKind d) => d switch
     {
-        DisorderKind.Anxiety => "😰 Lo Âu",
-        DisorderKind.Depression => "🌧️ Trầm Cảm",
-        DisorderKind.Insomnia => "🌙 Mất Ngủ",
-        DisorderKind.Paranoia => "👁️ Hoang Tưởng",
-        DisorderKind.Mania => "⚡ Hưng Cảm",
-        DisorderKind.Hallucinations => "🍄 Ảo Giác",
-        DisorderKind.Addiction => "🎰 Nghiện Ngập",
-        DisorderKind.Amnesia => "🌫️ Mất Trí Nhớ",
+        DisorderKind.Psychosis => "🌀 Sự điên loạn",
+        DisorderKind.Anorexia => "🍽️ Chứng biếng ăn",
+        DisorderKind.SuicidalThoughts => "🖤 Suy nghĩ tự tử",
+        DisorderKind.Tremors => "🫨 Rung giật",
+        DisorderKind.Impotence => "🥀 Yếu sinh lý",
+        DisorderKind.Gambling => "🎰 Nghiện cờ bạc",
+        DisorderKind.Anxiety => "😰 Lo âu",
+        DisorderKind.Depression => "🌧️ Trầm cảm",
         _ => d.ToString()
     };
 
+    // Exact 95-card Official Kickstarter Edition Deck:
+    // 38 Disorders + 36 Drugs (7 types, NO drug for Anorexia!) + 21 Action Cards = 95 cards
     public static List<SideEffectsCard> BuildOfficialDeck()
     {
-        var deck = new List<SideEffectsCard>();
+        var deck = new List<SideEffectsCard>(95);
         var id = 1;
 
-        // 32 Disorder Cards (4 copies of each of the 8 disorders)
-        foreach (DisorderKind d in Enum.GetValues<DisorderKind>())
+        void AddDisorder(DisorderKind kind, int copies)
         {
-            for (var copy = 0; copy < 4; copy++)
+            for (var i = 0; i < copies; i++)
             {
                 deck.Add(new SideEffectsCard(
                     $"se-dis-{id++}",
                     SideEffectsCardKind.Disorder,
-                    GetDisorderName(d),
-                    d,
+                    GetDisorderName(kind),
+                    kind,
                     [],
                     false,
                     []));
             }
         }
 
-        // 36 Drug Cards (9 drugs x 4 copies)
-        void AddDrug(string name, int copies, DisorderKind[] treats, DisorderKind[] sideEffects, bool treatsAny = false)
+        // === 38 DISORDER CARDS ===
+        AddDisorder(DisorderKind.Psychosis, 4);
+        AddDisorder(DisorderKind.Anorexia, 4);
+        AddDisorder(DisorderKind.SuicidalThoughts, 5);
+        AddDisorder(DisorderKind.Tremors, 5);
+        AddDisorder(DisorderKind.Impotence, 5);
+        AddDisorder(DisorderKind.Gambling, 5);
+        AddDisorder(DisorderKind.Anxiety, 5);
+        AddDisorder(DisorderKind.Depression, 5);
+
+        void AddDrug(string name, int copies, DisorderKind treats, DisorderKind[] sideEffects)
         {
             for (var i = 0; i < copies; i++)
             {
@@ -825,41 +864,30 @@ public static class SideEffectsEngine
                     SideEffectsCardKind.Drug,
                     name,
                     null,
-                    treats,
-                    treatsAny,
+                    [treats],
+                    false,
                     sideEffects));
             }
         }
 
-        AddDrug("Calmox", 4, [DisorderKind.Anxiety, DisorderKind.Insomnia], [DisorderKind.Depression, DisorderKind.Amnesia]);
-        AddDrug("Sunlift", 4, [DisorderKind.Depression, DisorderKind.Anxiety], [DisorderKind.Insomnia, DisorderKind.Mania]);
-        AddDrug("Dreamex", 4, [DisorderKind.Insomnia, DisorderKind.Hallucinations], [DisorderKind.Amnesia, DisorderKind.Depression]);
-        AddDrug("Clarion", 4, [DisorderKind.Paranoia, DisorderKind.Hallucinations], [DisorderKind.Anxiety, DisorderKind.Addiction]);
-        AddDrug("Stabilix", 4, [DisorderKind.Mania, DisorderKind.Paranoia], [DisorderKind.Depression, DisorderKind.Insomnia]);
-        AddDrug("Lucidil", 4, [DisorderKind.Hallucinations, DisorderKind.Amnesia], [DisorderKind.Paranoia, DisorderKind.Mania]);
-        AddDrug("Detoxol", 4, [DisorderKind.Addiction, DisorderKind.Mania], [DisorderKind.Anxiety, DisorderKind.Hallucinations]);
-        AddDrug("Memora", 4, [DisorderKind.Amnesia, DisorderKind.Addiction], [DisorderKind.Paranoia, DisorderKind.Hallucinations]);
-        AddDrug("Placebo+", 4, [], [DisorderKind.Anxiety, DisorderKind.Paranoia, DisorderKind.Addiction], treatsAny: true);
+        // === 36 DRUG CARDS (NO drug for Anorexia — must use Therapy!) ===
+        AddDrug("Thuốc trị Rung giật", 6, DisorderKind.Tremors, [DisorderKind.Anxiety, DisorderKind.Impotence]);
+        AddDrug("Thuốc trị Sự điên loạn", 5, DisorderKind.Psychosis, [DisorderKind.Depression, DisorderKind.Tremors]);
+        AddDrug("Thuốc trị Suy nghĩ tự tử", 5, DisorderKind.SuicidalThoughts, [DisorderKind.Psychosis, DisorderKind.Anorexia]);
+        AddDrug("Thuốc trị Yếu sinh lý", 5, DisorderKind.Impotence, [DisorderKind.Anxiety, DisorderKind.Gambling]);
+        AddDrug("Thuốc trị Nghiện cờ bạc", 5, DisorderKind.Gambling, [DisorderKind.Depression, DisorderKind.SuicidalThoughts]);
+        AddDrug("Thuốc trị Lo âu", 5, DisorderKind.Anxiety, [DisorderKind.Impotence, DisorderKind.Anorexia]);
+        AddDrug("Thuốc trị Trầm cảm", 5, DisorderKind.Depression, [DisorderKind.SuicidalThoughts, DisorderKind.Tremors]);
 
-        // 10 Therapy Cards
+        // === 21 ACTION CARDS ===
+        for (var i = 0; i < 5; i++)
+            deck.Add(new SideEffectsCard($"se-thp-{id++}", SideEffectsCardKind.Therapy, "Liệu pháp", null, [], true, []));
         for (var i = 0; i < 10; i++)
-        {
-            deck.Add(new SideEffectsCard($"se-thp-{id++}", SideEffectsCardKind.Therapy, "Trị Liệu Tâm Lý", null, [], true, []));
-        }
-
-        // 14 Episode / Action Cards
+            deck.Add(new SideEffectsCard($"se-epi-{id++}", SideEffectsCardKind.Episode, "Cơn bộc phát", null, [], false, []));
         for (var i = 0; i < 3; i++)
-            deck.Add(new SideEffectsCard($"se-act-{id++}", SideEffectsCardKind.Overdose, "Quá Liều", null, [], false, []));
+            deck.Add(new SideEffectsCard($"se-mis-{id++}", SideEffectsCardKind.Misdiagnosis, "Chẩn đoán sai", null, [], false, []));
         for (var i = 0; i < 3; i++)
-            deck.Add(new SideEffectsCard($"se-act-{id++}", SideEffectsCardKind.Relapse, "Tái Phát", null, [], false, []));
-        for (var i = 0; i < 2; i++)
-            deck.Add(new SideEffectsCard($"se-act-{id++}", SideEffectsCardKind.GroupTherapy, "Trị Liệu Nhóm", null, [], false, []));
-        for (var i = 0; i < 3; i++)
-            deck.Add(new SideEffectsCard($"se-act-{id++}", SideEffectsCardKind.SwitchMeds, "Đổi Đơn Thuốc", null, [], false, []));
-        for (var i = 0; i < 3; i++)
-            deck.Add(new SideEffectsCard($"se-act-{id++}", SideEffectsCardKind.Rehab, "Thanh Lọc", null, [], false, []));
-        for (var i = 0; i < 3; i++)
-            deck.Add(new SideEffectsCard($"se-act-{id++}", SideEffectsCardKind.Misdiagnosis, "Chẩn Đoán Nhầm", null, [], false, []));
+            deck.Add(new SideEffectsCard($"se-tol-{id++}", SideEffectsCardKind.HighTolerance, "Kháng thuốc cao", null, [], false, []));
 
         return deck;
     }

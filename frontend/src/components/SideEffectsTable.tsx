@@ -68,13 +68,6 @@ export function SideEffectsTable({
       return;
     }
     if (!canPlay) return;
-
-    // GroupTherapy needs no target -> play immediately
-    if (card.kind === 'GroupTherapy') {
-      void onPlayCard(card.id, null, null);
-      return;
-    }
-
     setSelectedCard(card);
   };
 
@@ -114,18 +107,6 @@ export function SideEffectsTable({
           targetDisorder: slot.disorder,
         });
       }
-    } else if (selectedCard.kind === 'Rehab') {
-      for (const slot of me.psyche) {
-        if (slot.isTreated) {
-          const meta = DISORDER_META[slot.disorder];
-          options.push({
-            label: `🌿 Thanh lọc ${meta.icon} ${meta.name}`,
-            sub: `Gỡ ${slot.attachedDrug?.name ?? 'thuốc'} & xoá sạch tác dụng phụ`,
-            targetPlayerId: null,
-            targetDisorder: slot.disorder,
-          });
-        }
-      }
     } else if (selectedCard.kind === 'Disorder' && selectedCard.disorderType) {
       const dis = selectedCard.disorderType;
       for (const opp of opponents) {
@@ -140,29 +121,29 @@ export function SideEffectsTable({
           });
         }
       }
-    } else if (selectedCard.kind === 'Overdose' || selectedCard.kind === 'Relapse') {
+    } else if (selectedCard.kind === 'Episode') {
+      for (const opp of opponents) {
+        if (opp.untreatedCount > 0) {
+          options.push({
+            label: `⚡ Kích hoạt Cơn bộc phát lên ${opp.displayName}`,
+            sub: `Đang có ${opp.untreatedCount} rối loạn chưa trị (${opp.handCount} lá trên tay)`,
+            targetPlayerId: opp.id,
+            targetDisorder: null,
+          });
+        }
+      }
+    } else if (selectedCard.kind === 'HighTolerance') {
       for (const opp of opponents) {
         for (const slot of opp.psyche) {
           if (slot.isTreated) {
             const meta = DISORDER_META[slot.disorder];
             options.push({
-              label: `${selectedCard.kind === 'Overdose' ? '⚡ Gỡ thuốc' : '🔄 Tái phát'} ${meta.icon} ${meta.name} của ${opp.displayName}`,
+              label: `🛡️ Kháng thuốc cao: Gỡ thuốc ${meta.icon} ${meta.name} của ${opp.displayName}`,
               sub: `Thuốc đang gắn: ${slot.attachedDrug?.name ?? ''}`,
               targetPlayerId: opp.id,
               targetDisorder: slot.disorder,
             });
           }
-        }
-      }
-    } else if (selectedCard.kind === 'SwitchMeds') {
-      for (const opp of opponents) {
-        if (opp.handCount > 0) {
-          options.push({
-            label: `🔀 Lấy trộm 1 lá bài từ ${opp.displayName}`,
-            sub: `Đang cầm ${opp.handCount} lá`,
-            targetPlayerId: opp.id,
-            targetDisorder: null,
-          });
         }
       }
     } else if (selectedCard.kind === 'Misdiagnosis') {

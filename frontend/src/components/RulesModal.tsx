@@ -693,12 +693,14 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>Bỏ bài dư:</strong> Cuối lượt chỉ được giữ tối đa <strong>6 lá</strong> trên tay.</li>
               </ol>
 
-              <h3>🃏 4 Nhóm bài chính</h3>
+              <h3>🃏 Bộ bài chuẩn 95 lá (Kickstarter Edition)</h3>
               <ul className="rules-list-cards">
-                <li><strong>💊 Thuốc (Drug):</strong> Trị 1 hội chứng của bạn, nhưng sẽ để lộ danh sách <strong>☣️ Tác dụng phụ</strong> trên bảng tâm lý.</li>
-                <li><strong>☣️ Hội chứng (Disorder):</strong> Đánh lên đối thủ đang dùng thuốc có Tác dụng phụ trùng khớp để gán thêm bệnh mới lên họ!</li>
-                <li><strong>🛋️ Trị Liệu Tâm Lý (Therapy):</strong> Chữa dứt điểm &amp; xoá sạch 1 hội chứng mà không để lại tác dụng phụ.</li>
-                <li><strong>⚡ Biến cố:</strong> <em>Quá Liều</em> (gỡ thuốc đối thủ), <em>Tái Phát</em> (gỡ thuốc + ép bỏ bài), <em>Đổi Đơn Thuốc</em> (trộm bài), <em>Chẩn Đoán Nhầm</em> (hoán đổi bệnh chưa trị với đối thủ), <em>Thanh Lọc</em> (xoá sạch bệnh đã uống thuốc &amp; tác dụng phụ), <em>Trị Liệu Nhóm</em> (+2 lá).</li>
+                <li><strong>☣️ 8 Rối loạn (38 lá):</strong> Sự điên loạn (4), <strong>Chứng biếng ăn (4 — KHÔNG có thuốc trị!)</strong>, Suy nghĩ tự tử (5), Rung giật (5), Yếu sinh lý (5), Nghiện cờ bạc (5), Lo âu (5), Trầm cảm (5).</li>
+                <li><strong>💊 7 Loại Thuốc điều trị (36 lá):</strong> Thuốc trị Rung giật (6) và 5 lá cho mỗi rối loạn còn lại (trừ Chứng biếng ăn). Mỗi thuốc đều có <strong>Tác dụng phụ</strong> để đối thủ gán thêm bệnh!</li>
+                <li><strong>🛋️ Liệu pháp (5 lá):</strong> Chữa dứt điểm &amp; xoá sạch 1 rối loạn bất kỳ (duy nhất trị được Chứng biếng ăn, không tác dụng phụ).</li>
+                <li><strong>⚡ Cơn bộc phát / Episode (10 lá):</strong> Đánh lên đối thủ để kích hoạt hiệu ứng phạt của TẤT CẢ các Rối loạn chưa trị của họ!</li>
+                <li><strong>🔀 Chẩn đoán sai (3 lá):</strong> Hoán đổi 1 rối loạn chưa trị giữa bạn và đối thủ.</li>
+                <li><strong>🛡️ Kháng thuốc cao (3 lá):</strong> Gỡ bỏ 1 lá Thuốc đang gắn trên đối thủ do bị nhờn thuốc!</li>
               </ul>
             </div>
           )}

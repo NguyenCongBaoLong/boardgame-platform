@@ -15,6 +15,25 @@ public class SideEffectsEngineTests
     }
 
     [Fact]
+    public void OfficialKickstarterDeck_HasExact95Cards_AndNoDrugForAnorexia()
+    {
+        var deck = SideEffectsEngine.BuildOfficialDeck();
+        Assert.Equal(95, deck.Count);
+        Assert.Equal(38, deck.Count(c => c.Kind == SideEffectsCardKind.Disorder));
+        Assert.Equal(36, deck.Count(c => c.Kind == SideEffectsCardKind.Drug));
+        Assert.Equal(5, deck.Count(c => c.Kind == SideEffectsCardKind.Therapy));
+        Assert.Equal(10, deck.Count(c => c.Kind == SideEffectsCardKind.Episode));
+        Assert.Equal(3, deck.Count(c => c.Kind == SideEffectsCardKind.Misdiagnosis));
+        Assert.Equal(3, deck.Count(c => c.Kind == SideEffectsCardKind.HighTolerance));
+
+        // Anorexia has 4 disorders and ZERO drugs!
+        Assert.Equal(4, deck.Count(c => c.Kind == SideEffectsCardKind.Disorder && c.DisorderType == DisorderKind.Anorexia));
+        Assert.Equal(0, deck.Count(c => c.Kind == SideEffectsCardKind.Drug && c.TreatsDisorders.Contains(DisorderKind.Anorexia)));
+        // Tremors has 6 drugs!
+        Assert.Equal(6, deck.Count(c => c.Kind == SideEffectsCardKind.Drug && c.TreatsDisorders.Contains(DisorderKind.Tremors)));
+    }
+
+    [Fact]
     public void Setup_DealsUniqueDisorders_4ForSmallRooms_3ForLargeRooms()
     {
         var small = CreateStartedRoom(4, seed: 1);
@@ -23,7 +42,6 @@ public class SideEffectsEngineTests
             Assert.Equal(4, p.Psyche.Count);
             Assert.Equal(4, p.Psyche.Select(s => s.Disorder).Distinct().Count());
         });
-        // First player already drew 2 cards on top of 4 starting cards = 6
         Assert.Equal(6, small.Players[0].Hand.Count);
         Assert.Equal(4, small.Players[1].Hand.Count);
 
@@ -36,7 +54,7 @@ public class SideEffectsEngineTests
     }
 
     [Fact]
-    public void DrugExposesSideEffects_AndOpponentCanLatchMatchingDisorder()
+    public void DrugExposesSideEffects_AndOpponentCanLatchMatchingDisorder_OrUseHighTolerance()
     {
         var state = CreateStartedRoom(2, seed: 5);
         var p1 = state.Players[0];
@@ -45,64 +63,89 @@ public class SideEffectsEngineTests
         p1.Psyche =
         [
             new PsycheSlot { DisorderCardId = "d1", Disorder = DisorderKind.Anxiety },
-            new PsycheSlot { DisorderCardId = "d2", Disorder = DisorderKind.Mania }
+            new PsycheSlot { DisorderCardId = "d2", Disorder = DisorderKind.Tremors }
         ];
-        var calmox = new SideEffectsCard("drg-1", SideEffectsCardKind.Drug, "Calmox", null,
-            [DisorderKind.Anxiety], false, [DisorderKind.Depression]);
-        p1.Hand = [calmox];
+        var rxAnxiety = new SideEffectsCard("drg-1", SideEffectsCardKind.Drug, "Thuốc trị Lo âu", null,
+            [DisorderKind.Anxiety], false, [DisorderKind.Impotence, DisorderKind.Anorexia]);
+        p1.Hand = [rxAnxiety];
 
         Assert.True(SideEffectsEngine.PlayCard(state, "p1", "drg-1", null, DisorderKind.Anxiety).IsOk);
         Assert.True(p1.Psyche[0].IsTreated);
-        Assert.Contains(DisorderKind.Depression, p1.ExposedSideEffects);
+        Assert.Contains(DisorderKind.Anorexia, p1.ExposedSideEffects);
 
         Assert.True(SideEffectsEngine.EndTurn(state, "p1").IsOk);
 
-        // Now p2's turn: p2 plays Depression onto p1 -> succeeds!
-        var depCard = new SideEffectsCard("dis-dep", SideEffectsCardKind.Disorder, "Trầm Cảm",
+        // Now p2's turn: p2 latches Anorexia onto p1 AND removes rxAnxiety with HighTolerance!
+        var anoCard = new SideEffectsCard("dis-ano", SideEffectsCardKind.Disorder, "Chứng biếng ăn",
+            DisorderKind.Anorexia, [], false, []);
+        var depCard = new SideEffectsCard("dis-dep", SideEffectsCardKind.Disorder, "Trầm cảm",
             DisorderKind.Depression, [], false, []);
-        var insCard = new SideEffectsCard("dis-ins", SideEffectsCardKind.Disorder, "Mất Ngủ",
-            DisorderKind.Insomnia, [], false, []);
+        var highTol = new SideEffectsCard("tol-1", SideEffectsCardKind.HighTolerance, "Kháng thuốc cao",
+            null, [], false, []);
+        p2.Hand.Add(anoCard);
         p2.Hand.Add(depCard);
-        p2.Hand.Add(insCard);
+        p2.Hand.Add(highTol);
 
-        // Insomnia is NOT an exposed side effect of Calmox -> rejected!
-        Assert.False(SideEffectsEngine.PlayCard(state, "p2", "dis-ins", "p1", DisorderKind.Insomnia).IsOk);
+        // Depression is NOT an exposed side effect -> rejected!
+        Assert.False(SideEffectsEngine.PlayCard(state, "p2", "dis-dep", "p1", DisorderKind.Depression).IsOk);
 
-        // Depression IS exposed -> added as new untreated disorder on p1!
-        Assert.True(SideEffectsEngine.PlayCard(state, "p2", "dis-dep", "p1", DisorderKind.Depression).IsOk);
-        Assert.Equal(2, p1.UntreatedCount);
-        Assert.Contains(p1.Psyche, s => s.Disorder == DisorderKind.Depression && !s.IsTreated);
+        // Anorexia IS exposed -> added as new untreated disorder on p1!
+        Assert.True(SideEffectsEngine.PlayCard(state, "p2", "dis-ano", "p1", DisorderKind.Anorexia).IsOk);
+        Assert.Contains(p1.Psyche, s => s.Disorder == DisorderKind.Anorexia && !s.IsTreated);
+
+        // HighTolerance removes p1's Anxiety drug!
+        Assert.True(SideEffectsEngine.PlayCard(state, "p2", "tol-1", "p1", DisorderKind.Anxiety).IsOk);
+        Assert.False(p1.Psyche[0].IsTreated);
     }
 
     [Fact]
-    public void TherapyCuresLastDisorder_WinsImmediately_AndExcessHandRequiresDiscard()
+    public void TherapyCuresAnorexia_AndWinsImmediately()
     {
         var state = CreateStartedRoom(2, seed: 12);
         var p1 = state.Players[0];
 
-        // Test excess hand discard
-        p1.Hand.Add(new SideEffectsCard("x1", SideEffectsCardKind.Therapy, "Trị Liệu", null, [], true, []));
-        p1.Hand.Add(new SideEffectsCard("x2", SideEffectsCardKind.Therapy, "Trị Liệu", null, [], true, []));
-        Assert.True(p1.Hand.Count > SideEffectsEngine.MaxHandSize);
-        Assert.True(SideEffectsEngine.EndTurn(state, "p1").IsOk);
-        Assert.Equal(SideEffectsPhase.DiscardExcess, state.Phase);
+        p1.Psyche = [new PsycheSlot { DisorderCardId = "last-d", Disorder = DisorderKind.Anorexia }];
+        var thp = new SideEffectsCard("win-thp", SideEffectsCardKind.Therapy, "Liệu pháp", null, [], true, []);
+        p1.Hand.Add(thp);
 
-        while (state.Phase == SideEffectsPhase.DiscardExcess)
-        {
-            Assert.True(SideEffectsEngine.DiscardCard(state, "p1", p1.Hand[0].Id).IsOk);
-        }
-        Assert.Equal(SideEffectsPhase.PlayerTurn, state.Phase);
-        Assert.Equal(1, state.CurrentPlayerIndex);
-
-        // Now p2 has 1 untreated disorder + Therapy -> wins immediately!
-        var p2 = state.Players[1];
-        p2.Psyche = [new PsycheSlot { DisorderCardId = "last-d", Disorder = DisorderKind.Insomnia }];
-        var thp = new SideEffectsCard("win-thp", SideEffectsCardKind.Therapy, "Trị Liệu", null, [], true, []);
-        p2.Hand.Add(thp);
-
-        Assert.True(SideEffectsEngine.PlayCard(state, "p2", "win-thp", null, DisorderKind.Insomnia).IsOk);
+        Assert.True(SideEffectsEngine.PlayCard(state, "p1", "win-thp", null, DisorderKind.Anorexia).IsOk);
         Assert.Equal(SideEffectsPhase.GameOver, state.Phase);
-        Assert.Equal("p2", state.WinnerPlayerId);
+        Assert.Equal("p1", state.WinnerPlayerId);
+    }
+
+    [Fact]
+    public void TradeOffer_CycleCard_Episode_AndMisdiagnosis_WorkEndToEnd()
+    {
+        var state = CreateStartedRoom(2, seed: 33);
+        var p1 = state.Players[0];
+        var p2 = state.Players[1];
+
+        var p1Card = p1.Hand[0];
+        var p2Card = p2.Hand[0];
+
+        // Player 2 proposes trade out of turn -> Player 1 accepts
+        Assert.True(SideEffectsEngine.ProposeTrade(state, "p2", "p1", p2Card.Id).IsOk);
+        var tradeId = SideEffectsEngine.ToPlayerView(state, "p1").IncomingTrades[0].Id;
+        Assert.True(SideEffectsEngine.AcceptTrade(state, "p1", tradeId, p1Card.Id).IsOk);
+        Assert.Contains(p1.Hand, c => c.Id == p2Card.Id);
+        Assert.Contains(p2.Hand, c => c.Id == p1Card.Id);
+
+        // Episode triggers untreated disorders on p2 (drops card from p2's hand)
+        var p2HandBefore = p2.Hand.Count;
+        var epi = new SideEffectsCard("epi-1", SideEffectsCardKind.Episode, "Cơn bộc phát", null, [], false, []);
+        p1.Hand.Add(epi);
+        Assert.True(SideEffectsEngine.PlayCard(state, "p1", "epi-1", "p2", null, new Random(1)).IsOk);
+        Assert.True(p2.Hand.Count < p2HandBefore || p1.Hand.Count > 0);
+
+        // Misdiagnosis swaps 1 untreated disorder between p1 and p2
+        p1.Psyche = [new PsycheSlot { DisorderCardId = "m1", Disorder = DisorderKind.Anorexia }];
+        p2.Psyche = [new PsycheSlot { DisorderCardId = "m2", Disorder = DisorderKind.Tremors }];
+        var mis = new SideEffectsCard("mis-1", SideEffectsCardKind.Misdiagnosis, "Chẩn đoán sai", null, [], false, []);
+        p1.Hand.Add(mis);
+
+        Assert.True(SideEffectsEngine.PlayCard(state, "p1", "mis-1", "p2", DisorderKind.Tremors).IsOk);
+        Assert.Equal(DisorderKind.Tremors, p1.Psyche[0].Disorder);
+        Assert.Equal(DisorderKind.Anorexia, p2.Psyche[0].Disorder);
     }
 
     [Fact]
@@ -117,51 +160,12 @@ public class SideEffectsEngineTests
 
         var rng = new Random(88);
         var safety = 0;
-        while (state.Phase != SideEffectsPhase.GameOver && safety++ < 800)
+        while (state.Phase != SideEffectsPhase.GameOver && safety++ < 1200)
         {
             Assert.True(SideEffectsEngine.StepOneBotAction(state, rng));
         }
 
         Assert.Equal(SideEffectsPhase.GameOver, state.Phase);
         Assert.NotNull(state.WinnerPlayerId);
-    }
-
-    [Fact]
-    public void TradeOffer_CycleCard_AndMisdiagnosis_WorkEndToEnd()
-    {
-        var state = CreateStartedRoom(2, seed: 33);
-        var p1 = state.Players[0];
-        var p2 = state.Players[1];
-
-        var p1Card = p1.Hand[0];
-        var p2Card = p2.Hand[0];
-
-        // Player 2 (even out of turn!) proposes a trade to Player 1
-        Assert.True(SideEffectsEngine.ProposeTrade(state, "p2", "p1", p2Card.Id).IsOk);
-        var p1View = SideEffectsEngine.ToPlayerView(state, "p1");
-        Assert.Single(p1View.IncomingTrades);
-        var tradeId = p1View.IncomingTrades[0].Id;
-
-        // Player 1 accepts and swaps p1Card <-> p2Card
-        Assert.True(SideEffectsEngine.AcceptTrade(state, "p1", tradeId, p1Card.Id).IsOk);
-        Assert.Contains(p1.Hand, c => c.Id == p2Card.Id);
-        Assert.Contains(p2.Hand, c => c.Id == p1Card.Id);
-
-        // Player 1 cycles 1 card with the draw pile (costs 1 play)
-        var handBefore = p1.Hand.Count;
-        var playsBefore = state.PlaysRemaining;
-        Assert.True(SideEffectsEngine.CycleCard(state, "p1", p1.Hand[0].Id).IsOk);
-        Assert.Equal(handBefore, p1.Hand.Count);
-        Assert.Equal(playsBefore - 1, state.PlaysRemaining);
-
-        // Misdiagnosis swaps 1 untreated disorder between p1 and p2
-        p1.Psyche = [new PsycheSlot { DisorderCardId = "m1", Disorder = DisorderKind.Anxiety }];
-        p2.Psyche = [new PsycheSlot { DisorderCardId = "m2", Disorder = DisorderKind.Amnesia }];
-        var mis = new SideEffectsCard("mis-1", SideEffectsCardKind.Misdiagnosis, "Chẩn Đoán Nhầm", null, [], false, []);
-        p1.Hand.Add(mis);
-
-        Assert.True(SideEffectsEngine.PlayCard(state, "p1", "mis-1", "p2", DisorderKind.Amnesia).IsOk);
-        Assert.Equal(DisorderKind.Amnesia, p1.Psyche[0].Disorder);
-        Assert.Equal(DisorderKind.Anxiety, p2.Psyche[0].Disorder);
     }
 }

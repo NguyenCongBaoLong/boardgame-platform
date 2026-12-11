@@ -1,25 +1,22 @@
 export type SideEffectsPhase = 'WaitingForPlayers' | 'PlayerTurn' | 'DiscardExcess' | 'GameOver';
 
 export type DisorderKind =
+  | 'Psychosis'
+  | 'Anorexia'
+  | 'SuicidalThoughts'
+  | 'Tremors'
+  | 'Impotence'
+  | 'Gambling'
   | 'Anxiety'
-  | 'Depression'
-  | 'Insomnia'
-  | 'Paranoia'
-  | 'Mania'
-  | 'Hallucinations'
-  | 'Addiction'
-  | 'Amnesia';
+  | 'Depression';
 
 export type SideEffectsCardKind =
   | 'Disorder'
   | 'Drug'
   | 'Therapy'
-  | 'Overdose'
-  | 'Relapse'
-  | 'GroupTherapy'
-  | 'SwitchMeds'
-  | 'Rehab'
-  | 'Misdiagnosis';
+  | 'Episode'
+  | 'Misdiagnosis'
+  | 'HighTolerance';
 
 export interface SideEffectsTradeOfferDto {
   id: string;
@@ -83,26 +80,63 @@ export interface SideEffectsPlayerViewState {
 
 export const DISORDER_META: Record<
   DisorderKind,
-  { name: string; icon: string; colorClass: string }
+  { name: string; icon: string; colorClass: string; episodeEffect: string }
 > = {
-  Anxiety: { name: 'Lo Âu', icon: '😰', colorClass: 'dis-anxiety' },
-  Depression: { name: 'Trầm Cảm', icon: '🌧️', colorClass: 'dis-depression' },
-  Insomnia: { name: 'Mất Ngủ', icon: '🌙', colorClass: 'dis-insomnia' },
-  Paranoia: { name: 'Hoang Tưởng', icon: '👁️', colorClass: 'dis-paranoia' },
-  Mania: { name: 'Hưng Cảm', icon: '⚡', colorClass: 'dis-mania' },
-  Hallucinations: { name: 'Ảo Giác', icon: '🍄', colorClass: 'dis-hallucinations' },
-  Addiction: { name: 'Nghiện Ngập', icon: '🎰', colorClass: 'dis-addiction' },
-  Amnesia: { name: 'Mất Trí Nhớ', icon: '🌫️', colorClass: 'dis-amnesia' },
+  Psychosis: {
+    name: 'Sự điên loạn',
+    icon: '🌀',
+    colorClass: 'dis-psychosis',
+    episodeEffect: 'Gỡ 1 lá thuốc đang gắn',
+  },
+  Anorexia: {
+    name: 'Chứng biếng ăn',
+    icon: '🍽️',
+    colorClass: 'dis-anorexia',
+    episodeEffect: 'Không có thuốc! (Chỉ trị bằng Liệu pháp) · Bỏ 1 lá',
+  },
+  SuicidalThoughts: {
+    name: 'Suy nghĩ tự tử',
+    icon: '🖤',
+    colorClass: 'dis-suicidal',
+    episodeEffect: 'Bỏ ngẫu nhiên 2 lá trên tay',
+  },
+  Tremors: {
+    name: 'Rung giật',
+    icon: '🫨',
+    colorClass: 'dis-tremors',
+    episodeEffect: 'Làm rơi (bỏ) 1 lá trên tay',
+  },
+  Impotence: {
+    name: 'Yếu sinh lý',
+    icon: '🥀',
+    colorClass: 'dis-impotence',
+    episodeEffect: 'Bị trộm 1 lá bài trên tay',
+  },
+  Gambling: {
+    name: 'Nghiện cờ bạc',
+    icon: '🎰',
+    colorClass: 'dis-gambling',
+    episodeEffect: 'Bị trộm 1 lá & rút lại 1 lá',
+  },
+  Anxiety: {
+    name: 'Lo âu',
+    icon: '😰',
+    colorClass: 'dis-anxiety',
+    episodeEffect: 'Bỏ 1 lá trên tay',
+  },
+  Depression: {
+    name: 'Trầm cảm',
+    icon: '🌧️',
+    colorClass: 'dis-depression',
+    episodeEffect: 'Bỏ 1 lá trên tay',
+  },
 };
 
 export const ACTION_DESC: Record<SideEffectsCardKind, string> = {
-  Disorder: 'Gán lên đối thủ đang có thuốc gây tác dụng phụ trùng hội chứng này!',
-  Drug: 'Uống để trị 1 hội chứng của bạn — nhưng sẽ để lộ Tác dụng phụ cho đối thủ tấn công!',
-  Therapy: 'Chữa dứt điểm & xoá sạch 1 hội chứng của bạn (không có tác dụng phụ!).',
-  Overdose: 'Gỡ bỏ 1 lá Thuốc đang gắn trên đối thủ (khiến bệnh tái phát!).',
-  Relapse: 'Gỡ 1 lá Thuốc của đối thủ VÀ ép họ bỏ ngẫu nhiên 1 lá trên tay!',
-  GroupTherapy: 'Rút thêm ngay 2 lá bài từ chồng rút.',
-  SwitchMeds: 'Lấy trộm ngẫu nhiên 1 lá bài từ tay 1 đối thủ.',
-  Rehab: 'Xoá hoàn toàn 1 hội chứng ĐÃ uống thuốc của bạn cùng tác dụng phụ của nó!',
-  Misdiagnosis: 'Hoán đổi 1 hội chứng chưa trị của bạn với 1 hội chứng chưa trị của đối thủ!',
+  Disorder: 'Gán lên đối thủ đang có thuốc gây tác dụng phụ trùng rối loạn này!',
+  Drug: 'Uống để trị đúng rối loạn tương ứng — nhưng để lộ Tác dụng phụ cho đối thủ tấn công!',
+  Therapy: 'Chữa dứt điểm & xoá sạch 1 rối loạn bất kỳ (duy nhất trị được Chứng biếng ăn!).',
+  Episode: 'Kích hoạt hiệu ứng phạt của TẤT CẢ các Rối loạn chưa trị trên bảng tâm lý của 1 đối thủ!',
+  Misdiagnosis: 'Hoán đổi 1 rối loạn chưa trị của bạn với 1 rối loạn chưa trị của đối thủ!',
+  HighTolerance: 'Gỡ bỏ 1 lá Thuốc đang gắn trên đối thủ do bị nhờn thuốc!',
 };
