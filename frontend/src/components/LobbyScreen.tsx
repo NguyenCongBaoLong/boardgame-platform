@@ -65,7 +65,7 @@ export function LobbyScreen({
         : 'Chưa kết nối được Backend';
 
   return (
-    <main className="lobby-container">
+    <main className="lobby-page">
       <section className="lobby-card">
         <header className="lobby-header">
           <p className="eyebrow">Board Game Platform · 9 Trò Chơi</p>
