@@ -35,7 +35,10 @@ export function NinjaCardView({
       title={`${meta.title}: ${meta.desc}`}
     >
       <div className="nj-card-top">
-        <span className="nj-phase-badge">{meta.phaseLabel}</span>
+        <span className="nj-phase-badge">
+          {meta.phaseLabel}
+          {card.priority && card.priority > 0 ? ` · #${card.priority}` : ''}
+        </span>
       </div>
       <div className="nj-card-icon" aria-hidden="true">
         {meta.icon}

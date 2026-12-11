@@ -68,6 +68,7 @@ public sealed class UnoRoomManager
 
     public async Task<PartyGameLaunchResult> CreateFromPartyAsync(
         IReadOnlyList<PartyMemberSeed> members,
+        IReadOnlyCollection<string>? enabledExpansions = null,
         CancellationToken ct = default)
     {
         var host = members.FirstOrDefault(m => m.IsHost) ?? members.FirstOrDefault(m => !m.IsBot);
@@ -102,7 +103,7 @@ public sealed class UnoRoomManager
             }
         }
 
-        var startRes = _engine.StartGame(state, hostPlayerId);
+        var startRes = _engine.StartGame(state, hostPlayerId, enabledExpansions);
         if (!startRes.Success) return PartyGameLaunchResult.Fail(startRes.Error ?? "Không thể bắt đầu UNO!.");
 
         var session = new UnoRoomSession(state);

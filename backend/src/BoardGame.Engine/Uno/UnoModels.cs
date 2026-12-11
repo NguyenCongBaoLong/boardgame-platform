@@ -10,6 +10,7 @@ public sealed class UnoPlayerState
     public bool IsHost { get; set; }
     public bool IsBot { get; set; }
     public bool IsConnected { get; set; } = true;
+    public bool IsEliminated { get; set; }
     public bool HasCalledUno { get; set; }
     public List<UnoCard> Hand { get; set; } = [];
 }
@@ -38,7 +39,10 @@ public sealed class UnoGameState
     public int Direction { get; set; } = 1;
     public UnoColor ActiveColor { get; set; } = UnoColor.Red;
     public int PendingDrawCount { get; set; }
+    public int PendingDrawMinTier { get; set; }
     public bool HasDrawnThisTurn { get; set; }
+    public HashSet<string> EnabledExpansions { get; set; } = [];
+    public bool NoMercyEnabled => EnabledExpansions.Contains("uno-nomercy");
     public string? WinnerPlayerId { get; set; }
     public List<GameEvent> EventLog { get; set; } = [];
     public int NextCardSeq { get; set; } = 1;

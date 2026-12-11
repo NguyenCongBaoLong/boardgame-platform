@@ -796,6 +796,13 @@ public sealed class ExplodingKittensEngine
             "FAVOR_COMPLETED",
             $"{target.DisplayName} đã đưa 1 lá bài cho {actor.DisplayName}.",
             targetPlayerId);
+
+        CheckHandBombTrigger(state, actor);
+        if (state.Phase == GamePhase.TurnActionWindow)
+        {
+            CheckHandBombTrigger(state, target);
+        }
+
         BumpVersion(state);
         return EngineResult.Ok();
     }
@@ -846,6 +853,12 @@ public sealed class ExplodingKittensEngine
                 "THREE_OF_A_KIND_HIT",
                 $"{actor.DisplayName} đoán đúng! Cướp được 1 lá {requestedName} từ tay {target.DisplayName}.",
                 actorPlayerId);
+
+            CheckHandBombTrigger(state, actor);
+            if (state.Phase == GamePhase.TurnActionWindow)
+            {
+                CheckHandBombTrigger(state, target);
+            }
         }
         else
         {
@@ -1163,6 +1176,49 @@ public sealed class ExplodingKittensEngine
             "STEAL_COMPLETED",
             $"{actor.DisplayName} đã cướp ngẫu nhiên 1 lá bài từ tay {target.DisplayName}!",
             actor.PlayerId);
+
+        CheckHandBombTrigger(state, actor);
+        if (state.Phase == GamePhase.TurnActionWindow)
+        {
+            CheckHandBombTrigger(state, target);
+        }
+    }
+
+    private void CheckHandBombTrigger(GameState state, PlayerState player)
+    {
+        if (!player.IsAlive) return;
+        var bombCount = player.Hand.Count(c => c.Type == CardType.ExplodingKitten);
+        if (bombCount == 0) return;
+
+        var streakingCount = player.Hand.Count(c => c.Type == CardType.StreakingKitten);
+        if (bombCount <= streakingCount) return;
+
+        // Player holds an unprotected Exploding Kitten! Trigger Defuse or Elimination immediately.
+        var bomb = player.Hand.First(c => c.Type == CardType.ExplodingKitten);
+        player.Hand.Remove(bomb);
+
+        var defuse = player.Hand.FirstOrDefault(c => c.Type == CardType.Defuse);
+        if (defuse is not null)
+        {
+            player.Hand.Remove(defuse);
+            state.DiscardPile.Add(defuse);
+            state.PendingExplodingKitten = bomb;
+            state.DefusingPlayerId = player.PlayerId;
+            state.Phase = GamePhase.PendingChoiceDefuse;
+            AppendEvent(
+                state,
+                "BOMB_DEFUSED",
+                $"💣 {player.DisplayName} dính Mèo Nổ không có Streaking Kitten bảo vệ — tự động dùng Defuse gỡ bom! Chọn vị trí đặt lại vào bộ bài.",
+                player.PlayerId);
+        }
+        else
+        {
+            EliminatePlayer(
+                state,
+                player,
+                bomb,
+                $"💥 BÙM! {player.DisplayName} cầm Mèo Nổ không có Streaking Kitten hay Defuse và đã phát nổ!");
+        }
     }
 
     private void ConsumeDrawTurnOrAdvance(GameState state)

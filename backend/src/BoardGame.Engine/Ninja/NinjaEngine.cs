@@ -540,10 +540,15 @@ public sealed class NinjaEngine
     {
         while ((int)state.CurrentNightStep <= (int)NinjaNightStep.Shinobi)
         {
-            var nextActor = state.Players.FirstOrDefault(p =>
-                p.IsAlive &&
-                !p.HasActedThisNightStep &&
-                p.Hand.Any(c => NinjaCatalog.GetNightStep(c.Type) == state.CurrentNightStep));
+            var nextActor = state.Players
+                .Where(p =>
+                    p.IsAlive &&
+                    !p.HasActedThisNightStep &&
+                    p.Hand.Any(c => NinjaCatalog.GetNightStep(c.Type) == state.CurrentNightStep))
+                .OrderBy(p => p.Hand
+                    .Where(c => NinjaCatalog.GetNightStep(c.Type) == state.CurrentNightStep)
+                    .Min(c => c.Priority > 0 ? c.Priority : int.MaxValue))
+                .FirstOrDefault();
 
             if (nextActor is not null)
             {
@@ -680,29 +685,30 @@ public sealed class NinjaEngine
     private static List<NinjaCard> BuildNinjaDeck(NinjaGameState state, int playerCount)
     {
         var deck = new List<NinjaCard>();
-        void Add(NinjaCardType type, int count)
+        void Add(NinjaCardType type, int count, bool hasPriority = false)
         {
             for (var i = 0; i < count; i++)
             {
-                deck.Add(new NinjaCard($"n-{state.NextCardSeq++}", type));
+                deck.Add(new NinjaCard($"n-{state.NextCardSeq++}", type, hasPriority ? i + 1 : 0));
             }
         }
 
-        // Balanced 33-card deck (supports up to 11 players × 3 draft cards)
-        Add(NinjaCardType.Spy, 6);
-        Add(NinjaCardType.Mystic, 5);
-        Add(NinjaCardType.TricksterSwap, 3);
-        Add(NinjaCardType.TricksterReveal, 3);
-        Add(NinjaCardType.BlindAssassin, 6);
-        Add(NinjaCardType.Shinobi, 5);
+        // Balanced 33-card deck (supports up to 11 players × 3 draft cards) with authentic priority #1..#N
+        Add(NinjaCardType.Spy, 6, hasPriority: true);
+        Add(NinjaCardType.Mystic, 5, hasPriority: true);
+        Add(NinjaCardType.TricksterSwap, 3, hasPriority: true);
+        Add(NinjaCardType.TricksterReveal, 3, hasPriority: true);
+        Add(NinjaCardType.BlindAssassin, 6, hasPriority: true);
+        Add(NinjaCardType.Shinobi, 5, hasPriority: true);
         Add(NinjaCardType.MirrorMonk, 2);
         Add(NinjaCardType.Martyr, 2);
         Add(NinjaCardType.Mastermind, 2);
 
         // Ensure enough cards if needed
+        var extraPriority = 7;
         while (deck.Count < playerCount * 3)
         {
-            deck.Add(new NinjaCard($"n-{state.NextCardSeq++}", NinjaCardType.Spy));
+            deck.Add(new NinjaCard($"n-{state.NextCardSeq++}", NinjaCardType.Spy, extraPriority++));
         }
 
         return deck;

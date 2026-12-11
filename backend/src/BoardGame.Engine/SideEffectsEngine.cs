@@ -278,67 +278,69 @@ public static class SideEffectsEngine
                 if (untreatedSlots.Count == 0)
                     return SideEffectsActionResult.Fail($"{target.DisplayName} không có rối loạn chưa trị nào để kích hoạt.");
 
+                var chosenSlot = targetDisorder.HasValue
+                    ? untreatedSlots.FirstOrDefault(s => s.Disorder == targetDisorder.Value)
+                    : untreatedSlots[0];
+                if (chosenSlot is null)
+                    return SideEffectsActionResult.Fail($"{target.DisplayName} không có rối loạn chưa trị {GetDisorderName(targetDisorder!.Value)}.");
+
                 player.Hand.Remove(card);
                 state.DiscardPile.Add(card);
 
-                var effects = new List<string>();
-                foreach (var u in untreatedSlots)
+                string effectText = "không có tác dụng (hết bài/thuốc)";
+                switch (chosenSlot.Disorder)
                 {
-                    switch (u.Disorder)
+                    case DisorderKind.Psychosis:
                     {
-                        case DisorderKind.Psychosis:
+                        var treatedSlot = target.Psyche.FirstOrDefault(s => s.IsTreated);
+                        if (treatedSlot is not null)
                         {
-                            var treatedSlot = target.Psyche.FirstOrDefault(s => s.IsTreated);
-                            if (treatedSlot is not null)
-                            {
-                                state.DiscardPile.Add(treatedSlot.AttachedDrug!);
-                                treatedSlot.AttachedDrug = null;
-                                effects.Add($"gỡ thuốc {GetDisorderName(treatedSlot.Disorder)}");
-                            }
-                            break;
+                            state.DiscardPile.Add(treatedSlot.AttachedDrug!);
+                            treatedSlot.AttachedDrug = null;
+                            effectText = $"gỡ thuốc {GetDisorderName(treatedSlot.Disorder)}";
                         }
-                        case DisorderKind.SuicidalThoughts:
+                        break;
+                    }
+                    case DisorderKind.SuicidalThoughts:
+                    {
+                        var dropped = DiscardRandomFromHand(state, target, 2, rng);
+                        if (dropped > 0) effectText = $"bỏ {dropped} lá";
+                        break;
+                    }
+                    case DisorderKind.Impotence:
+                    {
+                        if (target.Hand.Count > 0)
                         {
-                            var dropped = DiscardRandomFromHand(state, target, 2, rng);
-                            if (dropped > 0) effects.Add($"bỏ {dropped} lá");
-                            break;
+                            var idx = rng.Next(target.Hand.Count);
+                            var stolen = target.Hand[idx];
+                            target.Hand.RemoveAt(idx);
+                            player.Hand.Add(stolen);
+                            effectText = $"mất 1 lá cho {player.DisplayName}";
                         }
-                        case DisorderKind.Impotence:
+                        break;
+                    }
+                    case DisorderKind.Gambling:
+                    {
+                        if (target.Hand.Count > 0)
                         {
-                            if (target.Hand.Count > 0)
-                            {
-                                var idx = rng.Next(target.Hand.Count);
-                                var stolen = target.Hand[idx];
-                                target.Hand.RemoveAt(idx);
-                                player.Hand.Add(stolen);
-                                effects.Add($"mất 1 lá cho {player.DisplayName}");
-                            }
-                            break;
+                            var idx = rng.Next(target.Hand.Count);
+                            var stolen = target.Hand[idx];
+                            target.Hand.RemoveAt(idx);
+                            player.Hand.Add(stolen);
+                            DrawCards(state, target, 1, rng);
+                            effectText = "bị trộm 1 lá & rút 1 lá";
                         }
-                        case DisorderKind.Gambling:
-                        {
-                            if (target.Hand.Count > 0)
-                            {
-                                var idx = rng.Next(target.Hand.Count);
-                                var stolen = target.Hand[idx];
-                                target.Hand.RemoveAt(idx);
-                                player.Hand.Add(stolen);
-                                DrawCards(state, target, 1, rng);
-                                effects.Add("bị trộm 1 lá & rút 1 lá");
-                            }
-                            break;
-                        }
-                        default:
-                        {
-                            var dropped = DiscardRandomFromHand(state, target, 1, rng);
-                            if (dropped > 0) effects.Add("bỏ 1 lá");
-                            break;
-                        }
+                        break;
+                    }
+                    default:
+                    {
+                        var dropped = DiscardRandomFromHand(state, target, 1, rng);
+                        if (dropped > 0) effectText = "bỏ 1 lá";
+                        break;
                     }
                 }
 
-                var summary = effects.Count > 0 ? string.Join(", ", effects) : "hết bài trên tay";
-                AppendLog(state, $"⚡ {player.DisplayName} đánh CƠN BỘC PHÁT lên {target.DisplayName} ({untreatedSlots.Count} rối loạn chưa trị): {summary}!");
+                AppendLog(state, $"⚡ {player.DisplayName} đánh CƠN BỘC PHÁT kích hoạt {GetDisorderName(chosenSlot.Disorder)} của {target.DisplayName}: {effectText}!");
                 break;
             }
 

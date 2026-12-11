@@ -37,7 +37,7 @@ public sealed class BangPendingResponse
     public string TargetPlayerId { get; set; } = string.Empty;
     public int RequiredMissedCount { get; set; } = 1;
     public int MissedPlayedSoFar { get; set; }
-    public bool BarrelChecked { get; set; }
+    public int BarrelChecksUsed { get; set; }
     public List<string> RemainingTargetPlayerIds { get; set; } = [];
     public string? DuelOtherPlayerId { get; set; }
 }

@@ -80,6 +80,11 @@ public sealed class BangHub : Hub
             Context.ConnectionId,
             (state, playerId) => _engine.DiscardCard(state, playerId, cardId));
 
+    public Task<HubActionResult> SidKetchumHeal(string cardId1, string cardId2) =>
+        _roomManager.ExecuteCommandAsync(
+            Context.ConnectionId,
+            (state, playerId) => _engine.SidKetchumHeal(state, playerId, cardId1, cardId2));
+
     public Task<HubActionResult> RestartGame() =>
         _roomManager.ExecuteCommandAsync(
             Context.ConnectionId,

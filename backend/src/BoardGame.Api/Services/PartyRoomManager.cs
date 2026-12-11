@@ -468,7 +468,7 @@ public sealed class PartyRoomManager
             {
                 "exploding-kittens" => await _ekManager.CreateFromPartyAsync(seeds, session.EnabledExpansions, ct),
                 "bang" => await _bangManager.CreateFromPartyAsync(seeds, session.EnabledExpansions, ct),
-                "uno" => await _unoManager.CreateFromPartyAsync(seeds, ct),
+                "uno" => await _unoManager.CreateFromPartyAsync(seeds, session.EnabledExpansions, ct),
                 "ninja" => await _ninjaManager.CreateFromPartyAsync(seeds, ct),
                 "nana" => await _nanaManager.CreateFromPartyAsync(seeds, ct),
                 "avalon" => await _avalonManager.CreateFromPartyAsync(seeds, session.EnabledExpansions, ct),

@@ -78,6 +78,7 @@ public static class GameStateProjector
             players,
             myHand,
             state.DrawPile.Count,
+            state.ImplodingKittenFaceUp && state.DrawPile.Count > 0 && state.DrawPile[0].Type == CardType.ImplodingKitten,
             topDiscard,
             state.DiscardPile.Count,
             selectableDiscardCards,

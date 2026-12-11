@@ -40,9 +40,10 @@ public static class BangBot
 
                 if (pr.Kind is BangResponseKind.BangAttack or BangResponseKind.GatlingAttack)
                 {
-                    if (!pr.BarrelChecked &&
-                        (bot.Character == BangCharacterId.Jourdonnais ||
-                         bot.Equipment.Any(e => e.Type == BangCardType.Barrel)))
+                    var maxBarrelChecks =
+                        (bot.Character == BangCharacterId.Jourdonnais ? 1 : 0) +
+                        (bot.Equipment.Any(e => e.Type == BangCardType.Barrel) ? 1 : 0);
+                    if (pr.BarrelChecksUsed < maxBarrelChecks)
                     {
                         return engine.RespondUseBarrel(state, bot.PlayerId);
                     }

@@ -160,7 +160,10 @@ public sealed class UnoEngine
         return EngineResult.Ok();
     }
 
-    public EngineResult StartGame(UnoGameState state, string requesterPlayerId)
+    public EngineResult StartGame(
+        UnoGameState state,
+        string requesterPlayerId,
+        IReadOnlyCollection<string>? enabledExpansions = null)
     {
         if (state.Phase != UnoPhase.WaitingForPlayers)
         {
@@ -178,20 +181,35 @@ public sealed class UnoEngine
             return EngineResult.Fail($"Cần ít nhất {MinPlayers} người chơi để bắt đầu UNO!.");
         }
 
+        if (enabledExpansions is not null)
+        {
+            state.EnabledExpansions = new HashSet<string>(enabledExpansions, StringComparer.OrdinalIgnoreCase);
+        }
+
         state.DrawPile.Clear();
         state.DiscardPile.Clear();
         state.WinnerPlayerId = null;
         state.Direction = 1;
         state.PendingDrawCount = 0;
+        state.PendingDrawMinTier = 0;
         state.HasDrawnThisTurn = false;
         state.CurrentTurnPlayerIndex = 0;
 
         state.DrawPile.AddRange(BuildStandardDeck(state));
+        if (state.NoMercyEnabled)
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                state.DrawPile.Add(new UnoCard($"u-{state.NextCardSeq++}", UnoColor.Wild, UnoCardValue.WildDrawSix));
+                state.DrawPile.Add(new UnoCard($"u-{state.NextCardSeq++}", UnoColor.Wild, UnoCardValue.WildDrawTen));
+            }
+        }
         ShuffleList(state.DrawPile);
 
         foreach (var p in state.Players)
         {
             p.Hand.Clear();
+            p.IsEliminated = false;
             p.HasCalledUno = false;
             DrawCardsToPlayer(state, p, InitialHandSize);
         }
@@ -217,14 +235,29 @@ public sealed class UnoEngine
         return EngineResult.Ok();
     }
 
+    public static int GetDrawPenaltyTier(UnoCardValue value) => value switch
+    {
+        UnoCardValue.DrawTwo => 2,
+        UnoCardValue.WildDrawFour => 4,
+        UnoCardValue.WildDrawSix => 6,
+        UnoCardValue.WildDrawTen => 10,
+        _ => 0
+    };
+
     public static bool CanPlayCard(UnoGameState state, UnoCard card)
     {
         if (state.Phase != UnoPhase.Playing || state.DiscardPile.Count == 0) return false;
 
-        // If +2 stack is active, player may only stack another +2
+        // If draw stack is active:
+        // Core: +2 stacks on +2, +4 stacks on +4.
+        // No Mercy: any draw card >= current penalty tier stacks (+2 <= +4 <= +6 <= +10).
         if (state.PendingDrawCount > 0)
         {
-            return card.Value == UnoCardValue.DrawTwo;
+            var cardTier = GetDrawPenaltyTier(card.Value);
+            if (cardTier == 0) return false;
+            return state.NoMercyEnabled
+                ? cardTier >= state.PendingDrawMinTier
+                : cardTier == state.PendingDrawMinTier;
         }
 
         if (card.Color == UnoColor.Wild) return true;
@@ -325,22 +358,80 @@ public sealed class UnoEngine
 
             case UnoCardValue.DrawTwo:
                 state.PendingDrawCount += 2;
+                state.PendingDrawMinTier = 2;
                 AppendEvent(state, "DRAW_TWO_PLAYED", $"{player.DisplayName} đánh +2! Tổng phạt cộng dồn: +{state.PendingDrawCount} lá.", playerId);
                 break;
 
             case UnoCardValue.WildDrawFour:
-                // Next player immediately draws 4 and is skipped
-                var victimIdx = GetNextPlayerIndex(state, 1);
-                var victim = state.Players[victimIdx];
-                DrawCardsToPlayer(state, victim, 4);
-                victim.HasCalledUno = false;
-                stepAdvance = 2;
+                state.PendingDrawCount += 4;
+                state.PendingDrawMinTier = 4;
                 AppendEvent(
                     state,
                     "WILD_FOUR_PLAYED",
-                    $"{player.DisplayName} đánh {cardLabel}! {victim.DisplayName} phải rút 4 lá và mất lượt!",
+                    $"{player.DisplayName} đánh {cardLabel}! Tổng phạt cộng dồn: +{state.PendingDrawCount} lá (có thể chồng +4)!",
                     playerId);
                 break;
+
+            case UnoCardValue.WildDrawSix:
+                state.PendingDrawCount += 6;
+                state.PendingDrawMinTier = 6;
+                AppendEvent(
+                    state,
+                    "WILD_SIX_PLAYED",
+                    $"🔥 {player.DisplayName} đánh {cardLabel}! Tổng phạt cộng dồn: +{state.PendingDrawCount} lá!",
+                    playerId);
+                break;
+
+            case UnoCardValue.WildDrawTen:
+                state.PendingDrawCount += 10;
+                state.PendingDrawMinTier = 10;
+                AppendEvent(
+                    state,
+                    "WILD_TEN_PLAYED",
+                    $"💀 {player.DisplayName} đánh {cardLabel}! Tổng phạt cộng dồn: +{state.PendingDrawCount} lá!",
+                    playerId);
+                break;
+
+            case UnoCardValue.Zero when state.NoMercyEnabled:
+            {
+                var alive = state.Players.Where(p => !p.IsEliminated).ToList();
+                if (alive.Count >= 2)
+                {
+                    var hands = alive.Select(p => p.Hand).ToList();
+                    for (var i = 0; i < alive.Count; i++)
+                    {
+                        var fromIdx = (i - state.Direction + alive.Count) % alive.Count;
+                        alive[i].Hand = hands[fromIdx];
+                        alive[i].HasCalledUno = alive[i].Hand.Count == 1;
+                    }
+                    AppendEvent(state, "NO_MERCY_ZERO", $"🔄 Luật 0 (No Mercy): {player.DisplayName} đánh số 0 — Cả bàn xoay chuyền toàn bộ tay bài!", playerId);
+                }
+                else
+                {
+                    AppendEvent(state, "CARD_PLAYED", $"{player.DisplayName} đánh {cardLabel}.", playerId);
+                }
+                break;
+            }
+
+            case UnoCardValue.Seven when state.NoMercyEnabled:
+            {
+                var bestTarget = state.Players
+                    .Where(p => !p.IsEliminated && p.PlayerId != player.PlayerId)
+                    .OrderBy(p => p.Hand.Count)
+                    .FirstOrDefault();
+                if (bestTarget is not null)
+                {
+                    (player.Hand, bestTarget.Hand) = (bestTarget.Hand, player.Hand);
+                    player.HasCalledUno = player.Hand.Count == 1;
+                    bestTarget.HasCalledUno = bestTarget.Hand.Count == 1;
+                    AppendEvent(state, "NO_MERCY_SEVEN", $"🔀 Luật 7 (No Mercy): {player.DisplayName} đổi toàn bộ tay bài với {bestTarget.DisplayName}!", playerId);
+                }
+                else
+                {
+                    AppendEvent(state, "CARD_PLAYED", $"{player.DisplayName} đánh {cardLabel}.", playerId);
+                }
+                break;
+            }
 
             default:
                 AppendEvent(state, "CARD_PLAYED", $"{player.DisplayName} đánh {cardLabel}.", playerId);
@@ -365,21 +456,26 @@ public sealed class UnoEngine
             return EngineResult.Fail("Chưa tới lượt rút bài của bạn.");
         }
 
-        // If under +2 stack penalty, draw all accumulated cards and end turn
+        // If under draw stack penalty, draw all accumulated cards and end turn
         if (state.PendingDrawCount > 0)
         {
             var penalty = state.PendingDrawCount;
             state.PendingDrawCount = 0;
+            state.PendingDrawMinTier = 0;
             DrawCardsToPlayer(state, player, penalty);
             player.HasCalledUno = false;
             state.HasDrawnThisTurn = false;
-            state.CurrentTurnPlayerIndex = GetNextPlayerIndex(state, 1);
 
             AppendEvent(
                 state,
                 "PENALTY_DRAWN",
                 $"{player.DisplayName} rút {penalty} lá bài phạt và qua lượt.",
                 playerId);
+
+            if (!CheckNoMercyElimination(state, player))
+            {
+                state.CurrentTurnPlayerIndex = GetNextPlayerIndex(state, 1);
+            }
             BumpVersion(state);
             return EngineResult.Ok();
         }
@@ -598,11 +694,52 @@ public sealed class UnoEngine
         return state.Players[state.CurrentTurnPlayerIndex];
     }
 
+    private bool CheckNoMercyElimination(UnoGameState state, UnoPlayerState player)
+    {
+        if (!state.NoMercyEnabled || player.IsEliminated || player.Hand.Count < 25)
+            return false;
+
+        player.IsEliminated = true;
+        state.DrawPile.AddRange(player.Hand);
+        player.Hand.Clear();
+        ShuffleList(state.DrawPile);
+        AppendEvent(
+            state,
+            "MERCY_ELIMINATED",
+            $"💀 MERCY RULE! {player.DisplayName} cầm từ 25 lá trở lên và bị LOẠI khỏi ván!",
+            player.PlayerId);
+
+        var survivors = state.Players.Where(p => !p.IsEliminated).ToList();
+        if (survivors.Count == 1)
+        {
+            state.WinnerPlayerId = survivors[0].PlayerId;
+            state.Phase = UnoPhase.GameOver;
+            AppendEvent(
+                state,
+                "GAME_OVER",
+                $"🏆 {survivors[0].DisplayName} là người sống sót cuối cùng và CHIẾN THẮNG UNO No Mercy!",
+                survivors[0].PlayerId);
+            return true;
+        }
+
+        state.CurrentTurnPlayerIndex = GetNextPlayerIndex(state, 1);
+        return true;
+    }
+
     private static int GetNextPlayerIndex(UnoGameState state, int steps)
     {
         var n = state.Players.Count;
-        var offset = (steps * state.Direction) % n;
-        return (state.CurrentTurnPlayerIndex + offset + n) % n;
+        var idx = state.CurrentTurnPlayerIndex;
+        var remaining = steps;
+        for (var guard = 0; guard < n * 4 && remaining > 0; guard++)
+        {
+            idx = (idx + state.Direction + n) % n;
+            if (!state.Players[idx].IsEliminated)
+            {
+                remaining--;
+            }
+        }
+        return idx;
     }
 
     private void ShuffleList<T>(List<T> list)

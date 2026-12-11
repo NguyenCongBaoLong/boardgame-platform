@@ -19,7 +19,9 @@ export type UnoCardValue =
   | 'Reverse'
   | 'DrawTwo'
   | 'Wild'
-  | 'WildDrawFour';
+  | 'WildDrawFour'
+  | 'WildDrawSix'
+  | 'WildDrawTen';
 
 export interface UnoCard {
   id: string;
@@ -82,4 +84,6 @@ export const UNO_VALUE_DISPLAY: Record<UnoCardValue, { symbol: string; title: st
   DrawTwo: { symbol: '+2', title: 'Cộng 2 (+2)' },
   Wild: { symbol: '🎨', title: 'Đổi màu (Wild)' },
   WildDrawFour: { symbol: '+4', title: 'Đổi màu +4' },
+  WildDrawSix: { symbol: '+6', title: 'No Mercy +6' },
+  WildDrawTen: { symbol: '+10', title: 'No Mercy +10' },
 };

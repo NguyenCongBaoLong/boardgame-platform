@@ -619,6 +619,9 @@ export function App() {
           onDiscardCard={async (cardId) =>
             handleHubResult(await bangHubRef.current!.discardCard(cardId))
           }
+          onSidKetchumHeal={async (c1, c2) =>
+            handleHubResult(await bangHubRef.current!.sidKetchumHeal(c1, c2))
+          }
           onRestartGame={async () => handleHubResult(await bangHubRef.current!.restartGame())}
           onLeaveRoom={handleLeaveParty}
         />

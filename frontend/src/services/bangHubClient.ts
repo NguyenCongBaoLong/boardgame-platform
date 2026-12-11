@@ -124,6 +124,10 @@ export class BangHubClient {
     return this.invokeAction('DiscardCard', cardId);
   }
 
+  sidKetchumHeal(cardId1: string, cardId2: string): Promise<HubActionResult> {
+    return this.invokeAction('SidKetchumHeal', cardId1, cardId2);
+  }
+
   restartGame(): Promise<HubActionResult> {
     return this.invokeAction('RestartGame');
   }

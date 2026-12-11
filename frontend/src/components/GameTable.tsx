@@ -622,9 +622,13 @@ export function GameTable({
               <div className="ek-draw-stack-bg" />
               <div className="ek-draw-card-back">
                 <div className="ek-paw-emblem" aria-hidden="true">
-                  🐾
+                  {state.isTopCardFaceUpImplodingKitten ? '☢️' : '🐾'}
                 </div>
-                <span className="ek-deck-pill">{state.drawPileCount} lá</span>
+                <span className="ek-deck-pill">
+                  {state.isTopCardFaceUpImplodingKitten
+                    ? `☢️ NỔ NGỬA! (${state.drawPileCount})`
+                    : `${state.drawPileCount} lá`}
+                </span>
               </div>
               {isMyTurn && <span className="ek-draw-cta">RÚT BÀI</span>}
             </button>

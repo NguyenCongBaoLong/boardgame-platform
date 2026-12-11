@@ -420,7 +420,7 @@ public sealed class BangEngine
                     TargetPlayerId = target.PlayerId,
                     RequiredMissedCount = requiredMissed,
                     MissedPlayedSoFar = 0,
-                    BarrelChecked = false
+                    BarrelChecksUsed = 0
                 };
                 state.Phase = BangPhase.PendingResponse;
 
@@ -541,7 +541,7 @@ public sealed class BangEngine
                     TargetPlayerId = targets[0],
                     RequiredMissedCount = 1,
                     MissedPlayedSoFar = 0,
-                    BarrelChecked = false,
+                    BarrelChecksUsed = 0,
                     RemainingTargetPlayerIds = targets.Skip(1).ToList()
                 };
                 state.Phase = BangPhase.PendingResponse;
@@ -841,21 +841,21 @@ public sealed class BangEngine
             return EngineResult.Fail("Barrel chỉ dùng được khi bị bắn BANG! hoặc Gatling.");
         }
 
-        if (pr.BarrelChecked)
-        {
-            return EngineResult.Fail("Bạn đã rút kiểm tra Barrel cho phát bắn này rồi.");
-        }
-
         var target = state.Players.First(p => p.PlayerId == playerId);
-        var hasBarrelOrJourdonnais =
-            target.Character == BangCharacterId.Jourdonnais ||
-            target.Equipment.Any(e => e.Type == BangCardType.Barrel);
-        if (!hasBarrelOrJourdonnais)
+        var maxBarrelChecks =
+            (target.Character == BangCharacterId.Jourdonnais ? 1 : 0) +
+            (target.Equipment.Any(e => e.Type == BangCardType.Barrel) ? 1 : 0);
+        if (maxBarrelChecks == 0)
         {
             return EngineResult.Fail("Bạn không có trang bị Barrel.");
         }
 
-        pr.BarrelChecked = true;
+        if (pr.BarrelChecksUsed >= maxBarrelChecks)
+        {
+            return EngineResult.Fail("Bạn đã dùng hết lượt rút kiểm tra Barrel cho phát bắn này.");
+        }
+
+        pr.BarrelChecksUsed++;
         var drawCheck = DrawCheckCard(state, target, c => c.Suit == BangSuit.Hearts);
         if (drawCheck is not null)
         {
@@ -883,6 +883,53 @@ public sealed class BangEngine
             }
         }
 
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    public EngineResult SidKetchumHeal(BangGameState state, string playerId, string cardId1, string cardId2)
+    {
+        if (state.Phase != BangPhase.TurnPlay)
+        {
+            return EngineResult.Fail("Chỉ có thể dùng kỹ năng Sid Ketchum trong lượt đánh bài của bạn.");
+        }
+
+        var actor = GetCurrentPlayer(state);
+        if (actor is null || actor.PlayerId != playerId || !actor.IsAlive)
+        {
+            return EngineResult.Fail("Chưa tới lượt của bạn.");
+        }
+
+        if (actor.Character != BangCharacterId.SidKetchum)
+        {
+            return EngineResult.Fail("Chỉ nhân vật Sid Ketchum mới có kỹ năng bỏ 2 lá hồi +1 HP.");
+        }
+
+        if (actor.Hp >= actor.MaxHp)
+        {
+            return EngineResult.Fail("Máu của bạn đã đầy.");
+        }
+
+        if (string.Equals(cardId1, cardId2, StringComparison.Ordinal))
+        {
+            return EngineResult.Fail("Phải chọn 2 lá bài khác nhau.");
+        }
+
+        var c1 = actor.Hand.FirstOrDefault(c => c.Id == cardId1);
+        var c2 = actor.Hand.FirstOrDefault(c => c.Id == cardId2);
+        if (c1 is null || c2 is null)
+        {
+            return EngineResult.Fail("Không tìm thấy đủ 2 lá bài đã chọn trên tay bạn.");
+        }
+
+        RemoveCardFromHandAndDiscard(state, actor, c1);
+        RemoveCardFromHandAndDiscard(state, actor, c2);
+        actor.Hp = Math.Min(actor.MaxHp, actor.Hp + 1);
+        AppendEvent(
+            state,
+            "SID_KETCHUM_HEAL",
+            $"🩹 {actor.DisplayName} (Sid Ketchum) bỏ 2 lá bài để hồi +1 HP ({actor.Hp}/{actor.MaxHp})!",
+            playerId);
         BumpVersion(state);
         return EngineResult.Ok();
     }
@@ -1323,7 +1370,7 @@ public sealed class BangEngine
             {
                 pr.TargetPlayerId = nextPlayer.PlayerId;
                 pr.MissedPlayedSoFar = 0;
-                pr.BarrelChecked = false;
+                pr.BarrelChecksUsed = 0;
                 state.Phase = BangPhase.PendingResponse;
                 return;
             }

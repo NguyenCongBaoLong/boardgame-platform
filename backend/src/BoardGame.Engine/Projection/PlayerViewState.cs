@@ -35,6 +35,7 @@ public sealed record PlayerViewState(
     IReadOnlyList<PlayerPublicView> Players,
     IReadOnlyList<Card> MyHand,
     int DrawPileCount,
+    bool IsTopCardFaceUpImplodingKitten,
     Card? TopDiscardCard,
     int DiscardPileCount,
     IReadOnlyList<Card>? SelectableDiscardCards,

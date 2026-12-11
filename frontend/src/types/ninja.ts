@@ -32,6 +32,7 @@ export interface HouseCard {
 export interface NinjaCard {
   id: string;
   type: NinjaCardType;
+  priority?: number;
 }
 
 export interface NinjaIntelEntry {

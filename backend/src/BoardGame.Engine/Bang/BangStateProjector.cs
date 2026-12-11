@@ -65,13 +65,14 @@ public static class BangStateProjector
         if (state.PendingResponse is { } pr)
         {
             var target = state.Players.FirstOrDefault(p => p.PlayerId == pr.TargetPlayerId);
+            var maxBarrelChecks = target is null
+                ? 0
+                : (target.Character == BangCharacterId.Jourdonnais ? 1 : 0) +
+                  (target.Equipment.Any(e => e.Type == BangCardType.Barrel) ? 1 : 0);
             var canUseBarrel =
                 pr.TargetPlayerId == viewerPlayerId &&
-                !pr.BarrelChecked &&
-                pr.Kind is BangResponseKind.BangAttack or BangResponseKind.GatlingAttack &&
-                target is not null &&
-                (target.Character == BangCharacterId.Jourdonnais ||
-                 target.Equipment.Any(e => e.Type == BangCardType.Barrel));
+                pr.BarrelChecksUsed < maxBarrelChecks &&
+                pr.Kind is BangResponseKind.BangAttack or BangResponseKind.GatlingAttack;
 
             pendingView = new BangPendingResponseView(
                 pr.Kind.ToString(),

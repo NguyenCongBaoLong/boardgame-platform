@@ -90,8 +90,13 @@ public class UnoEngineTests
         Assert.True(engine.PlayCard(state, "p1", w4.Id, UnoColor.Green).Success);
 
         Assert.Equal(UnoColor.Green, state.ActiveColor);
+        Assert.Equal(4, state.PendingDrawCount);
+        Assert.Equal(1, state.CurrentTurnPlayerIndex); // P2 can stack +4 or draw 4
+
+        Assert.True(engine.DrawCard(state, "p2").Success);
         Assert.Equal(p2Before + 4, state.Players[1].Hand.Count);
-        Assert.Equal(2, state.CurrentTurnPlayerIndex); // P2 skipped -> P3's turn
+        Assert.Equal(0, state.PendingDrawCount);
+        Assert.Equal(2, state.CurrentTurnPlayerIndex); // P2 drew 4 & skipped -> P3's turn
     }
 
     [Fact]

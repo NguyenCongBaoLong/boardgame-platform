@@ -32,7 +32,10 @@ public enum UnoCardValue
     Reverse,
     DrawTwo,
     Wild,
-    WildDrawFour
+    WildDrawFour,
+    // UNO No Mercy Expansion
+    WildDrawSix,
+    WildDrawTen
 }
 
 public sealed record UnoCard(string Id, UnoColor Color, UnoCardValue Value);
@@ -66,6 +69,8 @@ public static class UnoCatalog
         UnoCardValue.DrawTwo => "+2",
         UnoCardValue.Wild => "Đổi màu",
         UnoCardValue.WildDrawFour => "+4",
+        UnoCardValue.WildDrawSix => "+6",
+        UnoCardValue.WildDrawTen => "+10",
         _ => value.ToString()
     };
 }

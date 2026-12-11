@@ -123,16 +123,13 @@ export function SideEffectsTable({
       }
     } else if (selectedCard.kind === 'Episode') {
       for (const opp of opponents) {
-        const untreated = opp.psyche.filter((s) => !s.isTreated);
-        if (untreated.length > 0) {
-          const preview = untreated
-            .map((u) => `${DISORDER_META[u.disorder].icon}${DISORDER_META[u.disorder].name}: ${DISORDER_META[u.disorder].episodeEffect}`)
-            .join(' | ');
+        for (const u of opp.psyche.filter((s) => !s.isTreated)) {
+          const meta = DISORDER_META[u.disorder];
           options.push({
-            label: `⚡ Kích hoạt Cơn bộc phát lên ${opp.displayName}`,
-            sub: preview,
+            label: `⚡ Kích hoạt ${meta.icon} ${meta.name} của ${opp.displayName}`,
+            sub: meta.episodeEffect,
             targetPlayerId: opp.id,
-            targetDisorder: null,
+            targetDisorder: u.disorder,
           });
         }
       }

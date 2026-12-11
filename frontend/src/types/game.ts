@@ -79,6 +79,7 @@ export interface PlayerViewState {
   players: PlayerPublicView[];
   myHand: Card[];
   drawPileCount: number;
+  isTopCardFaceUpImplodingKitten?: boolean;
   topDiscardCard: Card | null;
   discardPileCount: number;
   selectableDiscardCards: Card[] | null;

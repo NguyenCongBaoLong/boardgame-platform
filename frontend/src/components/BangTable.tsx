@@ -26,6 +26,7 @@ interface BangTableProps {
   onPickGeneralStoreCard: (cardId: string) => Promise<void>;
   onEndTurn: () => Promise<void>;
   onDiscardCard: (cardId: string) => Promise<void>;
+  onSidKetchumHeal: (cardId1: string, cardId2: string) => Promise<void>;
   onRestartGame: () => Promise<void>;
   onLeaveRoom: () => Promise<void>;
 }
@@ -42,10 +43,13 @@ export function BangTable({
   onPickGeneralStoreCard,
   onEndTurn,
   onDiscardCard,
+  onSidKetchumHeal,
   onRestartGame,
   onLeaveRoom,
 }: BangTableProps) {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [sidHealOpen, setSidHealOpen] = useState(false);
+  const [sidHealIds, setSidHealIds] = useState<string[]>([]);
   const [targetingCard, setTargetingCard] = useState<BangCard | null>(null);
   const [zoomedCard, setZoomedCard] = useState<BangCard | null>(null);
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
@@ -617,6 +621,21 @@ export function BangTable({
                     ⚡ Đánh lá này
                   </button>
                 )}
+                {me?.characterId === 'SidKetchum' &&
+                  me.hp < me.maxHp &&
+                  orderedHand.length >= 2 && (
+                    <button
+                      type="button"
+                      className="ek-pass-btn"
+                      disabled={busy}
+                      onClick={() => {
+                        setSidHealIds([]);
+                        setSidHealOpen(true);
+                      }}
+                    >
+                      🩹 Đổi 2 lá → +1 HP
+                    </button>
+                  )}
                 <button
                   type="button"
                   className="ek-pass-btn"
@@ -724,6 +743,59 @@ export function BangTable({
                 </p>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Sid Ketchum Discard 2 Cards -> +1 HP */}
+      {sidHealOpen && isMyPlayTurn && me?.characterId === 'SidKetchum' && (
+        <div className="ek-modal-backdrop" onClick={() => setSidHealOpen(false)}>
+          <div
+            className="ek-modal-box ek-modal-wide"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ek-modal-header">
+              <h2>🩹 Sid Ketchum: Chọn 2 lá bỏ để hồi +1 HP</h2>
+              <button type="button" className="ek-pass-btn" onClick={() => setSidHealOpen(false)}>
+                Hủy
+              </button>
+            </div>
+            <p>Đã chọn {sidHealIds.length}/2 lá bài:</p>
+            <div className="ek-favor-cards-grid">
+              {orderedHand.map((card) => {
+                const picked = sidHealIds.includes(card.id);
+                return (
+                  <BangCardView
+                    key={card.id}
+                    card={card}
+                    selected={picked}
+                    onClick={() => {
+                      setSidHealIds((prev) => {
+                        if (prev.includes(card.id)) return prev.filter((id) => id !== card.id);
+                        if (prev.length >= 2) return [prev[1], card.id];
+                        return [...prev, card.id];
+                      });
+                    }}
+                  />
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className="ek-play-cta"
+              disabled={busy || sidHealIds.length !== 2}
+              onClick={() => {
+                if (sidHealIds.length !== 2) return;
+                const [c1, c2] = sidHealIds;
+                setSidHealOpen(false);
+                setSidHealIds([]);
+                void runAction(() => onSidKetchumHeal(c1, c2));
+              }}
+            >
+              ✅ Xác nhận bỏ 2 lá (+1 HP)
+            </button>
           </div>
         </div>
       )}

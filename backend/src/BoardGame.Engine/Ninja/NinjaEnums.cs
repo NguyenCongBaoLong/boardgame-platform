@@ -42,7 +42,7 @@ public enum NinjaCardType
 
 public sealed record HouseCard(NinjaHouse House, int Rank);
 
-public sealed record NinjaCard(string Id, NinjaCardType Type);
+public sealed record NinjaCard(string Id, NinjaCardType Type, int Priority = 0);
 
 public static class NinjaCatalog
 {
