@@ -8,7 +8,10 @@ export type DisorderKind =
   | 'Impotence'
   | 'Gambling'
   | 'Anxiety'
-  | 'Depression';
+  | 'Depression'
+  | 'Insomnia'
+  | 'Paranoia'
+  | 'Obsession';
 
 export type SideEffectsCardKind =
   | 'Disorder'
@@ -16,7 +19,9 @@ export type SideEffectsCardKind =
   | 'Therapy'
   | 'Episode'
   | 'Misdiagnosis'
-  | 'HighTolerance';
+  | 'HighTolerance'
+  | 'SecondOpinion'
+  | 'Overdose';
 
 export interface SideEffectsTradeOfferDto {
   id: string;
@@ -130,13 +135,33 @@ export const DISORDER_META: Record<
     colorClass: 'dis-depression',
     episodeEffect: 'Bỏ 1 lá trên tay',
   },
+  Insomnia: {
+    name: 'Mất ngủ',
+    icon: '🌙',
+    colorClass: 'dis-anxiety',
+    episodeEffect: 'Bỏ 1 lá & người đánh rút thêm 1 lá',
+  },
+  Paranoia: {
+    name: 'Hoang tưởng',
+    icon: '👁️',
+    colorClass: 'dis-psychosis',
+    episodeEffect: 'Gỡ 1 lá thuốc đang gắn (hoặc bỏ 1 lá)',
+  },
+  Obsession: {
+    name: 'Ám ảnh',
+    icon: '🧩',
+    colorClass: 'dis-gambling',
+    episodeEffect: 'Bị trộm 1 lá bài trên tay',
+  },
 };
 
 export const ACTION_DESC: Record<SideEffectsCardKind, string> = {
   Disorder: 'Gán lên đối thủ đang có thuốc gây tác dụng phụ trùng rối loạn này!',
   Drug: 'Uống để trị đúng rối loạn tương ứng — nhưng để lộ Tác dụng phụ cho đối thủ tấn công!',
   Therapy: 'Chữa dứt điểm & xoá sạch 1 rối loạn bất kỳ (duy nhất trị được Chứng biếng ăn!).',
-  Episode: 'Kích hoạt hiệu ứng phạt của TẤT CẢ các Rối loạn chưa trị trên bảng tâm lý của 1 đối thủ!',
+  Episode: 'Chọn kích hoạt hiệu ứng phạt của 1 Rối loạn chưa trị trên bảng tâm lý của đối thủ!',
   Misdiagnosis: 'Hoán đổi 1 rối loạn chưa trị của bạn với 1 rối loạn chưa trị của đối thủ!',
   HighTolerance: 'Gỡ bỏ 1 lá Thuốc đang gắn trên đối thủ do bị nhờn thuốc!',
+  SecondOpinion: '[Booster Shot] Rút ngay 3 lá bài mới từ bộ bài rút!',
+  Overdose: '[Booster Shot] Gỡ 1 lá Thuốc đang gắn trên đối thủ & ép họ bỏ thêm 1 lá trên tay!',
 };

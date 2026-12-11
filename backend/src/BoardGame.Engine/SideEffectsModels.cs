@@ -27,7 +27,11 @@ public enum DisorderKind
     Impotence,        // Yếu sinh lý (5)
     Gambling,         // Nghiện cờ bạc (5)
     Anxiety,          // Lo âu (5)
-    Depression        // Trầm cảm (5)
+    Depression,       // Trầm cảm (5)
+    // Booster Shot Expansion Disorders
+    Insomnia,         // Mất ngủ (4)
+    Paranoia,         // Hoang tưởng (4)
+    Obsession         // Ám ảnh cưỡng chế (4)
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -38,7 +42,10 @@ public enum SideEffectsCardKind
     Therapy,       // Liệu pháp (5)
     Episode,       // Cơn bộc phát / Tập phim (10)
     Misdiagnosis,  // Chẩn đoán sai (3)
-    HighTolerance  // Kháng thuốc cao (3)
+    HighTolerance, // Kháng thuốc cao (3)
+    // Booster Shot Expansion Actions
+    SecondOpinion, // Ý kiến thứ hai: rút ngay 3 lá (3)
+    Overdose       // Quá liều: gỡ 1 thuốc & ép đối thủ bỏ 1 lá (3)
 }
 
 public sealed class SideEffectsTradeOffer
@@ -107,6 +114,8 @@ public sealed class SideEffectsRoomState
     public List<SideEffectsCard> DrawPile { get; set; } = [];
     public List<SideEffectsCard> DiscardPile { get; set; } = [];
     public List<SideEffectsTradeOffer> PendingTrades { get; set; } = [];
+    public HashSet<string> EnabledExpansions { get; set; } = [];
+    public bool BoosterShotEnabled => EnabledExpansions.Contains("se-booster");
 
     public string? WinnerPlayerId { get; set; }
     public string? WinSummary { get; set; }

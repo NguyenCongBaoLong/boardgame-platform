@@ -474,7 +474,7 @@ public sealed class PartyRoomManager
                 "avalon" => await _avalonManager.CreateFromPartyAsync(seeds, session.EnabledExpansions, ct),
                 "splendor" => await _splendorManager.CreateFromPartyAsync(seeds, session.EnabledExpansions, ct),
                 "skull" => await _skullManager.CreateFromPartyAsync(seeds, ct),
-                "side-effects" => await _sideEffectsManager.CreateFromPartyAsync(seeds, ct),
+                "side-effects" => await _sideEffectsManager.CreateFromPartyAsync(seeds, session.EnabledExpansions, ct),
                 "werewolf" => await _werewolfManager.CreateFromPartyAsync(
                     seeds,
                     session.WerewolfRoles.Count > 0 ? session.WerewolfRoles : null,

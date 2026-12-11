@@ -579,6 +579,60 @@ public class ExpansionTests
             state.Players.SelectMany(p => p.DraftPack).Where(c => NinjaCatalog.GetNightStep(c.Type) is not null),
             c => Assert.True(c.Priority > 0));
     }
+
+    [Fact]
+    public void SideEffects_BoosterShotExpansion_Injects36Cards_AndHandlesUniversalDrugSecondOpinionOverdose()
+    {
+        var rng = new Random(88);
+        var state = SideEffectsEngine.CreateRoom("SEBS1", "p1", "Alice");
+        SideEffectsEngine.AddPlayer(state, "p2", "Bob");
+        Assert.True(SideEffectsEngine.StartGame(state, "p1", rng, ["se-booster"]).IsOk);
+        Assert.True(state.BoosterShotEnabled);
+
+        // Total deck = 95 base + 36 Booster Shot = 131 cards distributed across DrawPile, hands, and psyches
+        var totalCards = state.DrawPile.Count
+            + state.Players.Sum(p => p.Hand.Count + p.Psyche.Count);
+        Assert.Equal(131, totalCards);
+
+        var p1 = state.Players[0];
+        var p2 = state.Players[1];
+
+        // 1. SecondOpinion draws 3 cards
+        var handBefore = p1.Hand.Count;
+        var secondOpinion = new SideEffectsCard("bs-opn", SideEffectsCardKind.SecondOpinion, "Ý kiến thứ hai", null, [], false, []);
+        p1.Hand.Add(secondOpinion);
+        Assert.True(SideEffectsEngine.PlayCard(state, "p1", secondOpinion.Id, null, null, rng).IsOk);
+        Assert.Equal(handBefore + 3, p1.Hand.Count);
+
+        // 2. Universal Booster Shot Drug treats even Anorexia!
+        p1.Psyche = [new PsycheSlot { DisorderCardId = "anx-1", Disorder = DisorderKind.Anorexia, AttachedDrug = null }];
+        var universalShot = new SideEffectsCard("bs-uni", SideEffectsCardKind.Drug, "Mũi Tiêm Tăng Cường", null, [], true, [DisorderKind.Insomnia, DisorderKind.Paranoia]);
+        p1.Hand.Add(universalShot);
+        // Reset plays remaining so we can test Overdose next
+        state.PlaysRemaining = 2;
+        Assert.True(SideEffectsEngine.PlayCard(state, "p1", universalShot.Id, null, DisorderKind.Anorexia, rng).IsOk);
+        Assert.True(p1.Psyche[0].IsTreated);
+        Assert.Contains(DisorderKind.Insomnia, p1.ExposedSideEffects);
+
+        // 3. Overdose removes a drug on opponent & discards 1 card
+        p2.Psyche =
+        [
+            new PsycheSlot
+            {
+                DisorderCardId = "ins-1",
+                Disorder = DisorderKind.Insomnia,
+                AttachedDrug = new SideEffectsCard("d-ins", SideEffectsCardKind.Drug, "Thuốc trị Mất ngủ", null, [DisorderKind.Insomnia], false, [DisorderKind.Anxiety])
+            }
+        ];
+        var p2HandBefore = p2.Hand.Count;
+        var overdose = new SideEffectsCard("bs-ovd", SideEffectsCardKind.Overdose, "Quá liều", null, [], false, []);
+        p1.Hand.Add(overdose);
+        state.Phase = SideEffectsPhase.PlayerTurn;
+        state.PlaysRemaining = 1;
+        Assert.True(SideEffectsEngine.PlayCard(state, "p1", overdose.Id, "p2", DisorderKind.Insomnia, rng).IsOk);
+        Assert.False(p2.Psyche[0].IsTreated);
+        Assert.Equal(p2HandBefore - 1, p2.Hand.Count);
+    }
 }
 
 internal static class EngineResultTestExtensions

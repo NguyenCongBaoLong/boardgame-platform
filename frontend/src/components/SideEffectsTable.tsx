@@ -133,13 +133,23 @@ export function SideEffectsTable({
           });
         }
       }
-    } else if (selectedCard.kind === 'HighTolerance') {
+    } else if (selectedCard.kind === 'SecondOpinion') {
+      options.push({
+        label: '🩺 Dùng Ý kiến thứ hai (Rút ngay 3 lá bài)',
+        sub: 'Nhận ngay 3 lá mới từ bộ bài rút',
+        targetPlayerId: null,
+        targetDisorder: null,
+      });
+    } else if (selectedCard.kind === 'HighTolerance' || selectedCard.kind === 'Overdose') {
+      const isOverdose = selectedCard.kind === 'Overdose';
       for (const opp of opponents) {
         for (const slot of opp.psyche) {
           if (slot.isTreated) {
             const meta = DISORDER_META[slot.disorder];
             options.push({
-              label: `🛡️ Kháng thuốc cao: Gỡ thuốc ${meta.icon} ${meta.name} của ${opp.displayName}`,
+              label: isOverdose
+                ? `💉 Quá liều: Gỡ thuốc ${meta.icon} ${meta.name} + ép ${opp.displayName} bỏ 1 lá`
+                : `🛡️ Kháng thuốc cao: Gỡ thuốc ${meta.icon} ${meta.name} của ${opp.displayName}`,
               sub: `Thuốc đang gắn: ${slot.attachedDrug?.name ?? ''}`,
               targetPlayerId: opp.id,
               targetDisorder: slot.disorder,

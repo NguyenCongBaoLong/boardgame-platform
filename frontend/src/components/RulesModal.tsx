@@ -575,7 +575,14 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>⇄ Đảo chiều (Reverse):</strong> Đổi chiều vòng chơi (khi chơi 2 người, Reverse có tác dụng như Skip — bạn được đi tiếp!).</li>
                 <li><strong>+2 (Draw Two):</strong> Ép người kế tiếp rút 2 lá — <strong>hỗ trợ chồng +2 cộng dồn</strong> (+2 → +4 → +6...)!</li>
                 <li><strong>🎨 Đổi màu (Wild):</strong> Đánh bất kỳ lúc nào và chọn 1 trong 4 màu mới.</li>
-                <li><strong>+4 (Wild Draw Four):</strong> Chọn màu mới, ép người kế tiếp rút ngay 4 lá và mất lượt!</li>
+                <li><strong>+4 (Wild Draw Four):</strong> Chọn màu mới, ép người kế tiếp rút 4 lá — <strong>hỗ trợ chồng +4 lên +4</strong>!</li>
+              </ul>
+
+              <h3>📦 Bản mở rộng: UNO No Mercy</h3>
+              <ul className="rules-list-cards">
+                <li><strong>🔥 Lá +6 &amp; +10:</strong> Cộng dồn mọi lá cộng có giá trị <strong>≥ mức hiện tại</strong> (<code>+2 ≤ +4 ≤ +6 ≤ +10</code>)!</li>
+                <li><strong>🔄 Luật 0-7:</strong> Đánh <strong>số 0</strong> xoay chuyền toàn bộ bài trên tay cả bàn; đánh <strong>số 7</strong> đổi toàn bộ bài với đối thủ ít bài nhất!</li>
+                <li><strong>💀 Mercy Rule (25 lá):</strong> Ai cầm từ <strong>25 lá bài trở lên</strong> sẽ bị <strong>LOẠI NGAY</strong>; người sống sót cuối cùng chiến thắng!</li>
               </ul>
             </div>
           )}
@@ -777,9 +784,17 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>☣️ 8 Rối loạn (38 lá):</strong> Sự điên loạn (4), <strong>Chứng biếng ăn (4 — KHÔNG có thuốc trị!)</strong>, Suy nghĩ tự tử (5), Rung giật (5), Yếu sinh lý (5), Nghiện cờ bạc (5), Lo âu (5), Trầm cảm (5).</li>
                 <li><strong>💊 7 Loại Thuốc điều trị (36 lá):</strong> Thuốc trị Rung giật (6) và 5 lá cho mỗi rối loạn còn lại (trừ Chứng biếng ăn). Mỗi thuốc đều có <strong>Tác dụng phụ</strong> để đối thủ gán thêm bệnh!</li>
                 <li><strong>🛋️ Liệu pháp (5 lá):</strong> Chữa dứt điểm &amp; xoá sạch 1 rối loạn bất kỳ (duy nhất trị được Chứng biếng ăn, không tác dụng phụ).</li>
-                <li><strong>⚡ Cơn bộc phát / Episode (10 lá):</strong> Đánh lên đối thủ để kích hoạt hiệu ứng phạt của TẤT CẢ các Rối loạn chưa trị của họ!</li>
+                <li><strong>⚡ Cơn bộc phát / Episode (10 lá):</strong> Đánh lên đối thủ để chọn kích hoạt hiệu ứng phạt của 1 Rối loạn chưa trị trên bảng tâm lý của họ!</li>
                 <li><strong>🔀 Chẩn đoán sai (3 lá):</strong> Hoán đổi 1 rối loạn chưa trị giữa bạn và đối thủ.</li>
                 <li><strong>🛡️ Kháng thuốc cao (3 lá):</strong> Gỡ bỏ 1 lá Thuốc đang gắn trên đối thủ do bị nhờn thuốc!</li>
+              </ul>
+
+              <h3>📦 Bản mở rộng: Booster Shot Expansion (+36 lá)</h3>
+              <ul className="rules-list-cards">
+                <li><strong>🌙 3 Rối loạn mới (12 lá):</strong> <em>Mất ngủ</em> (Episode: bỏ 1 lá &amp; người đánh rút 1 lá), <em>Hoang tưởng</em> (gỡ 1 thuốc), <em>Ám ảnh</em> (bị trộm 1 lá).</li>
+                <li><strong>💊 3 Thuốc mới (15 lá) + 💉 Mũi Tiêm Tăng Cường (3 lá):</strong> Mũi tiêm vạn năng trị được <strong>mọi rối loạn</strong> (kể cả Chứng biếng ăn!), nhưng để lộ 2 tác dụng phụ <em>Mất ngủ + Hoang tưởng</em>!</li>
+                <li><strong>🩺 Ý kiến thứ hai (3 lá):</strong> Rút ngay <strong>3 lá bài mới</strong>.</li>
+                <li><strong>💉 Quá liều (3 lá):</strong> Gỡ 1 lá thuốc trên đối thủ &amp; ép họ bỏ ngẫu nhiên 1 lá bài!</li>
               </ul>
             </div>
           )}

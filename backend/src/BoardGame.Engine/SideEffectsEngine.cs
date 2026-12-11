@@ -102,7 +102,11 @@ public static class SideEffectsEngine
         return SideEffectsActionResult.Ok();
     }
 
-    public static SideEffectsActionResult StartGame(SideEffectsRoomState state, string requesterId, Random? rng = null)
+    public static SideEffectsActionResult StartGame(
+        SideEffectsRoomState state,
+        string requesterId,
+        Random? rng = null,
+        IReadOnlyCollection<string>? enabledExpansions = null)
     {
         var requester = state.Players.FirstOrDefault(p => p.Id == requesterId);
         if (requester is null || !requester.IsHost)
@@ -112,9 +116,18 @@ public static class SideEffectsEngine
         if (state.Players.Count < MinPlayers || state.Players.Count > MaxPlayers)
             return SideEffectsActionResult.Fail($"Side Effects cần từ {MinPlayers} đến {MaxPlayers} người chơi.");
 
+        if (enabledExpansions is not null)
+        {
+            state.EnabledExpansions = new HashSet<string>(enabledExpansions, StringComparer.OrdinalIgnoreCase);
+        }
+
         rng ??= Random.Shared;
 
         var allCards = BuildOfficialDeck();
+        if (state.BoosterShotEnabled)
+        {
+            allCards.AddRange(BuildBoosterShotDeck());
+        }
         var disorders = allCards.Where(c => c.Kind == SideEffectsCardKind.Disorder).ToList();
         var otherCards = allCards.Where(c => c.Kind != SideEffectsCardKind.Disorder).ToList();
         Shuffle(disorders, rng);
@@ -291,6 +304,7 @@ public static class SideEffectsEngine
                 switch (chosenSlot.Disorder)
                 {
                     case DisorderKind.Psychosis:
+                    case DisorderKind.Paranoia:
                     {
                         var treatedSlot = target.Psyche.FirstOrDefault(s => s.IsTreated);
                         if (treatedSlot is not null)
@@ -298,6 +312,11 @@ public static class SideEffectsEngine
                             state.DiscardPile.Add(treatedSlot.AttachedDrug!);
                             treatedSlot.AttachedDrug = null;
                             effectText = $"gỡ thuốc {GetDisorderName(treatedSlot.Disorder)}";
+                        }
+                        else
+                        {
+                            var dropped = DiscardRandomFromHand(state, target, 1, rng);
+                            if (dropped > 0) effectText = "bỏ 1 lá";
                         }
                         break;
                     }
@@ -307,7 +326,17 @@ public static class SideEffectsEngine
                         if (dropped > 0) effectText = $"bỏ {dropped} lá";
                         break;
                     }
+                    case DisorderKind.Insomnia:
+                    {
+                        var dropped = DiscardRandomFromHand(state, target, 1, rng);
+                        DrawCards(state, player, 1, rng);
+                        effectText = dropped > 0
+                            ? $"bỏ 1 lá & {player.DisplayName} rút thêm 1 lá"
+                            : $"{player.DisplayName} rút thêm 1 lá";
+                        break;
+                    }
                     case DisorderKind.Impotence:
+                    case DisorderKind.Obsession:
                     {
                         if (target.Hand.Count > 0)
                         {
@@ -361,6 +390,36 @@ public static class SideEffectsEngine
                 treatedSlot.AttachedDrug = null;
                 state.DiscardPile.Add(card);
                 AppendLog(state, $"🛡️ {player.DisplayName} đánh Kháng Thuốc Cao! Gỡ bỏ thuốc trị {GetDisorderName(treatedSlot.Disorder)} của {target.DisplayName}!");
+                break;
+            }
+
+            case SideEffectsCardKind.SecondOpinion:
+            {
+                player.Hand.Remove(card);
+                state.DiscardPile.Add(card);
+                DrawCards(state, player, 3, rng);
+                AppendLog(state, $"🩺 {player.DisplayName} dùng Ý Kiến Thứ Hai — rút ngay 3 lá bài mới!");
+                break;
+            }
+
+            case SideEffectsCardKind.Overdose:
+            {
+                var target = state.Players.FirstOrDefault(p => p.Id == targetPlayerId && p.Id != player.Id);
+                if (target is null)
+                    return SideEffectsActionResult.Fail("Hãy chọn 1 đối thủ đang dùng thuốc.");
+
+                var treatedSlot = targetDisorder.HasValue
+                    ? target.Psyche.FirstOrDefault(s => s.Disorder == targetDisorder.Value && s.IsTreated)
+                    : target.Psyche.FirstOrDefault(s => s.IsTreated);
+                if (treatedSlot is null)
+                    return SideEffectsActionResult.Fail($"{target.DisplayName} chưa có thuốc nào để gây Quá Liều.");
+
+                player.Hand.Remove(card);
+                state.DiscardPile.Add(card);
+                state.DiscardPile.Add(treatedSlot.AttachedDrug!);
+                treatedSlot.AttachedDrug = null;
+                var dropped = DiscardRandomFromHand(state, target, 1, rng);
+                AppendLog(state, $"💉 {player.DisplayName} đánh QUÁ LIỀU lên {target.DisplayName}: gỡ thuốc {GetDisorderName(treatedSlot.Disorder)} & ép bỏ {dropped} lá!");
                 break;
             }
 
@@ -833,6 +892,9 @@ public static class SideEffectsEngine
         DisorderKind.Gambling => "🎰 Nghiện cờ bạc",
         DisorderKind.Anxiety => "😰 Lo âu",
         DisorderKind.Depression => "🌧️ Trầm cảm",
+        DisorderKind.Insomnia => "🌙 Mất ngủ",
+        DisorderKind.Paranoia => "👁️ Hoang tưởng",
+        DisorderKind.Obsession => "🧩 Ám ảnh",
         _ => d.ToString()
     };
 
@@ -901,6 +963,72 @@ public static class SideEffectsEngine
             deck.Add(new SideEffectsCard($"se-mis-{id++}", SideEffectsCardKind.Misdiagnosis, "Chẩn đoán sai", null, [], false, []));
         for (var i = 0; i < 3; i++)
             deck.Add(new SideEffectsCard($"se-tol-{id++}", SideEffectsCardKind.HighTolerance, "Kháng thuốc cao", null, [], false, []));
+
+        return deck;
+    }
+
+    // 36-card Booster Shot Expansion: 12 Disorders + 18 Drugs (incl. 3 universal Booster Shots) + 6 Action Cards
+    public static List<SideEffectsCard> BuildBoosterShotDeck()
+    {
+        var deck = new List<SideEffectsCard>(36);
+        var id = 1001;
+
+        void AddDisorder(DisorderKind kind, int copies)
+        {
+            for (var i = 0; i < copies; i++)
+            {
+                deck.Add(new SideEffectsCard(
+                    $"se-bs-dis-{id++}",
+                    SideEffectsCardKind.Disorder,
+                    GetDisorderName(kind),
+                    kind,
+                    [],
+                    false,
+                    []));
+            }
+        }
+
+        AddDisorder(DisorderKind.Insomnia, 4);
+        AddDisorder(DisorderKind.Paranoia, 4);
+        AddDisorder(DisorderKind.Obsession, 4);
+
+        void AddDrug(string name, int copies, DisorderKind treats, DisorderKind[] sideEffects)
+        {
+            for (var i = 0; i < copies; i++)
+            {
+                deck.Add(new SideEffectsCard(
+                    $"se-bs-drg-{id++}",
+                    SideEffectsCardKind.Drug,
+                    name,
+                    null,
+                    [treats],
+                    false,
+                    sideEffects));
+            }
+        }
+
+        AddDrug("Thuốc trị Mất ngủ", 5, DisorderKind.Insomnia, [DisorderKind.Anxiety, DisorderKind.Paranoia]);
+        AddDrug("Thuốc trị Hoang tưởng", 5, DisorderKind.Paranoia, [DisorderKind.Psychosis, DisorderKind.Insomnia]);
+        AddDrug("Thuốc trị Ám ảnh", 5, DisorderKind.Obsession, [DisorderKind.Gambling, DisorderKind.Insomnia]);
+
+        // 3 Universal Booster Shot drugs (treat ANY disorder, even Anorexia, but expose Insomnia + Paranoia!)
+        for (var i = 0; i < 3; i++)
+        {
+            deck.Add(new SideEffectsCard(
+                $"se-bs-uni-{id++}",
+                SideEffectsCardKind.Drug,
+                "💉 Mũi Tiêm Tăng Cường",
+                null,
+                [],
+                true,
+                [DisorderKind.Insomnia, DisorderKind.Paranoia]));
+        }
+
+        // 6 Booster Shot Action Cards
+        for (var i = 0; i < 3; i++)
+            deck.Add(new SideEffectsCard($"se-bs-opn-{id++}", SideEffectsCardKind.SecondOpinion, "🩺 Ý kiến thứ hai", null, [], false, []));
+        for (var i = 0; i < 3; i++)
+            deck.Add(new SideEffectsCard($"se-bs-ovd-{id++}", SideEffectsCardKind.Overdose, "💉 Quá liều", null, [], false, []));
 
         return deck;
     }

@@ -156,7 +156,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     maxPlayers: 8,
     expansions: [
       { id: 'se-base', name: 'Bản chuẩn 95 lá (Kickstarter)', desc: '8 Rối loạn, 7 Thuốc, Liệu pháp, Cơn bộc phát & Đổi bài 1-1.' },
-      { id: 'se-booster', name: 'Booster Shot Expansion', desc: 'Thêm Rối loạn & Thuốc mới.', comingSoon: true },
+      { id: 'se-booster', name: 'Booster Shot Expansion', desc: 'Thêm 36 lá: 3 Rối loạn mới (Mất ngủ, Hoang tưởng, Ám ảnh), Mũi tiêm vạn năng, Ý kiến thứ hai & Quá liều!' },
     ],
   },
   // Temporarily hidden until Werewolf is further polished:
