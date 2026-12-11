@@ -518,6 +518,9 @@ export function App() {
           onAssassinate={async (targetId) =>
             handleHubResult(await avalonHubRef.current!.assassinate(targetId))
           }
+          onUseLadyOfTheLake={async (targetId) =>
+            handleHubResult(await avalonHubRef.current!.useLadyOfTheLake(targetId))
+          }
           onRestartGame={async () => handleHubResult(await avalonHubRef.current!.restartGame())}
           onLeaveRoom={handleLeaveParty}
         />

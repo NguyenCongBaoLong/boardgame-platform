@@ -103,6 +103,10 @@ export class AvalonHubClient {
     return this.invoke('Assassinate', targetPlayerId);
   }
 
+  useLadyOfTheLake(targetPlayerId: string): Promise<HubActionResult> {
+    return this.invoke('UseLadyOfTheLake', targetPlayerId);
+  }
+
   restartGame(): Promise<HubActionResult> {
     return this.invoke('RestartGame');
   }

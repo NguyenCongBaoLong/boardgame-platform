@@ -110,7 +110,11 @@ public static class AvalonEngine
         return AvalonActionResult.Ok();
     }
 
-    public static AvalonActionResult StartGame(AvalonRoomState state, string requesterId, Random? rng = null)
+    public static AvalonActionResult StartGame(
+        AvalonRoomState state,
+        string requesterId,
+        Random? rng = null,
+        IReadOnlyCollection<string>? enabledExpansions = null)
     {
         var requester = state.Players.FirstOrDefault(p => p.Id == requesterId);
         if (requester is null || !requester.IsHost)
@@ -119,6 +123,11 @@ public static class AvalonEngine
             return AvalonActionResult.Fail("Ván đấu đang diễn ra.");
         if (state.Players.Count < MinPlayers || state.Players.Count > MaxPlayers)
             return AvalonActionResult.Fail($"Avalon cần từ {MinPlayers} đến {MaxPlayers} người chơi (hiện có {state.Players.Count}).");
+
+        if (enabledExpansions is not null)
+        {
+            state.EnabledExpansions = new HashSet<string>(enabledExpansions, StringComparer.OrdinalIgnoreCase);
+        }
 
         rng ??= Random.Shared;
 
@@ -152,6 +161,17 @@ public static class AvalonEngine
         state.CurrentTeamVotes = [];
         state.CurrentQuestCards = [];
         state.VoteHistory = [];
+        state.LadyPreviousHolderIds = [];
+        state.LadyChecks = [];
+        if (state.LadyOfTheLakeEnabled)
+        {
+            var ladyIdx = (state.LeaderIndex - 1 + state.Players.Count) % state.Players.Count;
+            state.LadyHolderPlayerId = state.Players[ladyIdx].Id;
+        }
+        else
+        {
+            state.LadyHolderPlayerId = null;
+        }
         state.AssassinatedPlayerId = null;
         state.WinningAlignment = null;
         state.WinReason = null;
@@ -329,7 +349,56 @@ public static class AvalonEngine
             return AvalonActionResult.Ok();
         }
 
+        // Trigger Lady of the Lake after Quest 2, 3, and 4 (indices 1, 2, 3)
+        if (state.LadyOfTheLakeEnabled &&
+            state.CurrentQuestIndex is 1 or 2 or 3 &&
+            state.LadyHolderPlayerId is not null)
+        {
+            var hasEligible = state.Players.Any(p =>
+                p.Id != state.LadyHolderPlayerId &&
+                !state.LadyPreviousHolderIds.Contains(p.Id));
+            if (hasEligible)
+            {
+                state.Phase = AvalonPhase.LadyOfTheLake;
+                var holder = state.Players.First(p => p.Id == state.LadyHolderPlayerId);
+                AppendLog(state, $"🌊 Quý Bà Hồ Nước: {holder.DisplayName} hãy chọn 1 người chơi (chưa từng giữ token) để soi phe bí mật!");
+                return AvalonActionResult.Ok();
+            }
+        }
+
         // Advance to next quest
+        AdvanceToNextQuest(state);
+        return AvalonActionResult.Ok();
+    }
+
+    public static AvalonActionResult UseLadyOfTheLake(AvalonRoomState state, string holderId, string targetPlayerId)
+    {
+        if (state.Phase != AvalonPhase.LadyOfTheLake)
+            return AvalonActionResult.Fail("Hiện không phải giai đoạn Quý Bà Hồ Nước.");
+        if (state.LadyHolderPlayerId != holderId)
+            return AvalonActionResult.Fail("Chỉ người đang giữ token Quý Bà Hồ Nước mới được soi.");
+        if (targetPlayerId == holderId)
+            return AvalonActionResult.Fail("Không thể tự soi chính mình.");
+        if (state.LadyPreviousHolderIds.Contains(targetPlayerId))
+            return AvalonActionResult.Fail("Không thể soi người đã từng giữ Quý Bà Hồ Nước.");
+
+        var holder = state.Players.FirstOrDefault(p => p.Id == holderId);
+        var target = state.Players.FirstOrDefault(p => p.Id == targetPlayerId);
+        if (holder is null || target is null)
+            return AvalonActionResult.Fail("Người chơi không hợp lệ.");
+
+        state.LadyChecks.Add(new AvalonLadyCheckRecord(holder.Id, target.Id, target.Alignment));
+        state.LadyPreviousHolderIds.Add(holder.Id);
+        state.LadyHolderPlayerId = target.Id;
+
+        AppendLog(state, $"🌊 {holder.DisplayName} đã dùng Quý Bà Hồ Nước soi phe bí mật của {target.DisplayName} và chuyển token sang {target.DisplayName}!");
+
+        AdvanceToNextQuest(state);
+        return AvalonActionResult.Ok();
+    }
+
+    private static void AdvanceToNextQuest(AvalonRoomState state)
+    {
         state.CurrentQuestIndex++;
         state.LeaderIndex = (state.LeaderIndex + 1) % state.Players.Count;
         state.ProposedTeamIds = [];
@@ -338,7 +407,6 @@ public static class AvalonEngine
         state.Phase = AvalonPhase.TeamBuilding;
 
         AppendLog(state, $"👑 Bước sang Nhiệm vụ {state.CurrentQuestIndex + 1}. Đội trưởng: {state.Players[state.LeaderIndex].DisplayName}.");
-        return AvalonActionResult.Ok();
     }
 
     public static AvalonActionResult Assassinate(AvalonRoomState state, string assassinId, string targetPlayerId)
@@ -427,7 +495,9 @@ public static class AvalonEngine
                 state.Phase == AvalonPhase.QuestExecution && state.CurrentQuestCards.ContainsKey(p.Id),
                 (isGameOver || p.Id == viewerId) && isStarted ? p.Role : null,
                 (isGameOver || p.Id == viewerId) && isStarted ? p.Alignment : null,
-                knownMap.TryGetValue(p.Id, out var tag) ? tag : null);
+                knownMap.TryGetValue(p.Id, out var tag) ? tag : null,
+                isStarted && state.LadyHolderPlayerId == p.Id,
+                isStarted && state.LadyPreviousHolderIds.Contains(p.Id));
         }).ToList();
 
         var myHasVoted = state.Phase == AvalonPhase.TeamVoting && state.CurrentTeamVotes.ContainsKey(viewerId);
@@ -456,6 +526,9 @@ public static class AvalonEngine
             myHasSubmitted,
             myOnMission && !myHasSubmitted && viewer?.Alignment == AvalonAlignment.Evil,
             state.Phase == AvalonPhase.Assassination && viewer?.Role == AvalonRole.Assassin,
+            state.LadyOfTheLakeEnabled,
+            isStarted ? state.LadyHolderPlayerId : null,
+            state.Phase == AvalonPhase.LadyOfTheLake && state.LadyHolderPlayerId == viewerId,
             playersDto,
             lastVoteRound,
             sanitizedVoteHistory,
@@ -514,6 +587,20 @@ public static class AvalonEngine
             case AvalonRole.LoyalServant:
             default:
                 break;
+        }
+
+        // Merge private Lady of the Lake checks performed by this viewer
+        foreach (var check in state.LadyChecks.Where(c => c.InspectorPlayerId == viewer.Id))
+        {
+            var target = state.Players.FirstOrDefault(p => p.Id == check.TargetPlayerId);
+            if (target is null) continue;
+            list.RemoveAll(k => k.PlayerId == target.Id);
+            list.Add(new AvalonKnownIntelDto(
+                target.Id,
+                target.DisplayName,
+                check.TargetAlignment == AvalonAlignment.Good
+                    ? AvalonKnownTag.LadyCheckedGood
+                    : AvalonKnownTag.LadyCheckedEvil));
         }
 
         return list;
@@ -636,6 +723,19 @@ public static class AvalonEngine
             }
 
             return SubmitQuestCard(state, bot.Id, playSuccess).IsOk;
+        }
+
+        if (state.Phase == AvalonPhase.LadyOfTheLake && state.LadyHolderPlayerId is not null)
+        {
+            var holder = state.Players.FirstOrDefault(p => p.Id == state.LadyHolderPlayerId && p.IsBot);
+            if (holder is null) return false;
+
+            var eligible = state.Players
+                .Where(p => p.Id != holder.Id && !state.LadyPreviousHolderIds.Contains(p.Id))
+                .ToList();
+            if (eligible.Count == 0) return false;
+            var target = eligible[rng.Next(eligible.Count)];
+            return UseLadyOfTheLake(state, holder.Id, target.Id).IsOk;
         }
 
         if (state.Phase == AvalonPhase.Assassination)

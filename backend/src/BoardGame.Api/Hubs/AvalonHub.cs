@@ -52,6 +52,11 @@ public sealed class AvalonHub : Hub
             Context.ConnectionId,
             (state, playerId) => AvalonEngine.Assassinate(state, playerId, targetPlayerId));
 
+    public Task<HubActionResult> UseLadyOfTheLake(string targetPlayerId) =>
+        _roomManager.ExecuteCommandAsync(
+            Context.ConnectionId,
+            (state, playerId) => AvalonEngine.UseLadyOfTheLake(state, playerId, targetPlayerId));
+
     public Task<HubActionResult> RestartGame() =>
         _roomManager.ExecuteCommandAsync(
             Context.ConnectionId,

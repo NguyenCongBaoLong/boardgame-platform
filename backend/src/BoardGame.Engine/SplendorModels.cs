@@ -72,6 +72,27 @@ public sealed record SplendorNoble(
     };
 }
 
+public sealed record SplendorCity(
+    string Id,
+    string Name,
+    int ReqPoints,
+    int ReqWhite,
+    int ReqBlue,
+    int ReqGreen,
+    int ReqRed,
+    int ReqBlack)
+{
+    public int GetReq(SplendorGem gem) => gem switch
+    {
+        SplendorGem.White => ReqWhite,
+        SplendorGem.Blue => ReqBlue,
+        SplendorGem.Green => ReqGreen,
+        SplendorGem.Red => ReqRed,
+        SplendorGem.Black => ReqBlack,
+        _ => 0
+    };
+}
+
 public sealed class SplendorReservedEntry
 {
     public SplendorCard Card { get; set; } = null!;
@@ -91,6 +112,7 @@ public sealed class SplendorPlayer
     public List<SplendorCard> PurchasedCards { get; set; } = [];
     public List<SplendorReservedEntry> ReservedCards { get; set; } = [];
     public List<SplendorNoble> Nobles { get; set; } = [];
+    public SplendorCity? ClaimedCity { get; set; }
 
     public int TotalTokens => Tokens.Values.Sum();
 
@@ -144,6 +166,9 @@ public sealed class SplendorRoomState
 
     public List<SplendorNoble> AvailableNobles { get; set; } = [];
     public List<string> PendingNobleIds { get; set; } = [];
+    public HashSet<string> EnabledExpansions { get; set; } = [];
+    public bool CitiesEnabled => EnabledExpansions.Contains("splendor-cities");
+    public List<SplendorCity> AvailableCities { get; set; } = [];
 
     public bool IsFinalRound { get; set; }
     public string? WinnerPlayerId { get; set; }
@@ -176,7 +201,8 @@ public sealed record SplendorPlayerPublicDto(
     Dictionary<SplendorGem, int> Tokens,
     Dictionary<SplendorGem, int> Bonuses,
     IReadOnlyList<SplendorReservedViewDto> ReservedCards,
-    IReadOnlyList<SplendorNoble> Nobles);
+    IReadOnlyList<SplendorNoble> Nobles,
+    SplendorCity? ClaimedCity);
 
 public sealed record SplendorPlayerViewDto(
     string RoomCode,
@@ -194,6 +220,8 @@ public sealed record SplendorPlayerViewDto(
     IReadOnlyList<SplendorMarketCardDto> MarketTier1,
     IReadOnlyList<SplendorMarketCardDto> MarketTier2,
     IReadOnlyList<SplendorMarketCardDto> MarketTier3,
+    bool CitiesEnabled,
+    IReadOnlyList<SplendorCity> AvailableCities,
     IReadOnlyList<SplendorNoble> AvailableNobles,
     IReadOnlyList<SplendorNoble> PendingChoiceNobles,
     IReadOnlyList<SplendorPlayerPublicDto> Players,

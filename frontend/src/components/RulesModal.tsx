@@ -689,6 +689,12 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>👑 Mordred (Ác, 7+ người):</strong> Ẩn mình khỏi tầm nhìn của Merlin.</li>
                 <li><strong>🌑 Oberon (Ác, 10 người):</strong> Phe Ác đơn độc, không biết đồng đội và đồng đội cũng không biết mình.</li>
               </ul>
+
+              <h3>📦 Bản mở rộng: Quý Bà Hồ Nước (Lady of the Lake)</h3>
+              <ul className="rules-list-cards">
+                <li><strong>🌊 Token Hồ Nước:</strong> Bắt đầu ở người ngồi bên phải Đội trưởng đầu tiên.</li>
+                <li><strong>🔍 Soi phe bí mật:</strong> Sau khi kết thúc <strong>Nhiệm vụ 2, 3 và 4</strong>, người giữ token chọn 1 người chơi (chưa từng giữ token) để biết bí mật phe <strong>Thiện / Ác</strong> của họ, rồi chuyển token sang người đó!</li>
+              </ul>
             </div>
           )}
 
@@ -713,6 +719,12 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>Giới hạn 10 viên đá:</strong> Cuối lượt nếu giữ quá 10 viên phải trả bớt về đúng 10.</li>
                 <li><strong>Quý tộc (+3 điểm):</strong> Tự động ghé thăm cuối lượt khi bạn đủ số lượng thẻ Bonus yêu cầu (tối đa 1 Quý tộc/lượt).</li>
                 <li><strong>Vòng cuối công bằng:</strong> Khi có người chạm <strong>≥ 15 điểm</strong>, chơi hết vòng đó để mọi người có cùng số lượt. Ai cao điểm nhất thắng (bằng điểm thì ai mua ít thẻ hơn thắng!).</li>
+              </ul>
+
+              <h3>📦 Bản mở rộng: Cities of Splendor (Thành phố)</h3>
+              <ul className="rules-list-cards">
+                <li><strong>🏛️ 3 Thành phố thay Quý tộc:</strong> Đầu ván bốc ngẫu nhiên 3 Thành phố Phục Hưng (Venice, Florence, Milan, Bruges, Seville...). Mỗi Thành phố đòi hỏi <strong>số điểm Uy tín + bộ thẻ màu đá quý</strong> nhất định.</li>
+                <li><strong>🏆 Điều kiện thắng mới:</strong> Cuối lượt khi đủ điều kiện, bạn tự động chinh phục Thành phố và kích hoạt <strong>Vòng cuối cùng</strong>. Chỉ người đã chinh phục được Thành phố mới có thể giành chiến thắng!</li>
               </ul>
             </div>
           )}

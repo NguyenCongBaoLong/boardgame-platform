@@ -471,8 +471,8 @@ public sealed class PartyRoomManager
                 "uno" => await _unoManager.CreateFromPartyAsync(seeds, ct),
                 "ninja" => await _ninjaManager.CreateFromPartyAsync(seeds, ct),
                 "nana" => await _nanaManager.CreateFromPartyAsync(seeds, ct),
-                "avalon" => await _avalonManager.CreateFromPartyAsync(seeds, ct),
-                "splendor" => await _splendorManager.CreateFromPartyAsync(seeds, ct),
+                "avalon" => await _avalonManager.CreateFromPartyAsync(seeds, session.EnabledExpansions, ct),
+                "splendor" => await _splendorManager.CreateFromPartyAsync(seeds, session.EnabledExpansions, ct),
                 "skull" => await _skullManager.CreateFromPartyAsync(seeds, ct),
                 "side-effects" => await _sideEffectsManager.CreateFromPartyAsync(seeds, ct),
                 "werewolf" => await _werewolfManager.CreateFromPartyAsync(

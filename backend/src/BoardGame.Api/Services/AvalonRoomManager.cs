@@ -63,6 +63,7 @@ public sealed class AvalonRoomManager
 
     public Task<PartyGameLaunchResult> CreateFromPartyAsync(
         IReadOnlyList<PartyMemberSeed> members,
+        IReadOnlyCollection<string>? enabledExpansions = null,
         CancellationToken ct = default)
     {
         var host = members.FirstOrDefault(m => m.IsHost) ?? members.FirstOrDefault(m => !m.IsBot);
@@ -101,7 +102,7 @@ public sealed class AvalonRoomManager
             }
         }
 
-        var startRes = AvalonEngine.StartGame(state, hostPlayerId);
+        var startRes = AvalonEngine.StartGame(state, hostPlayerId, enabledExpansions: enabledExpansions);
         if (!startRes.IsOk) return Task.FromResult(PartyGameLaunchResult.Fail(startRes.Error ?? "Không thể bắt đầu Avalon."));
 
         _rooms[roomCode] = session;

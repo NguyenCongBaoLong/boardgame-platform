@@ -15,6 +15,7 @@ interface AvalonTableProps {
   onSubmitTeamVote: (approve: boolean) => Promise<void>;
   onSubmitQuestCard: (success: boolean) => Promise<void>;
   onAssassinate: (targetPlayerId: string) => Promise<void>;
+  onUseLadyOfTheLake: (targetPlayerId: string) => Promise<void>;
   onRestartGame: () => Promise<void>;
   onLeaveRoom: () => void;
 }
@@ -27,11 +28,13 @@ export function AvalonTable({
   onSubmitTeamVote,
   onSubmitQuestCard,
   onAssassinate,
+  onUseLadyOfTheLake,
   onRestartGame,
   onLeaveRoom,
 }: AvalonTableProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [assassinTargetId, setAssassinTargetId] = useState<string | null>(null);
+  const [ladyTargetId, setLadyTargetId] = useState<string | null>(null);
   const [hideIdentity, setHideIdentity] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [showLog, setShowLog] = useState(false);
@@ -46,6 +49,7 @@ export function AvalonTable({
   useEffect(() => {
     setSelectedIds([]);
     setAssassinTargetId(null);
+    setLadyTargetId(null);
   }, [state.phase, state.currentQuestIndex, state.leaderIndex]);
 
   const toggleSelectMember = (pid: string) => {
@@ -55,6 +59,13 @@ export function AvalonTable({
         if (prev.length >= currentQuest.requiredTeamSize) return prev;
         return [...prev, pid];
       });
+      return;
+    }
+
+    if (state.phase === 'LadyOfTheLake' && state.canUseLadyOfTheLake) {
+      const target = state.players.find((p) => p.id === pid);
+      if (!target || pid === state.viewerPlayerId || target.wasLadyHolder) return;
+      setLadyTargetId((prev) => (prev === pid ? null : pid));
       return;
     }
 
@@ -342,6 +353,42 @@ export function AvalonTable({
             </>
           )}
 
+          {state.phase === 'LadyOfTheLake' && (
+            <>
+              <div className="av-phase-title">
+                🌊 QUÝ BÀ HỒ NƯỚC (LADY OF THE LAKE) — SOI PHE BÍ MẬT!
+              </div>
+              {state.canUseLadyOfTheLake ? (
+                <div className="av-action-controls">
+                  <p>
+                    Bạn đang giữ token <strong>🌊 Quý Bà Hồ Nước</strong>! Hãy chọn 1 người chơi
+                    chưa từng giữ token ở bên dưới để <strong>soi bí mật phe Thiện / phe Ác</strong> của họ:
+                  </p>
+                  <button
+                    type="button"
+                    className="av-btn-gold"
+                    disabled={!ladyTargetId}
+                    onClick={() => ladyTargetId && void onUseLadyOfTheLake(ladyTargetId)}
+                  >
+                    🌊 Soi phe{' '}
+                    {ladyTargetId
+                      ? state.players.find((p) => p.id === ladyTargetId)?.displayName
+                      : '(chưa chọn)'}
+                  </button>
+                </div>
+              ) : (
+                <p className="av-phase-wait">
+                  ⏳ Đang chờ{' '}
+                  <strong>
+                    {state.players.find((p) => p.id === state.ladyHolderPlayerId)?.displayName ??
+                      '...'}
+                  </strong>{' '}
+                  dùng 🌊 Quý Bà Hồ Nước để soi phe bí mật 1 người chơi...
+                </p>
+              )}
+            </>
+          )}
+
           {state.phase === 'Assassination' && (
             <>
               <div className="av-phase-title">
@@ -400,8 +447,13 @@ export function AvalonTable({
           {state.players.map((p) => {
             const isSelectedForTeam = selectedIds.includes(p.id);
             const isSelectedForKill = assassinTargetId === p.id;
+            const isSelectedForLady = ladyTargetId === p.id;
             const isClickable =
               (state.phase === 'TeamBuilding' && isLeader) ||
+              (state.phase === 'LadyOfTheLake' &&
+                state.canUseLadyOfTheLake &&
+                p.id !== state.viewerPlayerId &&
+                !p.wasLadyHolder) ||
               (state.phase === 'Assassination' &&
                 state.canAssassinate &&
                 p.id !== state.viewerPlayerId &&
@@ -448,6 +500,11 @@ export function AvalonTable({
                   {(p.isOnProposedTeam || isSelectedForTeam) && (
                     <span className="av-badge team">⚔️ Trong đội</span>
                   )}
+                  {p.hasLadyToken && <span className="av-badge voted">🌊 Quý Bà Hồ Nước</span>}
+                  {p.wasLadyHolder && !p.hasLadyToken && (
+                    <span className="av-badge">✓ Đã từng giữ Hồ Nước</span>
+                  )}
+                  {isSelectedForLady && <span className="av-badge team">🔍 Chọn soi</span>}
                   {isSelectedForKill && <span className="av-badge kill">🎯 Mục tiêu</span>}
                   {state.assassinatedPlayerId === p.id && (
                     <span className="av-badge kill">🗡️ Bị ám sát</span>

@@ -15,6 +15,7 @@ public enum AvalonPhase
     TeamBuilding,
     TeamVoting,
     QuestExecution,
+    LadyOfTheLake,
     Assassination,
     GameOver
 }
@@ -52,8 +53,15 @@ public enum AvalonKnownTag
 {
     Evil,
     MerlinOrMorgana,
-    EvilTeammate
+    EvilTeammate,
+    LadyCheckedGood,
+    LadyCheckedEvil
 }
+
+public sealed record AvalonLadyCheckRecord(
+    string InspectorPlayerId,
+    string TargetPlayerId,
+    AvalonAlignment TargetAlignment);
 
 public sealed class AvalonPlayer
 {
@@ -106,6 +114,11 @@ public sealed class AvalonRoomState
     public Dictionary<string, bool> CurrentQuestCards { get; set; } = []; // playerId -> success (true) / fail (false)
 
     public List<AvalonVoteRoundRecord> VoteHistory { get; set; } = [];
+    public HashSet<string> EnabledExpansions { get; set; } = [];
+    public bool LadyOfTheLakeEnabled => EnabledExpansions.Contains("avalon-lady");
+    public string? LadyHolderPlayerId { get; set; }
+    public List<string> LadyPreviousHolderIds { get; set; } = [];
+    public List<AvalonLadyCheckRecord> LadyChecks { get; set; } = [];
     public string? AssassinatedPlayerId { get; set; }
     public AvalonAlignment? WinningAlignment { get; set; }
     public string? WinReason { get; set; }
@@ -132,7 +145,9 @@ public sealed record AvalonPlayerPublicDto(
     bool HasSubmittedQuestCard,
     AvalonRole? RevealedRole,
     AvalonAlignment? RevealedAlignment,
-    AvalonKnownTag? KnownTag);
+    AvalonKnownTag? KnownTag,
+    bool HasLadyToken,
+    bool WasLadyHolder);
 
 public sealed record AvalonPlayerViewDto(
     string RoomCode,
@@ -155,6 +170,9 @@ public sealed record AvalonPlayerViewDto(
     bool MyHasSubmittedQuestCard,
     bool CanPlayFail,
     bool CanAssassinate,
+    bool LadyOfTheLakeEnabled,
+    string? LadyHolderPlayerId,
+    bool CanUseLadyOfTheLake,
     IReadOnlyList<AvalonPlayerPublicDto> Players,
     AvalonVoteRoundRecord? LastVoteRound,
     IReadOnlyList<AvalonVoteRoundRecord> VoteHistory,

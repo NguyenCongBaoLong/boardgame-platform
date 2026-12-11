@@ -312,4 +312,107 @@ public class ExpansionTests
         Assert.True(engine.EndTurn(state, actor.PlayerId).Success);
         Assert.Equal(BangPhase.TurnPlay, state.Phase);
     }
+
+    // ===== AVALON: LADY OF THE LAKE EXPANSION =====
+
+    [Fact]
+    public void Avalon_LadyOfTheLake_TriggersAfterQuest2_RevealsPrivateAlignment_AndTransfersToken()
+    {
+        var rng = new Random(101);
+        var state = AvalonEngine.CreateRoom("AVL1", "p1", "Alice");
+        AvalonEngine.AddPlayer(state, "p2", "Bob");
+        AvalonEngine.AddPlayer(state, "p3", "Carol");
+        AvalonEngine.AddPlayer(state, "p4", "Dave");
+        AvalonEngine.AddPlayer(state, "p5", "Eve");
+
+        Assert.True(AvalonEngine.StartGame(state, "p1", rng, ["avalon-lady"]).IsOk);
+        Assert.True(state.LadyOfTheLakeEnabled);
+        Assert.NotNull(state.LadyHolderPlayerId);
+        var initialHolderId = state.LadyHolderPlayerId!;
+
+        // Complete Quest 1 (should NOT trigger Lady of the Lake)
+        var q1Leader = state.Players[state.LeaderIndex].Id;
+        Assert.True(AvalonEngine.ProposeTeam(state, q1Leader, ["p1", "p2"]).IsOk);
+        foreach (var p in state.Players) Assert.True(AvalonEngine.SubmitTeamVote(state, p.Id, true).IsOk);
+        Assert.True(AvalonEngine.SubmitQuestCard(state, "p1", true).IsOk);
+        Assert.True(AvalonEngine.SubmitQuestCard(state, "p2", true).IsOk);
+        Assert.Equal(AvalonPhase.TeamBuilding, state.Phase);
+        Assert.Equal(1, state.CurrentQuestIndex);
+
+        // Complete Quest 2 (MUST trigger Lady of the Lake!)
+        var q2Leader = state.Players[state.LeaderIndex].Id;
+        Assert.True(AvalonEngine.ProposeTeam(state, q2Leader, ["p1", "p2", "p3"]).IsOk);
+        foreach (var p in state.Players) Assert.True(AvalonEngine.SubmitTeamVote(state, p.Id, true).IsOk);
+        Assert.True(AvalonEngine.SubmitQuestCard(state, "p1", true).IsOk);
+        Assert.True(AvalonEngine.SubmitQuestCard(state, "p2", true).IsOk);
+        Assert.True(AvalonEngine.SubmitQuestCard(state, "p3", true).IsOk);
+
+        Assert.Equal(AvalonPhase.LadyOfTheLake, state.Phase);
+
+        var target = state.Players.First(p => p.Id != initialHolderId);
+        Assert.True(AvalonEngine.UseLadyOfTheLake(state, initialHolderId, target.Id).IsOk);
+
+        // Token transferred, old holder recorded, phase advanced to Quest 3 TeamBuilding
+        Assert.Equal(AvalonPhase.TeamBuilding, state.Phase);
+        Assert.Equal(2, state.CurrentQuestIndex);
+        Assert.Equal(target.Id, state.LadyHolderPlayerId);
+        Assert.Contains(initialHolderId, state.LadyPreviousHolderIds);
+
+        // Old holder sees private Lady check result; other players do NOT
+        var holderView = AvalonEngine.ToPlayerView(state, initialHolderId);
+        Assert.Contains(holderView.KnownIntel, k =>
+            k.PlayerId == target.Id &&
+            (k.Tag == AvalonKnownTag.LadyCheckedGood || k.Tag == AvalonKnownTag.LadyCheckedEvil));
+
+        var bystander = state.Players.First(p => p.Id != initialHolderId && p.Id != target.Id);
+        var bystanderView = AvalonEngine.ToPlayerView(state, bystander.Id);
+        Assert.DoesNotContain(bystanderView.KnownIntel, k =>
+            k.Tag is AvalonKnownTag.LadyCheckedGood or AvalonKnownTag.LadyCheckedEvil);
+    }
+
+    // ===== SPLENDOR: CITIES OF SPLENDOR EXPANSION =====
+
+    [Fact]
+    public void Splendor_CitiesOfSplendor_ReplacesNobles_ClaimsCity_AndWinsFinalRound()
+    {
+        var rng = new Random(77);
+        var state = SplendorEngine.CreateRoom("SPC1", "p1", "Alice");
+        SplendorEngine.AddPlayer(state, "p2", "Bob");
+
+        Assert.True(SplendorEngine.StartGame(state, "p1", rng, ["splendor-cities"]).IsOk);
+        Assert.True(state.CitiesEnabled);
+        Assert.Empty(state.AvailableNobles);
+        Assert.Equal(3, state.AvailableCities.Count);
+
+        // Set up p1 to satisfy the first City's exact point + gem bonus requirements
+        var targetCity = state.AvailableCities[0];
+        var p1 = state.Players[0];
+        var seq = 1;
+        void GrantBonus(SplendorGem gem, int count)
+        {
+            for (var i = 0; i < count; i++)
+                p1.PurchasedCards.Add(new SplendorCard($"test-{seq++}", 1, gem, 0, 0, 0, 0, 0, 0));
+        }
+
+        GrantBonus(SplendorGem.White, targetCity.ReqWhite);
+        GrantBonus(SplendorGem.Blue, targetCity.ReqBlue);
+        GrantBonus(SplendorGem.Green, targetCity.ReqGreen);
+        GrantBonus(SplendorGem.Red, targetCity.ReqRed);
+        GrantBonus(SplendorGem.Black, targetCity.ReqBlack);
+        p1.PurchasedCards.Add(new SplendorCard("test-pts", 3, SplendorGem.White, targetCity.ReqPoints, 0, 0, 0, 0, 0));
+
+        // p1 takes 3 different gems -> end of turn claims targetCity & triggers final round!
+        Assert.True(SplendorEngine.TakeDifferentGems(state, "p1", [SplendorGem.White, SplendorGem.Blue, SplendorGem.Green]).IsOk);
+        Assert.Equal(targetCity.Id, p1.ClaimedCity?.Id);
+        Assert.True(state.IsFinalRound);
+        Assert.Equal(SplendorPhase.PlayerTurn, state.Phase); // p2 still gets their final turn!
+
+        // Even if p2 has higher PrestigePoints (e.g. 20) WITHOUT a City, p1 MUST win!
+        var p2 = state.Players[1];
+        p2.PurchasedCards.Add(new SplendorCard("p2-pts", 3, SplendorGem.Blue, 20, 0, 0, 0, 0, 0));
+        Assert.True(SplendorEngine.TakeDifferentGems(state, "p2", [SplendorGem.Blue, SplendorGem.Red, SplendorGem.Black]).IsOk);
+
+        Assert.Equal(SplendorPhase.GameOver, state.Phase);
+        Assert.Equal("p1", state.WinnerPlayerId);
+    }
 }

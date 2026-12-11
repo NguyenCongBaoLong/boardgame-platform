@@ -45,6 +45,17 @@ export interface SplendorNoble {
   reqBlack: number;
 }
 
+export interface SplendorCity {
+  id: string;
+  name: string;
+  reqPoints: number;
+  reqWhite: number;
+  reqBlue: number;
+  reqGreen: number;
+  reqRed: number;
+  reqBlack: number;
+}
+
 export interface SplendorReservedViewDto {
   cardId: string;
   tier: number;
@@ -73,6 +84,7 @@ export interface SplendorPlayerPublicDto {
   bonuses: Record<SplendorGem, number>;
   reservedCards: SplendorReservedViewDto[];
   nobles: SplendorNoble[];
+  claimedCity: SplendorCity | null;
 }
 
 export interface SplendorPlayerViewState {
@@ -91,6 +103,8 @@ export interface SplendorPlayerViewState {
   marketTier1: SplendorMarketCardDto[];
   marketTier2: SplendorMarketCardDto[];
   marketTier3: SplendorMarketCardDto[];
+  citiesEnabled: boolean;
+  availableCities: SplendorCity[];
   availableNobles: SplendorNoble[];
   pendingChoiceNobles: SplendorNoble[];
   players: SplendorPlayerPublicDto[];
@@ -117,6 +131,17 @@ export function getNobleReqs(noble: SplendorNoble): Array<{ gem: SplendorGem; co
     { gem: 'Green', count: noble.reqGreen },
     { gem: 'Red', count: noble.reqRed },
     { gem: 'Black', count: noble.reqBlack },
+  ];
+  return entries.filter((e) => e.count > 0);
+}
+
+export function getCityReqs(city: SplendorCity): Array<{ gem: SplendorGem; count: number }> {
+  const entries: Array<{ gem: SplendorGem; count: number }> = [
+    { gem: 'White', count: city.reqWhite },
+    { gem: 'Blue', count: city.reqBlue },
+    { gem: 'Green', count: city.reqGreen },
+    { gem: 'Red', count: city.reqRed },
+    { gem: 'Black', count: city.reqBlack },
   ];
   return entries.filter((e) => e.count > 0);
 }

@@ -5,6 +5,7 @@ import {
   BASIC_GEMS,
   GEM_META,
   getCardCosts,
+  getCityReqs,
   getNobleReqs,
   type SplendorCard,
   type SplendorGem,
@@ -271,31 +272,60 @@ export function SplendorTable({
           </section>
         )}
 
-        {/* Nobles Row */}
-        <section className="sp-nobles-strip">
-          <div className="sp-strip-title">👑 Quý tộc (+3 điểm Uy tín)</div>
-          <div className="sp-nobles-row">
-            {state.availableNobles.length === 0 ? (
-              <span className="sp-muted-note">Tất cả Quý tộc đã có chủ!</span>
-            ) : (
-              state.availableNobles.map((n) => (
-                <div key={n.id} className="sp-noble-card">
-                  <div className="sp-noble-top">
-                    <strong>+{n.points}</strong>
-                    <span>{n.name}</span>
+        {/* Nobles Row (Core) OR Cities Row (Cities of Splendor Expansion) */}
+        {state.citiesEnabled ? (
+          <section className="sp-nobles-strip">
+            <div className="sp-strip-title">
+              🏛️ Cities of Splendor — Chinh phục 1 Thành phố để mở Vòng cuối &amp; Chiến thắng!
+            </div>
+            <div className="sp-nobles-row">
+              {state.availableCities.length === 0 ? (
+                <span className="sp-muted-note">Tất cả Thành phố đã có chủ!</span>
+              ) : (
+                state.availableCities.map((c) => (
+                  <div key={c.id} className="sp-noble-card">
+                    <div className="sp-noble-top">
+                      <strong>🎯 {c.reqPoints}đ</strong>
+                      <span>🏛️ {c.name}</span>
+                    </div>
+                    <div className="sp-noble-reqs">
+                      {getCityReqs(c).map((r) => (
+                        <span key={r.gem} className={`sp-req-pill ${GEM_META[r.gem].colorClass}`}>
+                          {r.count}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                  <div className="sp-noble-reqs">
-                    {getNobleReqs(n).map((r) => (
-                      <span key={r.gem} className={`sp-req-pill ${GEM_META[r.gem].colorClass}`}>
-                        {r.count}
-                      </span>
-                    ))}
+                ))
+              )}
+            </div>
+          </section>
+        ) : (
+          <section className="sp-nobles-strip">
+            <div className="sp-strip-title">👑 Quý tộc (+3 điểm Uy tín)</div>
+            <div className="sp-nobles-row">
+              {state.availableNobles.length === 0 ? (
+                <span className="sp-muted-note">Tất cả Quý tộc đã có chủ!</span>
+              ) : (
+                state.availableNobles.map((n) => (
+                  <div key={n.id} className="sp-noble-card">
+                    <div className="sp-noble-top">
+                      <strong>+{n.points}</strong>
+                      <span>{n.name}</span>
+                    </div>
+                    <div className="sp-noble-reqs">
+                      {getNobleReqs(n).map((r) => (
+                        <span key={r.gem} className={`sp-req-pill ${GEM_META[r.gem].colorClass}`}>
+                          {r.count}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
+                ))
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Main Board: 3 Card Tiers + Gem Bank */}
         <div className="sp-board-layout">
@@ -377,7 +407,11 @@ export function SplendorTable({
                 <div className="sp-player-sub">
                   <span>Thẻ: {p.purchasedCount}</span>
                   <span>Đá: {p.totalTokens}/10</span>
-                  <span>Quý tộc: {p.nobles.length}</span>
+                  {state.citiesEnabled ? (
+                    <span>{p.claimedCity ? `🏛️ ${p.claimedCity.name}` : 'Chưa có Thành phố'}</span>
+                  ) : (
+                    <span>Quý tộc: {p.nobles.length}</span>
+                  )}
                 </div>
 
                 {/* Gem Bonuses + Tokens Table */}

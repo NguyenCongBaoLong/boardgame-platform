@@ -121,7 +121,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     maxPlayers: 10,
     expansions: [
       { id: 'avalon-base', name: 'Bản chuẩn (Merlin, Percival, Morgana, Mordred, Oberon)', desc: 'Bỏ phiếu lập đội ẩn danh & giai đoạn Ám sát.' },
-      { id: 'avalon-lady', name: 'Quý Bà Hồ Nước (Lady of the Lake)', desc: 'Soi phe 1 người chơi sau mỗi nhiệm vụ.', comingSoon: true },
+      { id: 'avalon-lady', name: 'Quý Bà Hồ Nước (Lady of the Lake)', desc: 'Sau Nhiệm vụ 2, 3, 4: người giữ token soi phe bí mật 1 người chưa từng giữ token.' },
     ],
   },
   {
@@ -133,7 +133,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     maxPlayers: 4,
     expansions: [
       { id: 'splendor-base', name: 'Bản gốc (90 thẻ + 10 Quý tộc)', desc: 'Đua 15 điểm Uy tín với vòng cuối công bằng.' },
-      { id: 'splendor-cities', name: 'Cities of Splendor', desc: 'Thêm Thành phố & Đồn lũy.', comingSoon: true },
+      { id: 'splendor-cities', name: 'Cities of Splendor (Thành phố)', desc: 'Thay Quý tộc bằng 3 Thành phố Phục Hưng (đòi điểm + bộ đá quý) để quyết định thắng thua!' },
     ],
   },
   {

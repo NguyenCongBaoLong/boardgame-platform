@@ -111,7 +111,11 @@ public static class SplendorEngine
         return SplendorActionResult.Ok();
     }
 
-    public static SplendorActionResult StartGame(SplendorRoomState state, string requesterId, Random? rng = null)
+    public static SplendorActionResult StartGame(
+        SplendorRoomState state,
+        string requesterId,
+        Random? rng = null,
+        IReadOnlyCollection<string>? enabledExpansions = null)
     {
         var requester = state.Players.FirstOrDefault(p => p.Id == requesterId);
         if (requester is null || !requester.IsHost)
@@ -120,6 +124,11 @@ public static class SplendorEngine
             return SplendorActionResult.Fail("Ván đấu đang diễn ra.");
         if (state.Players.Count < MinPlayers || state.Players.Count > MaxPlayers)
             return SplendorActionResult.Fail($"Splendor cần từ {MinPlayers} đến {MaxPlayers} người chơi.");
+
+        if (enabledExpansions is not null)
+        {
+            state.EnabledExpansions = new HashSet<string>(enabledExpansions, StringComparer.OrdinalIgnoreCase);
+        }
 
         rng ??= Random.Shared;
 
@@ -132,6 +141,7 @@ public static class SplendorEngine
             p.PurchasedCards = [];
             p.ReservedCards = [];
             p.Nobles = [];
+            p.ClaimedCity = null;
         }
 
         // Official token counts: 2p -> 4, 3p -> 5, 4p -> 7; Gold always 5
@@ -163,9 +173,20 @@ public static class SplendorEngine
         state.MarketTier2 = [DrawTop(state.DeckTier2), DrawTop(state.DeckTier2), DrawTop(state.DeckTier2), DrawTop(state.DeckTier2)];
         state.MarketTier3 = [DrawTop(state.DeckTier3), DrawTop(state.DeckTier3), DrawTop(state.DeckTier3), DrawTop(state.DeckTier3)];
 
-        var allNobles = BuildOfficialNobles();
-        Shuffle(allNobles, rng);
-        state.AvailableNobles = allNobles.Take(state.Players.Count + 1).ToList();
+        if (state.CitiesEnabled)
+        {
+            state.AvailableNobles = [];
+            var allCities = BuildOfficialCities();
+            Shuffle(allCities, rng);
+            state.AvailableCities = allCities.Take(3).ToList();
+        }
+        else
+        {
+            state.AvailableCities = [];
+            var allNobles = BuildOfficialNobles();
+            Shuffle(allNobles, rng);
+            state.AvailableNobles = allNobles.Take(state.Players.Count + 1).ToList();
+        }
 
         state.PendingNobleIds = [];
         state.CurrentPlayerIndex = 0;
@@ -175,7 +196,10 @@ public static class SplendorEngine
         state.WinSummary = null;
         state.Phase = SplendorPhase.PlayerTurn;
 
-        AppendLog(state, $"💎 Ván Splendor bắt đầu! ({state.Players.Count} người chơi, {gemsPerColor} viên/màu, {state.AvailableNobles.Count} Quý tộc). Lượt của {state.Players[0].DisplayName}.");
+        var modeDesc = state.CitiesEnabled
+            ? $"🏛️ Cities of Splendor ({state.AvailableCities.Count} Thành phố)"
+            : $"{state.AvailableNobles.Count} Quý tộc";
+        AppendLog(state, $"💎 Ván Splendor bắt đầu! ({state.Players.Count} người chơi, {gemsPerColor} viên/màu, {modeDesc}). Lượt của {state.Players[0].DisplayName}.");
         return SplendorActionResult.Ok();
     }
 
@@ -450,7 +474,8 @@ public static class SplendorEngine
                 new Dictionary<SplendorGem, int>(p.Tokens),
                 p.GetBonuses(),
                 reservedViews,
-                p.Nobles.ToList());
+                p.Nobles.ToList(),
+                p.ClaimedCity);
         }).ToList();
 
         List<SplendorMarketCardDto> MapMarket(List<SplendorCard?> row) =>
@@ -483,6 +508,8 @@ public static class SplendorEngine
             MapMarket(state.MarketTier1),
             MapMarket(state.MarketTier2),
             MapMarket(state.MarketTier3),
+            state.CitiesEnabled,
+            state.AvailableCities.ToList(),
             state.AvailableNobles.ToList(),
             pendingNobles,
             playersDto,
@@ -607,6 +634,39 @@ public static class SplendorEngine
     private static void CheckNoblesAndFinishTurn(SplendorRoomState state, SplendorPlayer player)
     {
         var bonuses = player.GetBonuses();
+
+        // Cities of Splendor mode: Cities replace Nobles & 15-point win condition!
+        if (state.CitiesEnabled)
+        {
+            if (player.ClaimedCity is null)
+            {
+                var eligibleCities = state.AvailableCities
+                    .Where(c => player.PrestigePoints >= c.ReqPoints &&
+                                BasicGems.All(g => bonuses[g] >= c.GetReq(g)))
+                    .OrderByDescending(c => c.ReqPoints)
+                    .ToList();
+
+                if (eligibleCities.Count > 0)
+                {
+                    var city = eligibleCities[0];
+                    state.AvailableCities.Remove(city);
+                    player.ClaimedCity = city;
+                    if (!state.IsFinalRound)
+                    {
+                        state.IsFinalRound = true;
+                        AppendLog(state, $"🏛️ {player.DisplayName} đã chinh phục Thành phố {city.Name} ({city.ReqPoints}đ)! VÒNG CUỐI CÙNG bắt đầu!");
+                    }
+                    else
+                    {
+                        AppendLog(state, $"🏛️ {player.DisplayName} cũng chinh phục được Thành phố {city.Name} ({city.ReqPoints}đ)!");
+                    }
+                }
+            }
+
+            AdvanceTurnOrEndGame(state, player);
+            return;
+        }
+
         var eligible = state.AvailableNobles
             .Where(n => BasicGems.All(g => bonuses[g] >= n.GetReq(g)))
             .ToList();
@@ -633,7 +693,7 @@ public static class SplendorEngine
 
     private static void AdvanceTurnOrEndGame(SplendorRoomState state, SplendorPlayer currentPlayer)
     {
-        if (currentPlayer.PrestigePoints >= WinningPrestigeTarget && !state.IsFinalRound)
+        if (!state.CitiesEnabled && currentPlayer.PrestigePoints >= WinningPrestigeTarget && !state.IsFinalRound)
         {
             state.IsFinalRound = true;
             AppendLog(state, $"🔥 {currentPlayer.DisplayName} đã chạm {currentPlayer.PrestigePoints} điểm! VÒNG CUỐI CÙNG bắt đầu!");
@@ -644,14 +704,21 @@ public static class SplendorEngine
         // Final round ends when turn wraps back to seat 0 (everyone had equal turns)
         if (state.IsFinalRound && nextIndex == 0)
         {
-            var winner = state.Players
+            var contenders = state.CitiesEnabled
+                ? state.Players.Where(p => p.ClaimedCity is not null).ToList()
+                : state.Players;
+            if (contenders.Count == 0) contenders = state.Players;
+
+            var winner = contenders
                 .OrderByDescending(p => p.PrestigePoints)
                 .ThenBy(p => p.PurchasedCards.Count)
                 .First();
 
             state.Phase = SplendorPhase.GameOver;
             state.WinnerPlayerId = winner.Id;
-            state.WinSummary = $"🏆 {winner.DisplayName} chiến thắng với {winner.PrestigePoints} điểm Uy tín ({winner.PurchasedCards.Count} thẻ phát triển)!";
+            state.WinSummary = state.CitiesEnabled && winner.ClaimedCity is not null
+                ? $"🏛️ {winner.DisplayName} chiến thắng bằng Thành phố {winner.ClaimedCity.Name} với {winner.PrestigePoints} điểm Uy tín ({winner.PurchasedCards.Count} thẻ)!"
+                : $"🏆 {winner.DisplayName} chiến thắng với {winner.PrestigePoints} điểm Uy tín ({winner.PurchasedCards.Count} thẻ phát triển)!";
             AppendLog(state, state.WinSummary);
             return;
         }
@@ -883,5 +950,20 @@ public static class SplendorEngine
         new("nb-8", "Vương phi Mary", 3, 0, 0, 3, 3, 3),
         new("nb-9", "Lãnh chúa Niccolò", 3, 3, 0, 0, 3, 3),
         new("nb-10", "Đức vua Elisabeth", 3, 3, 3, 0, 0, 3),
+    ];
+
+    // 10 Official Cities of Splendor tiles (each requires Prestige Points + specific gem bonuses)
+    public static List<SplendorCity> BuildOfficialCities() =>
+    [
+        new("ct-1", "Venice", 13, 3, 4, 0, 0, 0),
+        new("ct-2", "Florence", 14, 0, 0, 4, 3, 0),
+        new("ct-3", "Milan", 14, 3, 0, 0, 0, 4),
+        new("ct-4", "Genoa", 13, 0, 3, 0, 4, 0),
+        new("ct-5", "Antwerp", 13, 4, 0, 0, 0, 3),
+        new("ct-6", "Bruges", 12, 2, 2, 2, 2, 2),
+        new("ct-7", "Seville", 15, 0, 0, 3, 3, 3),
+        new("ct-8", "Lisbon", 15, 3, 3, 3, 0, 0),
+        new("ct-9", "Augsburg", 16, 3, 0, 0, 3, 2),
+        new("ct-10", "Lyon", 17, 0, 3, 0, 0, 3),
     ];
 }

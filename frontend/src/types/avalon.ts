@@ -3,6 +3,7 @@ export type AvalonPhase =
   | 'TeamBuilding'
   | 'TeamVoting'
   | 'QuestExecution'
+  | 'LadyOfTheLake'
   | 'Assassination'
   | 'GameOver';
 
@@ -20,7 +21,12 @@ export type AvalonRole =
 
 export type AvalonQuestOutcome = 'Pending' | 'Succeeded' | 'Failed';
 
-export type AvalonKnownTag = 'Evil' | 'MerlinOrMorgana' | 'EvilTeammate';
+export type AvalonKnownTag =
+  | 'Evil'
+  | 'MerlinOrMorgana'
+  | 'EvilTeammate'
+  | 'LadyCheckedGood'
+  | 'LadyCheckedEvil';
 
 export interface AvalonQuestRecord {
   questNumber: number;
@@ -64,6 +70,8 @@ export interface AvalonPlayerPublicDto {
   revealedRole: AvalonRole | null;
   revealedAlignment: AvalonAlignment | null;
   knownTag: AvalonKnownTag | null;
+  hasLadyToken: boolean;
+  wasLadyHolder: boolean;
 }
 
 export interface AvalonPlayerViewState {
@@ -87,6 +95,9 @@ export interface AvalonPlayerViewState {
   myHasSubmittedQuestCard: boolean;
   canPlayFail: boolean;
   canAssassinate: boolean;
+  ladyOfTheLakeEnabled: boolean;
+  ladyHolderPlayerId: string | null;
+  canUseLadyOfTheLake: boolean;
   players: AvalonPlayerPublicDto[];
   lastVoteRound: AvalonVoteRoundRecord | null;
   voteHistory: AvalonVoteRoundRecord[];
@@ -156,6 +167,10 @@ export function getKnownTagLabel(tag: AvalonKnownTag): { text: string; tone: 'ev
       return { text: '😈 Phe Ác', tone: 'evil' };
     case 'EvilTeammate':
       return { text: '🗡️ Đồng đội Ác', tone: 'evil' };
+    case 'LadyCheckedEvil':
+      return { text: '🌊 Soi: PHE ÁC', tone: 'evil' };
+    case 'LadyCheckedGood':
+      return { text: '🌊 Soi: PHE THIỆN', tone: 'mystic' };
     case 'MerlinOrMorgana':
       return { text: '🔮 Merlin / Morgana', tone: 'mystic' };
   }
