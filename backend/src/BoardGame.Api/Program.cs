@@ -93,6 +93,7 @@ builder.Services.AddSingleton<AvalonRoomManager>();
 builder.Services.AddSingleton<SplendorRoomManager>();
 builder.Services.AddSingleton<SkullRoomManager>();
 builder.Services.AddSingleton<SideEffectsRoomManager>();
+builder.Services.AddSingleton<PartyRoomManager>();
 builder.Services.AddHostedService<RoomCleanupBackgroundService>();
 
 var app = builder.Build();
@@ -331,6 +332,28 @@ app.MapPost("/api/side-effects/rooms/{roomCode}/join", async (
 });
 
 app.MapHub<SideEffectsHub>("/hubs/side-effects");
+
+app.MapPost("/api/party/rooms", async (CreateRoomRequest request, PartyRoomManager partyManager) =>
+{
+    var (auth, error) = await partyManager.CreateRoomAsync(request.DisplayName);
+    return error is not null
+        ? Results.BadRequest(new { error })
+        : Results.Ok(auth);
+});
+
+app.MapPost("/api/party/rooms/{roomCode}/join", async (
+    string roomCode,
+    JoinRoomRequest request,
+    PartyRoomManager partyManager,
+    CancellationToken ct) =>
+{
+    var (auth, error) = await partyManager.JoinRoomAsync(roomCode, request.DisplayName, ct);
+    return error is not null
+        ? Results.BadRequest(new { error })
+        : Results.Ok(auth);
+});
+
+app.MapHub<PartyHub>("/hubs/party");
 app.MapHub<RoomCommHub>("/hubs/comm");
 
 app.Run();

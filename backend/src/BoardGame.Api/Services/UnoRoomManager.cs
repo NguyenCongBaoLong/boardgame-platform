@@ -66,6 +66,51 @@ public sealed class UnoRoomManager
         return (new RoomAuthResponse(roomCode, playerId, token, state.Players[0].DisplayName), null);
     }
 
+    public async Task<PartyGameLaunchResult> CreateFromPartyAsync(
+        IReadOnlyList<PartyMemberSeed> members,
+        CancellationToken ct = default)
+    {
+        var host = members.FirstOrDefault(m => m.IsHost) ?? members.FirstOrDefault(m => !m.IsBot);
+        if (host is null) return PartyGameLaunchResult.Fail("Cần ít nhất 1 chủ phòng.");
+
+        string roomCode;
+        do { roomCode = GenerateRoomCode(); } while (_rooms.ContainsKey(roomCode));
+
+        var hostPlayerId = $"u-{Guid.NewGuid():N}"[..10];
+        var hostToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        var state = _engine.CreateRoom(roomCode, hostPlayerId, host.DisplayName, hostToken);
+        var creds = new Dictionary<string, PartyGameCredentials>
+        {
+            [host.PartyMemberId] = new(roomCode, hostPlayerId, hostToken, host.DisplayName)
+        };
+
+        foreach (var m in members)
+        {
+            if (m.PartyMemberId == host.PartyMemberId) continue;
+            if (m.IsBot)
+            {
+                var r = _engine.AddBot(state, hostPlayerId);
+                if (!r.Success) return PartyGameLaunchResult.Fail(r.Error ?? "Không thể thêm máy.");
+            }
+            else
+            {
+                var pid = $"u-{Guid.NewGuid():N}"[..10];
+                var tk = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+                var r = _engine.JoinRoom(state, pid, m.DisplayName, tk);
+                if (!r.Success) return PartyGameLaunchResult.Fail(r.Error ?? "Không thể thêm người chơi.");
+                creds[m.PartyMemberId] = new(roomCode, pid, tk, m.DisplayName);
+            }
+        }
+
+        var startRes = _engine.StartGame(state, hostPlayerId);
+        if (!startRes.Success) return PartyGameLaunchResult.Fail(startRes.Error ?? "Không thể bắt đầu UNO!.");
+
+        var session = new UnoRoomSession(state);
+        _rooms[roomCode] = session;
+        await _snapshotStore.SaveSnapshotAsync(state, ct);
+        return new PartyGameLaunchResult(true, roomCode, creds);
+    }
+
     public async Task<(RoomAuthResponse? Auth, string? Error)> JoinRoomAsync(
         string roomCode,
         string displayName,

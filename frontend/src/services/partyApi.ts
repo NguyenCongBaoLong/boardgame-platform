@@ -1,0 +1,334 @@
+import {
+  HubConnection,
+  HubConnectionBuilder,
+  HubConnectionState,
+  LogLevel,
+} from '@microsoft/signalr';
+import { getApiBaseUrl } from './healthApi';
+import type { GameKind } from './roomApi';
+import type { HubActionResult, RoomAuthSession } from '../types/game';
+
+export interface PartyMemberViewDto {
+  id: string;
+  displayName: string;
+  isHost: boolean;
+  isBot: boolean;
+  isConnected: boolean;
+}
+
+export interface PartyActiveGameDto {
+  gameType: GameKind;
+  gameRoomCode: string;
+  gamePlayerId: string;
+  gameReconnectToken: string;
+  displayName: string;
+}
+
+export interface PartyRoomViewDto {
+  roomCode: string;
+  viewerMemberId: string;
+  isHost: boolean;
+  selectedGame: GameKind;
+  enabledExpansions: string[];
+  members: PartyMemberViewDto[];
+  activeGame: PartyActiveGameDto | null;
+}
+
+export interface GameExpansionOption {
+  id: string;
+  name: string;
+  desc: string;
+  comingSoon?: boolean;
+}
+
+export interface GameCatalogItem {
+  id: GameKind;
+  icon: string;
+  name: string;
+  tagline: string;
+  minPlayers: number;
+  maxPlayers: number;
+  expansions: GameExpansionOption[];
+}
+
+export const GAME_CATALOG: GameCatalogItem[] = [
+  {
+    id: 'exploding-kittens',
+    icon: '💣',
+    name: 'Exploding Kittens',
+    tagline: 'Mèo Nổ · Rút bài tránh bom',
+    minPlayers: 2,
+    maxPlayers: 5,
+    expansions: [
+      { id: 'ek-base', name: 'Bản gốc (Core)', desc: 'Đủ bài hành động, Nope, Combo 2/3/5 lá.' },
+      { id: 'ek-imploding', name: 'Imploding Kittens', desc: 'Thêm Mèo Nổ ngược & Đảo chiều.', comingSoon: true },
+      { id: 'ek-streaking', name: 'Streaking Kittens', desc: 'Cầm Mèo Nổ trên tay không nổ.', comingSoon: true },
+    ],
+  },
+  {
+    id: 'bang',
+    icon: '🤠',
+    name: 'BANG!',
+    tagline: 'Miền Tây ẩn vai · 8 nhân vật',
+    minPlayers: 4,
+    maxPlayers: 7,
+    expansions: [
+      { id: 'bang-base', name: 'Bản chuẩn (4–7 người)', desc: 'Cảnh sát trưởng, Phó, Cướp, Kẻ phản bội.' },
+      { id: 'bang-dodge', name: 'Dodge City', desc: 'Thêm nhân vật & bài xanh lá.', comingSoon: true },
+    ],
+  },
+  {
+    id: 'uno',
+    icon: '🎨',
+    name: 'UNO!',
+    tagline: 'Kinh điển · Cộng dồn +2',
+    minPlayers: 2,
+    maxPlayers: 8,
+    expansions: [
+      { id: 'uno-base', name: 'Bản chuẩn + Cộng dồn +2', desc: 'Hô UNO! và bắt lỗi khi quên hô.' },
+      { id: 'uno-nomercy', name: 'UNO No Mercy', desc: 'Thêm +6, +10, Đổi tay 0-7.', comingSoon: true },
+    ],
+  },
+  {
+    id: 'ninja',
+    icon: '🥷',
+    name: 'Night of the Ninja',
+    tagline: 'Ẩn vai & Draft chiến thuật',
+    minPlayers: 4,
+    maxPlayers: 11,
+    expansions: [
+      { id: 'ninja-base', name: 'Bản gốc (Gia tộc Sen & Sếu)', desc: 'Draft 2 bước & 5 pha đêm bí mật.' },
+    ],
+  },
+  {
+    id: 'nana',
+    icon: '🍀',
+    name: 'Nana (Trio)',
+    tagline: 'Trí nhớ & Suy luận bộ 3',
+    minPlayers: 3,
+    maxPlayers: 6,
+    expansions: [
+      { id: 'nana-base', name: 'Bản chuẩn (Chế độ Gia vị)', desc: 'Gom 3 bộ Trio, bộ 3 số 7 hoặc 2 bộ nối thành 7.' },
+    ],
+  },
+  {
+    id: 'avalon',
+    icon: '🏰',
+    name: 'Avalon',
+    tagline: 'Hiệp sĩ Bàn tròn · Ẩn vai',
+    minPlayers: 5,
+    maxPlayers: 10,
+    expansions: [
+      { id: 'avalon-base', name: 'Bản chuẩn (Merlin, Percival, Morgana, Mordred, Oberon)', desc: 'Bỏ phiếu lập đội ẩn danh & giai đoạn Ám sát.' },
+      { id: 'avalon-lady', name: 'Quý Bà Hồ Nước (Lady of the Lake)', desc: 'Soi phe 1 người chơi sau mỗi nhiệm vụ.', comingSoon: true },
+    ],
+  },
+  {
+    id: 'splendor',
+    icon: '💎',
+    name: 'Splendor',
+    tagline: 'Đá quý Phục Hưng · 90 thẻ',
+    minPlayers: 2,
+    maxPlayers: 4,
+    expansions: [
+      { id: 'splendor-base', name: 'Bản gốc (90 thẻ + 10 Quý tộc)', desc: 'Đua 15 điểm Uy tín với vòng cuối công bằng.' },
+      { id: 'splendor-cities', name: 'Cities of Splendor', desc: 'Thêm Thành phố & Đồn lũy.', comingSoon: true },
+    ],
+  },
+  {
+    id: 'skull',
+    icon: '💀',
+    name: 'Skull',
+    tagline: 'Lừa gạt & Đấu giá Hoa/Đầu Lâu',
+    minPlayers: 3,
+    maxPlayers: 6,
+    expansions: [
+      { id: 'skull-base', name: 'Bản chuẩn (3 Hoa + 1 Đầu Lâu)', desc: 'Thắng 2 lần thử thách hoặc sống sót cuối cùng.' },
+    ],
+  },
+  {
+    id: 'side-effects',
+    icon: '💊',
+    name: 'Side Effects',
+    tagline: 'Thuốc & Tác dụng phụ · 95 lá',
+    minPlayers: 2,
+    maxPlayers: 8,
+    expansions: [
+      { id: 'se-base', name: 'Bản chuẩn 95 lá (Kickstarter)', desc: '8 Rối loạn, 7 Thuốc, Liệu pháp, Cơn bộc phát & Đổi bài 1-1.' },
+      { id: 'se-booster', name: 'Booster Shot Expansion', desc: 'Thêm Rối loạn & Thuốc mới.', comingSoon: true },
+    ],
+  },
+];
+
+const PARTY_STORAGE_KEY = 'bg_platform_party_v1';
+const PARTY_TTL_MS = 12 * 60 * 60 * 1000;
+
+interface PersistedPartySession extends RoomAuthSession {
+  savedAtMs?: number;
+}
+
+export function savePartySession(session: RoomAuthSession): void {
+  const payload: PersistedPartySession = { ...session, savedAtMs: Date.now() };
+  try {
+    localStorage.setItem(PARTY_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    sessionStorage.setItem(PARTY_STORAGE_KEY, JSON.stringify(payload));
+  }
+}
+
+export function loadPartySession(): RoomAuthSession | null {
+  try {
+    const raw = localStorage.getItem(PARTY_STORAGE_KEY) ?? sessionStorage.getItem(PARTY_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PersistedPartySession;
+    if (parsed.savedAtMs && Date.now() - parsed.savedAtMs > PARTY_TTL_MS) {
+      clearPartySession();
+      return null;
+    }
+    return {
+      roomCode: parsed.roomCode,
+      playerId: parsed.playerId,
+      reconnectToken: parsed.reconnectToken,
+      displayName: parsed.displayName,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearPartySession(): void {
+  try {
+    localStorage.removeItem(PARTY_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+  try {
+    sessionStorage.removeItem(PARTY_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+export async function createPartyRoom(displayName: string): Promise<RoomAuthSession> {
+  const response = await fetch(`${getApiBaseUrl()}/api/party/rooms`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ displayName }),
+  });
+  const payload = (await response.json()) as RoomAuthSession & { error?: string };
+  if (!response.ok) {
+    throw new Error(payload.error ?? `Không thể tạo phòng (HTTP ${response.status}).`);
+  }
+  return payload;
+}
+
+export async function joinPartyRoom(
+  roomCode: string,
+  displayName: string
+): Promise<RoomAuthSession> {
+  const normalized = roomCode.trim().toUpperCase();
+  const response = await fetch(
+    `${getApiBaseUrl()}/api/party/rooms/${encodeURIComponent(normalized)}/join`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName }),
+    }
+  );
+  const payload = (await response.json()) as RoomAuthSession & { error?: string };
+  if (!response.ok) {
+    throw new Error(payload.error ?? `Không thể vào phòng (HTTP ${response.status}).`);
+  }
+  return payload;
+}
+
+export class PartyHubClient {
+  private connection: HubConnection | null = null;
+  private session: RoomAuthSession | null = null;
+
+  async connect(
+    session: RoomAuthSession,
+    onStateUpdated: (state: PartyRoomViewDto) => void,
+    onConnectionChanged: (connected: boolean) => void
+  ): Promise<HubActionResult> {
+    await this.disconnect();
+    this.session = session;
+
+    const conn = new HubConnectionBuilder()
+      .withUrl(`${getApiBaseUrl()}/hubs/party`)
+      .withAutomaticReconnect()
+      .configureLogging(LogLevel.Warning)
+      .build();
+
+    conn.on('PartyStateUpdated', (nextState: PartyRoomViewDto) => {
+      onStateUpdated(nextState);
+    });
+
+    conn.onreconnecting(() => onConnectionChanged(false));
+    conn.onreconnected(async () => {
+      onConnectionChanged(true);
+      if (this.session) {
+        await conn.invoke<HubActionResult>(
+          'ConnectToParty',
+          this.session.roomCode,
+          this.session.playerId,
+          this.session.reconnectToken
+        );
+      }
+    });
+    conn.onclose(() => onConnectionChanged(false));
+
+    this.connection = conn;
+    await conn.start();
+    onConnectionChanged(true);
+
+    return conn.invoke<HubActionResult>(
+      'ConnectToParty',
+      session.roomCode,
+      session.playerId,
+      session.reconnectToken
+    );
+  }
+
+  async disconnect(): Promise<void> {
+    this.session = null;
+    if (this.connection) {
+      const conn = this.connection;
+      this.connection = null;
+      if (conn.state !== HubConnectionState.Disconnected) {
+        await conn.stop();
+      }
+    }
+  }
+
+  private invoke(method: string, ...args: unknown[]): Promise<HubActionResult> {
+    if (!this.connection || this.connection.state !== HubConnectionState.Connected) {
+      return Promise.resolve({ ok: false, error: 'Chưa kết nối tới phòng.' });
+    }
+    return this.connection.invoke<HubActionResult>(method, ...args);
+  }
+
+  selectGame(gameType: GameKind): Promise<HubActionResult> {
+    return this.invoke('SelectGame', gameType);
+  }
+
+  toggleExpansion(expansionId: string): Promise<HubActionResult> {
+    return this.invoke('ToggleExpansion', expansionId);
+  }
+
+  addBot(): Promise<HubActionResult> {
+    return this.invoke('AddBot');
+  }
+
+  removeBot(botId: string): Promise<HubActionResult> {
+    return this.invoke('RemoveBot', botId);
+  }
+
+  startSelectedGame(): Promise<HubActionResult> {
+    return this.invoke('StartSelectedGame');
+  }
+
+  returnToLobby(): Promise<HubActionResult> {
+    return this.invoke('ReturnToLobby');
+  }
+}

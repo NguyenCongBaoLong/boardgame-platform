@@ -61,6 +61,53 @@ public sealed class SideEffectsRoomManager
             (new RoomAuthResponse(roomCode, playerId, token, state.Players[0].DisplayName), null));
     }
 
+    public Task<PartyGameLaunchResult> CreateFromPartyAsync(
+        IReadOnlyList<PartyMemberSeed> members,
+        CancellationToken ct = default)
+    {
+        var host = members.FirstOrDefault(m => m.IsHost) ?? members.FirstOrDefault(m => !m.IsBot);
+        if (host is null) return Task.FromResult(PartyGameLaunchResult.Fail("Cần ít nhất 1 chủ phòng."));
+
+        string roomCode;
+        do { roomCode = GenerateRoomCode(); } while (_rooms.ContainsKey(roomCode));
+
+        var hostPlayerId = $"se-{Guid.NewGuid():N}"[..10];
+        var hostToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        var state = SideEffectsEngine.CreateRoom(roomCode, hostPlayerId, host.DisplayName);
+        var session = new SideEffectsRoomSession(state);
+        session.ReconnectTokens[hostPlayerId] = hostToken;
+
+        var creds = new Dictionary<string, PartyGameCredentials>
+        {
+            [host.PartyMemberId] = new(roomCode, hostPlayerId, hostToken, host.DisplayName)
+        };
+
+        foreach (var m in members)
+        {
+            if (m.PartyMemberId == host.PartyMemberId) continue;
+            if (m.IsBot)
+            {
+                var r = SideEffectsEngine.AddBot(state, hostPlayerId);
+                if (!r.IsOk) return Task.FromResult(PartyGameLaunchResult.Fail(r.Error ?? "Không thể thêm máy."));
+            }
+            else
+            {
+                var pid = $"se-{Guid.NewGuid():N}"[..10];
+                var tk = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+                var r = SideEffectsEngine.AddPlayer(state, pid, m.DisplayName);
+                if (!r.IsOk) return Task.FromResult(PartyGameLaunchResult.Fail(r.Error ?? "Không thể thêm người chơi."));
+                session.ReconnectTokens[pid] = tk;
+                creds[m.PartyMemberId] = new(roomCode, pid, tk, m.DisplayName);
+            }
+        }
+
+        var startRes = SideEffectsEngine.StartGame(state, hostPlayerId);
+        if (!startRes.IsOk) return Task.FromResult(PartyGameLaunchResult.Fail(startRes.Error ?? "Không thể bắt đầu Side Effects."));
+
+        _rooms[roomCode] = session;
+        return Task.FromResult(new PartyGameLaunchResult(true, roomCode, creds));
+    }
+
     public async Task<(RoomAuthResponse? Auth, string? Error)> JoinRoomAsync(
         string roomCode,
         string displayName,
