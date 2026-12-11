@@ -159,17 +159,18 @@ export const GAME_CATALOG: GameCatalogItem[] = [
       { id: 'se-booster', name: 'Booster Shot Expansion', desc: 'Thêm Rối loạn & Thuốc mới.', comingSoon: true },
     ],
   },
-  {
-    id: 'werewolf',
-    icon: '🐺',
-    name: 'Ma Sói (Werewolf)',
-    tagline: '14 vai trò tùy chỉnh · Tự động Quản Trò',
-    minPlayers: 5,
-    maxPlayers: 16,
-    expansions: [
-      { id: 'ww-custom', name: 'Tự do ghép 14 Vai trò', desc: 'Chủ phòng tự thêm/bớt từng vai ngay bên dưới trước khi vào ván!' },
-    ],
-  },
+  // Temporarily hidden until Werewolf is further polished:
+  // {
+  //   id: 'werewolf',
+  //   icon: '🐺',
+  //   name: 'Ma Sói (Werewolf)',
+  //   tagline: '14 vai trò tùy chỉnh · Tự động Quản Trò',
+  //   minPlayers: 5,
+  //   maxPlayers: 16,
+  //   expansions: [
+  //     { id: 'ww-custom', name: 'Tự do ghép 14 Vai trò', desc: 'Chủ phòng tự thêm/bớt từng vai ngay bên dưới trước khi vào ván!' },
+  //   ],
+  // },
 ];
 
 const PARTY_STORAGE_KEY = 'bg_platform_party_v1';

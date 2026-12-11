@@ -117,15 +117,7 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
           >
             💊 Side Effects
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={game === 'werewolf'}
-            className={`rules-game-btn${game === 'werewolf' ? ' is-active' : ''}`}
-            onClick={() => setGame('werewolf')}
-          >
-            🐺 Ma Sói
-          </button>
+          {/* Temporarily hidden until Werewolf is finalized */}
         </div>
 
         {/* Sub-tabs */}
