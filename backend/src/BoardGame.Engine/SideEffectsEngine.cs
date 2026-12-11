@@ -504,14 +504,25 @@ public static class SideEffectsEngine
         var toPlayer = state.Players.FirstOrDefault(p => p.Id == toPlayerId);
         if (fromPlayer is null || toPlayer is null)
             return SideEffectsActionResult.Fail("Người chơi không hợp lệ.");
-        if (toPlayer.IsBot)
-            return SideEffectsActionResult.Fail("Không thể thương lượng đổi bài với Máy (chỉ đổi với người chơi thật).");
         if (toPlayer.Hand.Count == 0)
             return SideEffectsActionResult.Fail($"{toPlayer.DisplayName} không còn bài trên tay để đổi.");
 
         var offered = fromPlayer.Hand.FirstOrDefault(c => c.Id == offeredCardId);
         if (offered is null)
             return SideEffectsActionResult.Fail("Lá bài đề nghị đổi không có trên tay bạn.");
+
+        // If target is a Bot, auto-accept the trade immediately so players can trade in Bot rooms too!
+        if (toPlayer.IsBot)
+        {
+            var botCard = toPlayer.Hand.FirstOrDefault(c => c.Kind != SideEffectsCardKind.Therapy) ?? toPlayer.Hand[0];
+            fromPlayer.Hand.Remove(offered);
+            toPlayer.Hand.Remove(botCard);
+            fromPlayer.Hand.Add(botCard);
+            toPlayer.Hand.Add(offered);
+            PruneStaleTrades(state);
+            AppendLog(state, $"🤝 {fromPlayer.DisplayName} đã đổi bài 1-1 với {toPlayer.DisplayName}!");
+            return SideEffectsActionResult.Ok();
+        }
 
         // Replace any existing offer from same sender to same recipient
         state.PendingTrades.RemoveAll(t => t.FromPlayerId == fromPlayerId && t.ToPlayerId == toPlayerId);

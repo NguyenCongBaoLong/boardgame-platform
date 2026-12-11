@@ -631,3 +631,10 @@
   padding: 9px 10px;
   font-size: 0.9rem;
 }
+
+.se-slot-episode {
+  margin-top: 3px;
+  font-size: 0.71rem;
+  color: #fda4af;
+  font-weight: 700;
+}

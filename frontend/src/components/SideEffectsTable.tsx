@@ -52,7 +52,7 @@ export function SideEffectsTable({
   const [showLog, setShowLog] = useState(false);
 
   const me = state.players.find((p) => p.id === state.viewerPlayerId);
-  const humanOpponents = state.players.filter((p) => p.id !== state.viewerPlayerId && !p.isBot);
+  const tradeOpponents = state.players.filter((p) => p.id !== state.viewerPlayerId);
   const isHost = Boolean(me?.isHost);
   const canPlay = state.isMyTurn && state.phase === 'PlayerTurn' && state.playsRemaining > 0;
   const currentPlayerName =
@@ -123,10 +123,14 @@ export function SideEffectsTable({
       }
     } else if (selectedCard.kind === 'Episode') {
       for (const opp of opponents) {
-        if (opp.untreatedCount > 0) {
+        const untreated = opp.psyche.filter((s) => !s.isTreated);
+        if (untreated.length > 0) {
+          const preview = untreated
+            .map((u) => `${DISORDER_META[u.disorder].icon}${DISORDER_META[u.disorder].name}: ${DISORDER_META[u.disorder].episodeEffect}`)
+            .join(' | ');
           options.push({
             label: `⚡ Kích hoạt Cơn bộc phát lên ${opp.displayName}`,
-            sub: `Đang có ${opp.untreatedCount} rối loạn chưa trị (${opp.handCount} lá trên tay)`,
+            sub: preview,
             targetPlayerId: opp.id,
             targetDisorder: null,
           });
@@ -363,6 +367,9 @@ export function SideEffectsTable({
                               {slot.isTreated ? `✅ ${slot.attachedDrug?.name}` : '⚠️ Chưa trị'}
                             </span>
                           </div>
+                          {!slot.isTreated && (
+                            <div className="se-slot-episode">⚡ Bộc phát: {meta.episodeEffect}</div>
+                          )}
                           {slot.attachedDrug && slot.attachedDrug.sideEffects.length > 0 && (
                             <div className="se-slot-se">
                               ☣️ Tác dụng phụ:{' '}
@@ -388,17 +395,17 @@ export function SideEffectsTable({
               🃏 Bài trên tay bạn ({state.myHand.length} lá
               {state.phase === 'DiscardExcess' && state.isMyTurn ? ' — bấm lá để bỏ!' : ''})
             </h3>
-            {state.phase !== 'GameOver' && humanOpponents.length > 0 && state.myHand.length > 0 && (
+            {state.phase !== 'GameOver' && tradeOpponents.length > 0 && state.myHand.length > 0 && (
               <button
                 type="button"
                 className="se-btn-accent"
                 onClick={() => {
-                  setTradeTargetId(humanOpponents[0].id);
+                  setTradeTargetId(tradeOpponents[0].id);
                   setTradeCardId(state.myHand[0].id);
                   setShowTradeComposer(true);
                 }}
               >
-                🤝 Đổi bài với người khác
+                🤝 Đổi bài 1-1
               </button>
             )}
           </div>
@@ -441,7 +448,16 @@ export function SideEffectsTable({
                   </div>
                 )}
 
-                {card.kind !== 'Drug' && (
+                {card.kind === 'Disorder' && card.disorderType && (
+                  <div className="se-card-details">
+                    <div>{ACTION_DESC.Disorder}</div>
+                    <div className="se-card-se-warn">
+                      ⚡ Bộc phát: {DISORDER_META[card.disorderType].episodeEffect}
+                    </div>
+                  </div>
+                )}
+
+                {card.kind !== 'Drug' && card.kind !== 'Disorder' && (
                   <div className="se-card-details">{ACTION_DESC[card.kind]}</div>
                 )}
               </button>
@@ -486,8 +502,9 @@ export function SideEffectsTable({
                 value={tradeTargetId}
                 onChange={(e) => setTradeTargetId(e.target.value)}
               >
-                {humanOpponents.map((opp) => (
+                {tradeOpponents.map((opp) => (
                   <option key={opp.id} value={opp.id}>
+                    {opp.isBot ? '🤖 ' : ''}
                     {opp.displayName} (đang cầm {opp.handCount} lá)
                   </option>
                 ))}
