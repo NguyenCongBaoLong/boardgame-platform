@@ -179,7 +179,10 @@ public sealed class ExplodingKittensEngine
         return EngineResult.Ok();
     }
 
-    public EngineResult StartGame(GameState state, string requesterPlayerId)
+    public EngineResult StartGame(
+        GameState state,
+        string requesterPlayerId,
+        IReadOnlyCollection<string>? enabledExpansions = null)
     {
         if (state.Phase != GamePhase.WaitingForPlayers)
         {
@@ -205,6 +208,15 @@ public sealed class ExplodingKittensEngine
         state.PeekPlayerId = null;
         state.PeekCards.Clear();
         state.WinnerPlayerId = null;
+        state.TurnDirection = 1;
+        state.ImplodingKittenFaceUp = false;
+        if (enabledExpansions is not null)
+        {
+            state.EnabledExpansions = new HashSet<string>(enabledExpansions, StringComparer.OrdinalIgnoreCase);
+        }
+
+        var hasImploding = state.EnabledExpansions.Contains("ek-imploding");
+        var hasStreaking = state.EnabledExpansions.Contains("ek-streaking");
 
         // Build base deck (without Exploding Kittens and Defuses)
         var baseDeck = new List<Card>();
@@ -219,6 +231,21 @@ public sealed class ExplodingKittensEngine
         AddCards(state, baseDeck, CardType.HairyPotatoCat, 4);
         AddCards(state, baseDeck, CardType.Cattermelon, 4);
         AddCards(state, baseDeck, CardType.RainbowRalphingCat, 4);
+
+        if (hasImploding)
+        {
+            AddCards(state, baseDeck, CardType.Reverse, 4);
+            AddCards(state, baseDeck, CardType.DrawFromTheBottom, 4);
+            AddCards(state, baseDeck, CardType.FeralCat, 4);
+        }
+
+        if (hasStreaking)
+        {
+            AddCards(state, baseDeck, CardType.StreakingKitten, 1);
+            AddCards(state, baseDeck, CardType.SuperSkip, 2);
+            AddCards(state, baseDeck, CardType.SwapTopAndBottom, 3);
+            AddCards(state, baseDeck, CardType.SeeTheFuture5x, 2);
+        }
 
         ShuffleList(baseDeck);
 
@@ -237,7 +264,12 @@ public sealed class ExplodingKittensEngine
 
         var extraDefuseCount = state.Players.Count <= 3 ? 2 : Math.Max(1, 6 - state.Players.Count);
         AddCards(state, baseDeck, CardType.Defuse, extraDefuseCount);
-        AddCards(state, baseDeck, CardType.ExplodingKitten, state.Players.Count - 1);
+        var bombCount = (state.Players.Count - 1) + (hasStreaking ? 1 : 0);
+        AddCards(state, baseDeck, CardType.ExplodingKitten, bombCount);
+        if (hasImploding)
+        {
+            AddCards(state, baseDeck, CardType.ImplodingKitten, 1);
+        }
 
         ShuffleList(baseDeck);
         state.DrawPile.AddRange(baseDeck);
@@ -309,30 +341,35 @@ public sealed class ExplodingKittensEngine
                 CardType.Shuffle => PendingActionKind.Shuffle,
                 CardType.SeeTheFuture => PendingActionKind.SeeTheFuture,
                 CardType.Favor => PendingActionKind.Favor,
+                CardType.Reverse => PendingActionKind.Reverse,
+                CardType.DrawFromTheBottom => PendingActionKind.DrawFromTheBottom,
+                CardType.SuperSkip => PendingActionKind.SuperSkip,
+                CardType.SwapTopAndBottom => PendingActionKind.SwapTopAndBottom,
+                CardType.SeeTheFuture5x => PendingActionKind.SeeTheFuture5x,
                 _ => throw new InvalidOperationException("Unreachable.")
             };
         }
         else if (selectedCards.Count == 2)
         {
-            if (selectedCards[0].Type != selectedCards[1].Type ||
-                selectedCards[0].Type == CardType.ExplodingKitten)
+            if (selectedCards.Any(c => c.Type is CardType.ExplodingKitten or CardType.ImplodingKitten) ||
+                !AreMatchingComboCards(selectedCards))
             {
-                return EngineResult.Fail("Combo 2 lá phải là 2 lá giống hệt nhau.");
+                return EngineResult.Fail("Combo 2 lá phải là 2 lá giống nhau (hoặc ghép với Feral Cat).");
             }
             kind = PendingActionKind.TwoOfAKindSteal;
         }
         else if (selectedCards.Count == 3)
         {
-            if (selectedCards.Any(c => c.Type == CardType.ExplodingKitten) ||
-                selectedCards.Select(c => c.Type).Distinct().Count() != 1)
+            if (selectedCards.Any(c => c.Type is CardType.ExplodingKitten or CardType.ImplodingKitten) ||
+                !AreMatchingComboCards(selectedCards))
             {
-                return EngineResult.Fail("Combo 3 lá phải là 3 lá giống hệt nhau.");
+                return EngineResult.Fail("Combo 3 lá phải là 3 lá giống nhau (hoặc ghép với Feral Cat).");
             }
             kind = PendingActionKind.ThreeOfAKindDemand;
         }
         else if (selectedCards.Count == 5)
         {
-            if (selectedCards.Any(c => c.Type == CardType.ExplodingKitten) ||
+            if (selectedCards.Any(c => c.Type is CardType.ExplodingKitten or CardType.ImplodingKitten) ||
                 selectedCards.Select(c => c.Type).Distinct().Count() != 5)
             {
                 return EngineResult.Fail("Combo 5 lá phải gồm 5 lá khác loại hoàn toàn.");
@@ -545,6 +582,73 @@ public sealed class ExplodingKittensEngine
                     "SEE_THE_FUTURE_RESOLVED",
                     $"{actor.DisplayName} đã nhìn trộm {state.PeekCards.Count} lá bài đầu tiên.",
                     actor.PlayerId);
+                break;
+
+            case PendingActionKind.SeeTheFuture5x:
+                state.PeekPlayerId = actor.PlayerId;
+                state.PeekCards = state.DrawPile.Take(5).ToList();
+                state.PendingAction = null;
+                state.Phase = GamePhase.TurnActionWindow;
+                AppendEvent(
+                    state,
+                    "SEE_THE_FUTURE_5X_RESOLVED",
+                    $"{actor.DisplayName} đã soi trước {state.PeekCards.Count} lá bài đầu tiên (5x)!",
+                    actor.PlayerId);
+                break;
+
+            case PendingActionKind.Reverse:
+                state.PendingAction = null;
+                state.Phase = GamePhase.TurnActionWindow;
+                state.TurnDirection = -state.TurnDirection;
+                AppendEvent(
+                    state,
+                    "REVERSE_RESOLVED",
+                    $"{actor.DisplayName} đã Đảo Chiều vòng đánh và bỏ qua lượt rút!",
+                    actor.PlayerId);
+                ConsumeDrawTurnOrAdvance(state);
+                break;
+
+            case PendingActionKind.SuperSkip:
+                state.PendingAction = null;
+                state.Phase = GamePhase.TurnActionWindow;
+                state.RemainingDrawsForCurrentTurn = 1;
+                AppendEvent(
+                    state,
+                    "SUPER_SKIP_RESOLVED",
+                    $"{actor.DisplayName} dùng Super Skip — kết thúc toàn bộ lượt rút ngay lập tức!",
+                    actor.PlayerId);
+                ConsumeDrawTurnOrAdvance(state);
+                break;
+
+            case PendingActionKind.SwapTopAndBottom:
+                state.PendingAction = null;
+                state.Phase = GamePhase.TurnActionWindow;
+                if (state.DrawPile.Count >= 2)
+                {
+                    (state.DrawPile[0], state.DrawPile[^1]) = (state.DrawPile[^1], state.DrawPile[0]);
+                }
+                AppendEvent(
+                    state,
+                    "SWAP_TOP_BOTTOM_RESOLVED",
+                    $"{actor.DisplayName} đã hoán đổi lá trên cùng và lá dưới cùng của bộ bài!",
+                    actor.PlayerId);
+                break;
+
+            case PendingActionKind.DrawFromTheBottom:
+                state.PendingAction = null;
+                state.Phase = GamePhase.TurnActionWindow;
+                if (state.DrawPile.Count > 0)
+                {
+                    ClearPeek(state);
+                    var bottomCard = state.DrawPile[^1];
+                    state.DrawPile.RemoveAt(state.DrawPile.Count - 1);
+                    AppendEvent(
+                        state,
+                        "DRAW_BOTTOM_RESOLVED",
+                        $"{actor.DisplayName} rút lá dưới cùng của bộ bài (Draw From The Bottom).",
+                        actor.PlayerId);
+                    ResolveDrawnCard(state, actor, bottomCard);
+                }
                 break;
 
             case PendingActionKind.Favor:
@@ -824,8 +928,55 @@ public sealed class ExplodingKittensEngine
         var drawn = state.DrawPile[0];
         state.DrawPile.RemoveAt(0);
 
+        ResolveDrawnCard(state, currentPlayer, drawn);
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    private void ResolveDrawnCard(GameState state, PlayerState currentPlayer, Card drawn)
+    {
+        if (drawn.Type == CardType.ImplodingKitten)
+        {
+            if (!state.ImplodingKittenFaceUp)
+            {
+                state.ImplodingKittenFaceUp = true;
+                state.PendingExplodingKitten = drawn;
+                state.DefusingPlayerId = currentPlayer.PlayerId;
+                state.Phase = GamePhase.PendingChoiceDefuse;
+                AppendEvent(
+                    state,
+                    "IMPLODING_FLIPPED",
+                    $"☢️ {currentPlayer.DisplayName} rút trúng Imploding Kitten (úp) — lật ngửa lên và chọn vị trí nhét lại! Người rút sau sẽ NỔ KHÔNG THỂ GỠ!",
+                    currentPlayer.PlayerId);
+                return;
+            }
+
+            // Face-up Imploding Kitten: UNBLOCKABLE explosion!
+            EliminatePlayer(
+                state,
+                currentPlayer,
+                drawn,
+                $"☢️ BÙM! {currentPlayer.DisplayName} rút trúng Imploding Kitten ĐANG NGỬA — không thể dùng Defuse, bị loại ngay lập tức!");
+            return;
+        }
+
         if (drawn.Type == CardType.ExplodingKitten)
         {
+            // Streaking Kitten protects 1 Exploding Kitten safely in hand!
+            var hasStreaking = currentPlayer.Hand.Any(c => c.Type == CardType.StreakingKitten);
+            var alreadyHoldingBomb = currentPlayer.Hand.Any(c => c.Type == CardType.ExplodingKitten);
+            if (hasStreaking && !alreadyHoldingBomb)
+            {
+                currentPlayer.Hand.Add(drawn);
+                AppendEvent(
+                    state,
+                    "STREAKING_SAVED",
+                    $"🏃‍♂️ {currentPlayer.DisplayName} rút trúng Mèo Nổ nhưng đang có Streaking Kitten nên bí mật cầm bom trên tay an toàn!",
+                    currentPlayer.PlayerId);
+                ConsumeDrawTurnOrAdvance(state);
+                return;
+            }
+
             var defuse = currentPlayer.Hand.FirstOrDefault(c => c.Type == CardType.Defuse);
             if (defuse is not null)
             {
@@ -840,43 +991,15 @@ public sealed class ExplodingKittensEngine
                     "EXPLODING_DEFUSED",
                     $"{currentPlayer.DisplayName} rút trúng Mèo Nổ nhưng đã dùng Defuse! Đang chọn vị trí đặt lại bom...",
                     currentPlayer.PlayerId);
-                BumpVersion(state);
-                return EngineResult.Ok();
+                return;
             }
 
-            // Player explodes!
-            currentPlayer.IsAlive = false;
-            state.DiscardPile.Add(drawn);
-            state.DiscardPile.AddRange(currentPlayer.Hand);
-            currentPlayer.Hand.Clear();
-            state.Phase = GamePhase.PlayerEliminated;
-
-            AppendEvent(
+            EliminatePlayer(
                 state,
-                "PLAYER_ELIMINATED",
-                $"BÙM! {currentPlayer.DisplayName} rút trúng Mèo Nổ và không có Defuse — đã bị loại!",
-                currentPlayer.PlayerId);
-
-            var alivePlayers = state.Players.Where(p => p.IsAlive).ToList();
-            if (alivePlayers.Count <= 1)
-            {
-                state.WinnerPlayerId = alivePlayers.FirstOrDefault()?.PlayerId;
-                state.Phase = GamePhase.GameOver;
-                var winnerName = alivePlayers.FirstOrDefault()?.DisplayName ?? "Không xác định";
-                AppendEvent(
-                    state,
-                    "GAME_OVER",
-                    $"Trò chơi kết thúc! Người chiến thắng là {winnerName}!",
-                    state.WinnerPlayerId);
-            }
-            else
-            {
-                AdvanceToNextAlivePlayer(state, 1);
-                state.Phase = GamePhase.TurnActionWindow;
-            }
-
-            BumpVersion(state);
-            return EngineResult.Ok();
+                currentPlayer,
+                drawn,
+                $"BÙM! {currentPlayer.DisplayName} rút trúng Mèo Nổ và không có Defuse — đã bị loại!");
+            return;
         }
 
         currentPlayer.Hand.Add(drawn);
@@ -887,8 +1010,35 @@ public sealed class ExplodingKittensEngine
             currentPlayer.PlayerId);
 
         ConsumeDrawTurnOrAdvance(state);
-        BumpVersion(state);
-        return EngineResult.Ok();
+    }
+
+    private void EliminatePlayer(GameState state, PlayerState currentPlayer, Card bombCard, string message)
+    {
+        currentPlayer.IsAlive = false;
+        state.DiscardPile.Add(bombCard);
+        state.DiscardPile.AddRange(currentPlayer.Hand);
+        currentPlayer.Hand.Clear();
+        state.Phase = GamePhase.PlayerEliminated;
+
+        AppendEvent(state, "PLAYER_ELIMINATED", message, currentPlayer.PlayerId);
+
+        var alivePlayers = state.Players.Where(p => p.IsAlive).ToList();
+        if (alivePlayers.Count <= 1)
+        {
+            state.WinnerPlayerId = alivePlayers.FirstOrDefault()?.PlayerId;
+            state.Phase = GamePhase.GameOver;
+            var winnerName = alivePlayers.FirstOrDefault()?.DisplayName ?? "Không xác định";
+            AppendEvent(
+                state,
+                "GAME_OVER",
+                $"Trò chơi kết thúc! Người chiến thắng là {winnerName}!",
+                state.WinnerPlayerId);
+        }
+        else
+        {
+            AdvanceToNextAlivePlayer(state, 1);
+            state.Phase = GamePhase.TurnActionWindow;
+        }
     }
 
     public EngineResult ReinsertExplodingKitten(GameState state, string playerId, int insertIndex)
@@ -1027,9 +1177,10 @@ public sealed class ExplodingKittensEngine
     private void AdvanceToNextAlivePlayer(GameState state, int drawsForNextPlayer)
     {
         var count = state.Players.Count;
+        var dir = state.TurnDirection == -1 ? -1 : 1;
         for (var offset = 1; offset <= count; offset++)
         {
-            var nextIndex = (state.CurrentTurnPlayerIndex + offset) % count;
+            var nextIndex = ((state.CurrentTurnPlayerIndex + offset * dir) % count + count) % count;
             if (state.Players[nextIndex].IsAlive)
             {
                 state.CurrentTurnPlayerIndex = nextIndex;
@@ -1067,12 +1218,27 @@ public sealed class ExplodingKittensEngine
         return null;
     }
 
+    private static bool AreMatchingComboCards(List<Card> cards)
+    {
+        var nonFeralTypes = cards
+            .Where(c => c.Type != CardType.FeralCat)
+            .Select(c => c.Type)
+            .Distinct()
+            .ToList();
+        return nonFeralTypes.Count <= 1;
+    }
+
     private static bool IsPlayableSingleAction(CardType type) => type is
         CardType.Skip or
         CardType.Attack or
         CardType.Shuffle or
         CardType.SeeTheFuture or
-        CardType.Favor;
+        CardType.Favor or
+        CardType.Reverse or
+        CardType.DrawFromTheBottom or
+        CardType.SuperSkip or
+        CardType.SwapTopAndBottom or
+        CardType.SeeTheFuture5x;
 
     private static void ClearPeek(GameState state)
     {

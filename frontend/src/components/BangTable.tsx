@@ -303,11 +303,14 @@ export function BangTable({
     if (card.type === 'Bang' || (card.type === 'Missed' && me?.characterId === 'CalamityJanet')) {
       return aliveOpps.filter((o) => (o.distanceFromViewer ?? 99) <= state.viewerWeaponRange);
     }
-    if (card.type === 'Panic') {
+    if (card.type === 'Panic' || card.type === 'Punch') {
       return aliveOpps.filter((o) => (o.distanceFromViewer ?? 99) <= 1);
     }
     if (card.type === 'Jail') {
       return aliveOpps.filter((o) => o.revealedRole !== 'Sheriff');
+    }
+    if (card.type === 'Tequila') {
+      return me?.isAlive ? [me, ...aliveOpps] : aliveOpps;
     }
     return aliveOpps;
   };

@@ -382,5 +382,100 @@ export function CardArtwork({ type }: CardArtworkProps) {
           <ellipse cx="60" cy="54" rx="14" ry="7" fill="none" stroke={INK} strokeWidth="3" />
         </svg>
       );
+
+    case 'ImplodingKitten':
+      return (
+        <svg viewBox="0 0 120 110" className="ek-art-svg" aria-hidden="true">
+          <circle cx="60" cy="55" r="42" fill="#4c1d95" stroke={INK} strokeWidth="3.5" />
+          <circle cx="60" cy="55" r="28" fill="#7c3aed" stroke="#facc15" strokeWidth="3" strokeDasharray="8 5" />
+          <circle cx="60" cy="55" r="14" fill="#18181b" stroke={INK} strokeWidth="3" />
+          <polygon points="44,36 48,22 56,33" fill="#facc15" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+          <polygon points="76,36 72,22 64,33" fill="#facc15" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+          <circle cx="54" cy="53" r="3.2" fill="#facc15" />
+          <circle cx="66" cy="53" r="3.2" fill="#facc15" />
+          <text x="60" y="96" textAnchor="middle" fill="#fef08a" fontSize="13" fontWeight="900">IMPLODE</text>
+        </svg>
+      );
+
+    case 'Reverse':
+      return (
+        <svg viewBox="0 0 120 110" className="ek-art-svg" aria-hidden="true">
+          <path d="M24,44 C36,18 84,18 96,44" fill="none" stroke="#ffffff" strokeWidth="8" strokeLinecap="round" />
+          <polygon points="96,24 106,48 82,46" fill="#fde047" stroke={INK} strokeWidth="2.8" strokeLinejoin="round" />
+          <path d="M96,68 C84,94 36,94 24,68" fill="none" stroke="#ffffff" strokeWidth="8" strokeLinecap="round" />
+          <polygon points="24,88 14,64 38,66" fill="#fde047" stroke={INK} strokeWidth="2.8" strokeLinejoin="round" />
+          <circle cx="60" cy="56" r="16" fill="#fed7aa" stroke={INK} strokeWidth="3" />
+          <circle cx="55" cy="54" r="2.5" fill={INK} />
+          <circle cx="65" cy="54" r="2.5" fill={INK} />
+          <path d="M56,61 Q60,65 64,61" fill="none" stroke={INK} strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'DrawFromTheBottom':
+      return (
+        <svg viewBox="0 0 120 110" className="ek-art-svg" aria-hidden="true">
+          <rect x="34" y="16" width="52" height="16" rx="4" fill="#cbd5e1" stroke={INK} strokeWidth="2.6" />
+          <rect x="34" y="36" width="52" height="16" rx="4" fill="#e2e8f0" stroke={INK} strokeWidth="2.6" />
+          <rect x="34" y="58" width="52" height="18" rx="4" fill="#fde047" stroke={INK} strokeWidth="3" />
+          <path d="M60,78 L60,98" stroke="#ffffff" strokeWidth="7" strokeLinecap="round" />
+          <polygon points="46,88 74,88 60,104" fill="#ef4444" stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />
+        </svg>
+      );
+
+    case 'FeralCat':
+      return (
+        <svg viewBox="0 0 120 110" className="ek-art-svg" aria-hidden="true">
+          <circle cx="60" cy="58" r="28" fill="#fb923c" stroke={INK} strokeWidth="3.5" />
+          <polygon points="36,42 32,16 54,32" fill="#fb923c" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+          <polygon points="84,42 88,16 66,32" fill="#fb923c" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+          <circle cx="49" cy="54" r="5" fill="#fde047" stroke={INK} strokeWidth="2.2" />
+          <circle cx="71" cy="54" r="5" fill="#fde047" stroke={INK} strokeWidth="2.2" />
+          <circle cx="49" cy="54" r="2" fill={INK} />
+          <circle cx="71" cy="54" r="2" fill={INK} />
+          <text x="60" y="96" textAnchor="middle" fill="#ffffff" fontSize="14" fontWeight="900">★ WILD ★</text>
+        </svg>
+      );
+
+    case 'StreakingKitten':
+      return (
+        <svg viewBox="0 0 120 110" className="ek-art-svg" aria-hidden="true">
+          <path d="M60,14 L96,28 L92,66 C88,84 74,94 60,100 C46,94 32,84 28,66 L24,28 Z" fill="#fef08a" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
+          <circle cx="60" cy="56" r="19" fill="#ffffff" stroke={INK} strokeWidth="3" />
+          <polygon points="45,44 46,29 56,39" fill="#ffffff" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+          <polygon points="75,44 74,29 64,39" fill="#ffffff" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+          <circle cx="53" cy="54" r="2.8" fill={INK} />
+          <circle cx="67" cy="54" r="2.8" fill={INK} />
+          <path d="M55,63 Q60,68 65,63" fill="none" stroke={INK} strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'SuperSkip':
+      return (
+        <svg viewBox="0 0 120 110" className="ek-art-svg" aria-hidden="true">
+          <polygon points="68,10 30,60 56,60 48,100 90,48 64,48" fill="#facc15" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
+          <text x="60" y="102" textAnchor="middle" fill="#ffffff" fontSize="12" fontWeight="900">SUPER SKIP</text>
+        </svg>
+      );
+
+    case 'SwapTopAndBottom':
+      return (
+        <svg viewBox="0 0 120 110" className="ek-art-svg" aria-hidden="true">
+          <rect x="24" y="16" width="44" height="22" rx="5" fill="#fde047" stroke={INK} strokeWidth="3" />
+          <rect x="24" y="72" width="44" height="22" rx="5" fill="#bae6fd" stroke={INK} strokeWidth="3" />
+          <path d="M84,26 L84,84" stroke="#ffffff" strokeWidth="6" strokeLinecap="round" />
+          <polygon points="72,36 96,36 84,18" fill="#fde047" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+          <polygon points="72,74 96,74 84,92" fill="#bae6fd" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+        </svg>
+      );
+
+    case 'SeeTheFuture5x':
+      return (
+        <svg viewBox="0 0 120 110" className="ek-art-svg" aria-hidden="true">
+          <circle cx="60" cy="54" r="34" fill="#a78bfa" stroke={INK} strokeWidth="3.5" />
+          <circle cx="48" cy="42" r="9" fill="#ede9fe" opacity="0.7" />
+          <text x="60" y="64" textAnchor="middle" fill="#fef08a" fontSize="30" fontWeight="900" stroke={INK} strokeWidth="1.5">5×</text>
+          <rect x="34" y="88" width="52" height="12" rx="5" fill="#4c1d95" stroke={INK} strokeWidth="2.8" />
+        </svg>
+      );
   }
 }

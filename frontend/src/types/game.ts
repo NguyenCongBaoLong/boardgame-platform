@@ -11,7 +11,17 @@ export type CardType =
   | 'BeardCat'
   | 'HairyPotatoCat'
   | 'Cattermelon'
-  | 'RainbowRalphingCat';
+  | 'RainbowRalphingCat'
+  // Imploding Kittens expansion
+  | 'ImplodingKitten'
+  | 'Reverse'
+  | 'DrawFromTheBottom'
+  | 'FeralCat'
+  // Streaking Kittens expansion
+  | 'StreakingKitten'
+  | 'SuperSkip'
+  | 'SwapTopAndBottom'
+  | 'SeeTheFuture5x';
 
 export type GamePhase =
   | 'WaitingForPlayers'
@@ -233,5 +243,77 @@ export const CARD_META: Record<CardType, CardMeta> = {
     cornerIcon: '🌈',
     theme: 'cat-rainbow',
     isCatCard: true,
+  },
+  // Imploding Kittens expansion
+  ImplodingKitten: {
+    title: 'IMPLODING KITTEN',
+    subtitle: 'MÈO NỔ NGƯỢC',
+    cornerTag: 'NỔ!',
+    shortDesc: 'LẦN 1 ÚP LẬT NGỬA · LẦN 2 NỔ KHÔNG GỠ ĐƯỢC',
+    cornerIcon: '☢️',
+    theme: 'bomb',
+  },
+  Reverse: {
+    title: 'REVERSE',
+    subtitle: 'ĐẢO CHIỀU',
+    cornerTag: 'ĐẢO',
+    shortDesc: 'ĐẢO CHIỀU VÒNG CHƠI & KẾT THÚC 1 LƯỢT',
+    cornerIcon: '🔄',
+    theme: 'skip',
+    isSinglePlayable: true,
+  },
+  DrawFromTheBottom: {
+    title: 'DRAW BOTTOM',
+    subtitle: 'RÚT ĐÁY BỘ BÀI',
+    cornerTag: 'ĐÁY',
+    shortDesc: 'RÚT LÁ DƯỚI CÙNG CỦA BỘ BÀI & HẾT LƯỢT',
+    cornerIcon: '⬇️',
+    theme: 'shuffle',
+    isSinglePlayable: true,
+  },
+  FeralCat: {
+    title: 'FERAL CAT',
+    subtitle: 'MÈO HOANG · WILD',
+    cornerTag: 'WILD',
+    shortDesc: 'THAY THẾ BẤT KỲ LÁ MÈO NÀO TRONG COMBO',
+    cornerIcon: '🐾',
+    theme: 'cat-rainbow',
+    isCatCard: true,
+  },
+  // Streaking Kittens expansion
+  StreakingKitten: {
+    title: 'STREAKING KITTEN',
+    subtitle: 'MÈO CHẠY TRẦN',
+    cornerTag: 'GIỮ',
+    shortDesc: 'BỊ ĐỘNG: GIỮ 1 MÈO NỔ TRÊN TAY KHÔNG BỊ NỔ',
+    cornerIcon: '🛡️',
+    theme: 'defuse',
+  },
+  SuperSkip: {
+    title: 'SUPER SKIP',
+    subtitle: 'SIÊU NÉ LƯỢT',
+    cornerTag: 'S-SKIP',
+    shortDesc: 'BỎ QUA TOÀN BỘ LƯỢT RÚT (KỂ CẢ BỊ ATTACK)',
+    cornerIcon: '⚡',
+    theme: 'skip',
+    isSinglePlayable: true,
+  },
+  SwapTopAndBottom: {
+    title: 'SWAP TOP & BOTTOM',
+    subtitle: 'ĐỔI ĐẦU & ĐÁY',
+    cornerTag: 'ĐỔI',
+    shortDesc: 'HOÁN ĐỔI LÁ TRÊN CÙNG & LÁ DƯỚI CÙNG',
+    cornerIcon: '↕️',
+    theme: 'shuffle',
+    isSinglePlayable: true,
+  },
+  SeeTheFuture5x: {
+    title: 'SEE THE FUTURE (5X)',
+    subtitle: 'SOI TƯƠNG LAI ×5',
+    cornerTag: 'SOI 5',
+    shortDesc: 'XEM BÍ MẬT 5 LÁ TRÊN CÙNG BỘ BÀI',
+    cornerIcon: '🔮',
+    theme: 'future',
+    isSinglePlayable: true,
   },
 };

@@ -62,20 +62,20 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     maxPlayers: 5,
     expansions: [
       { id: 'ek-base', name: 'Bản gốc (Core)', desc: 'Đủ bài hành động, Nope, Combo 2/3/5 lá.' },
-      { id: 'ek-imploding', name: 'Imploding Kittens', desc: 'Thêm Mèo Nổ ngược & Đảo chiều.', comingSoon: true },
-      { id: 'ek-streaking', name: 'Streaking Kittens', desc: 'Cầm Mèo Nổ trên tay không nổ.', comingSoon: true },
+      { id: 'ek-imploding', name: 'Imploding Kittens', desc: 'Thêm Mèo Nổ Ngược (không gỡ được), Đảo chiều, Rút đáy & Mèo Hoang.' },
+      { id: 'ek-streaking', name: 'Streaking Kittens', desc: 'Cầm Mèo Nổ trên tay không nổ, Siêu né, Đổi đầu/đáy & Soi 5 lá.' },
     ],
   },
   {
     id: 'bang',
     icon: '🤠',
     name: 'BANG!',
-    tagline: 'Miền Tây ẩn vai · 8 nhân vật',
+    tagline: 'Miền Tây ẩn vai · 8–12 nhân vật',
     minPlayers: 4,
     maxPlayers: 7,
     expansions: [
       { id: 'bang-base', name: 'Bản chuẩn (4–7 người)', desc: 'Cảnh sát trưởng, Phó, Cướp, Kẻ phản bội.' },
-      { id: 'bang-dodge', name: 'Dodge City', desc: 'Thêm nhân vật & bài xanh lá.', comingSoon: true },
+      { id: 'bang-dodge', name: 'Dodge City', desc: 'Thêm 4 nhân vật mới (Apache Kid, Bill Noface, Elena Fuente, Molly Stark) & 7 lá Dodge City.' },
     ],
   },
   {

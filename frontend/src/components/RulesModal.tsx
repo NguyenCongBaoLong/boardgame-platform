@@ -173,7 +173,7 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
               className={`rules-subtab${bangTab === 'characters' ? ' is-active' : ''}`}
               onClick={() => setBangTab('characters')}
             >
-              8 Nhân vật
+              Nhân vật
             </button>
           </div>
         ) : game === 'uno' ? (
@@ -313,6 +313,38 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                   (trừ Mèo Nổ và 5 lá vừa đánh).
                 </li>
               </ul>
+
+              <h3>📦 Bản mở rộng: Imploding Kittens</h3>
+              <ul className="rules-list-cards">
+                <li>
+                  <strong>☢️ IMPLODING KITTEN:</strong> Rút lần 1 sẽ lật ngửa đặt lại vào bộ bài. Ai rút trúng lần 2 sẽ <strong>NỔ NGAY — không thể dùng Defuse!</strong>
+                </li>
+                <li>
+                  <strong>🔄 REVERSE:</strong> Đảo chiều vòng chơi và kết thúc 1 lượt rút không cần rút bài.
+                </li>
+                <li>
+                  <strong>⬇️ DRAW FROM THE BOTTOM:</strong> Kết thúc lượt bằng cách rút lá <strong>dưới cùng</strong> của bộ bài.
+                </li>
+                <li>
+                  <strong>🐾 FERAL CAT:</strong> Lá Mèo hoang (Wild) có thể ghép cặp/bộ 3 với bất kỳ lá Mèo nào.
+                </li>
+              </ul>
+
+              <h3>📦 Bản mở rộng: Streaking Kittens</h3>
+              <ul className="rules-list-cards">
+                <li>
+                  <strong>🛡️ STREAKING KITTEN:</strong> Khi cầm lá này trên tay, bạn có thể <strong>giữ bí mật 1 lá Mèo Nổ trên tay mà không bị nổ!</strong> (Nếu mất Streaking Kitten mà vẫn cầm Mèo Nổ thì sẽ nổ ngay.)
+                </li>
+                <li>
+                  <strong>⚡ SUPER SKIP:</strong> Bỏ qua <strong>toàn bộ</strong> số lượt rút còn lại (dù bị chồng nhiều Attack).
+                </li>
+                <li>
+                  <strong>↕️ SWAP TOP &amp; BOTTOM:</strong> Hoán đổi vị trí lá trên cùng và lá dưới cùng bộ bài rút.
+                </li>
+                <li>
+                  <strong>🔮 SEE THE FUTURE (5X):</strong> Xem bí mật tới <strong>5 lá trên cùng</strong> bộ bài rút.
+                </li>
+              </ul>
             </div>
           )}
 
@@ -449,6 +481,17 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>🧨 DYNAMITE:</strong> Chuyền vòng mỗi đầu lượt; ai rút trúng <strong>2–9 ♠</strong> sẽ nổ <strong>−3 HP</strong>!</li>
                 <li><strong>🔫 5 loại Súng · 🐴 Mustang · 🔭 Scope:</strong> Tăng tầm bắn và thay đổi khoảng cách.</li>
               </ul>
+
+              <h3>📦 Bản mở rộng: Dodge City (7 lá bài mới)</h3>
+              <ul className="rules-list-cards">
+                <li><strong>🤸 DODGE:</strong> Dùng như <em>Missed!</em> để né đạn và <strong>rút thêm 1 lá bài</strong>.</li>
+                <li><strong>👊 PUNCH:</strong> Tấn công mục tiêu ở <strong>khoảng cách 1</strong> (cần Missed! để né, không tính giới hạn 1 BANG!/lượt).</li>
+                <li><strong>🎯 SPRINGFIELD:</strong> Bắn bất kỳ đối thủ nào <strong>không kể khoảng cách</strong> (cần Missed! để né).</li>
+                <li><strong>🥃 TEQUILA:</strong> Hồi <strong>+1 HP</strong> cho bản thân hoặc đồng đội.</li>
+                <li><strong>🍾 WHISKY:</strong> Hồi ngay <strong>+2 HP</strong> cho bản thân.</li>
+                <li><strong>💢 BRAWL:</strong> Ép <strong>mọi đối thủ khác</strong> bỏ ngẫu nhiên 1 lá bài hoặc trang bị.</li>
+                <li><strong>🐴 PONY EXPRESS:</strong> Rút ngay <strong>3 lá bài</strong>.</li>
+              </ul>
             </div>
           )}
 
@@ -464,6 +507,14 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>El Gringo (3 HP):</strong> Mỗi khi bị người khác làm mất 1 HP, <strong>cướp ngẫu nhiên 1 lá</strong> từ tay họ.</li>
                 <li><strong>Suzy Lafayette (4 HP):</strong> Ngay khi <strong>hết bài trên tay</strong>, lập tức rút 1 lá mới.</li>
                 <li><strong>Slab the Killer (4 HP):</strong> Đối thủ cần tới <strong>2 lá Missed!</strong> (hoặc Barrel + Missed!) để né BANG! của bạn.</li>
+              </ul>
+
+              <h3>📦 4 Nhân vật mới (Dodge City)</h3>
+              <ul className="rules-list-cards">
+                <li><strong>Apache Kid (3 HP):</strong> Miễn nhiễm hoàn toàn với mọi lá bài mang chất <strong>♦ (Rô)</strong> từ đối thủ.</li>
+                <li><strong>Bill Noface (4 HP):</strong> Đầu lượt rút <strong>1 + số HP đã mất</strong> lá bài (thay vì cố định 2 lá).</li>
+                <li><strong>Elena Fuente (3 HP):</strong> Có thể dùng <strong>bất kỳ lá bài nào</strong> trên tay như <em>Missed!</em> để né đạn.</li>
+                <li><strong>Molly Stark (4 HP):</strong> Mỗi khi đánh bài phòng thủ ngoài lượt (<em>Missed!</em>, <em>Dodge</em>, <em>BANG!</em>...), lập tức <strong>rút 1 lá bài</strong>.</li>
               </ul>
             </div>
           )}

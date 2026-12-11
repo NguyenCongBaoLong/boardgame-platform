@@ -466,8 +466,8 @@ public sealed class PartyRoomManager
 
             var launch = session.SelectedGame switch
             {
-                "exploding-kittens" => await _ekManager.CreateFromPartyAsync(seeds, ct),
-                "bang" => await _bangManager.CreateFromPartyAsync(seeds, ct),
+                "exploding-kittens" => await _ekManager.CreateFromPartyAsync(seeds, session.EnabledExpansions, ct),
+                "bang" => await _bangManager.CreateFromPartyAsync(seeds, session.EnabledExpansions, ct),
                 "uno" => await _unoManager.CreateFromPartyAsync(seeds, ct),
                 "ninja" => await _ninjaManager.CreateFromPartyAsync(seeds, ct),
                 "nana" => await _nanaManager.CreateFromPartyAsync(seeds, ct),

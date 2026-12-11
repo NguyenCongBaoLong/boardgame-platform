@@ -11,7 +11,12 @@ public enum PendingActionKind
     Favor,
     TwoOfAKindSteal,
     ThreeOfAKindDemand,
-    FiveDifferentPickDiscard
+    FiveDifferentPickDiscard,
+    Reverse,
+    DrawFromTheBottom,
+    SuperSkip,
+    SwapTopAndBottom,
+    SeeTheFuture5x
 }
 
 public sealed class PendingAction

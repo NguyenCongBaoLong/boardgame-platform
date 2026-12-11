@@ -169,7 +169,10 @@ public sealed class BangEngine
         return EngineResult.Ok();
     }
 
-    public EngineResult StartGame(BangGameState state, string requesterPlayerId)
+    public EngineResult StartGame(
+        BangGameState state,
+        string requesterPlayerId,
+        IReadOnlyCollection<string>? enabledExpansions = null)
     {
         if (state.Phase != BangPhase.WaitingForPlayers)
         {
@@ -193,17 +196,31 @@ public sealed class BangEngine
         state.GeneralStore = null;
         state.WinningTeam = null;
         state.BangsPlayedThisTurn = 0;
+        if (enabledExpansions is not null)
+        {
+            state.EnabledExpansions = new HashSet<string>(enabledExpansions, StringComparer.OrdinalIgnoreCase);
+        }
+
+        var hasDodgeCity = state.EnabledExpansions.Contains("bang-dodge");
 
         // 1. Assign Roles (official 4-7 player distribution)
         var roles = BuildRolePool(state.Players.Count);
         ShuffleList(roles);
 
-        // 2. Assign unique Characters from the 8 classic characters
-        var characters = Enum.GetValues<BangCharacterId>().ToList();
+        // 2. Assign unique Characters (8 base, or 12 with Dodge City!)
+        var characters = hasDodgeCity
+            ? Enum.GetValues<BangCharacterId>().ToList()
+            : Enum.GetValues<BangCharacterId>()
+                .Where(c => c is not (BangCharacterId.ApacheKid or BangCharacterId.BillNoface or BangCharacterId.ElenaFuente or BangCharacterId.MollyStark))
+                .ToList();
         ShuffleList(characters);
 
-        // 3. Build & shuffle 80-card authentic deck
+        // 3. Build & shuffle deck (80 base + Dodge City cards if enabled)
         state.DrawPile.AddRange(BuildStandardDeck(state));
+        if (hasDodgeCity)
+        {
+            state.DrawPile.AddRange(BuildDodgeCityDeck(state));
+        }
         ShuffleList(state.DrawPile);
 
         var sheriffIndex = 0;
@@ -304,6 +321,17 @@ public sealed class BangEngine
                 state.BangsPlayedThisTurn++;
 
                 var target = state.Players.First(p => p.PlayerId == targetPlayerId);
+                if (target.Character == BangCharacterId.ApacheKid && card.Suit == BangSuit.Diamonds)
+                {
+                    AppendEvent(
+                        state,
+                        "APACHE_IMMUNE",
+                        $"🛡️ {target.DisplayName} (Apache Kid) miễn nhiễm với lá BANG! chất ♦ từ {actor.DisplayName}!",
+                        target.PlayerId);
+                    CheckSuzyLafayette(state, actor);
+                    return EngineResult.Ok();
+                }
+
                 var requiredMissed = actor.Character == BangCharacterId.SlabTheKiller ? 2 : 1;
 
                 state.PendingResponse = new BangPendingResponse
@@ -582,6 +610,131 @@ public sealed class BangEngine
                 break;
             }
 
+            // ===== DODGE CITY EXPANSION CARDS =====
+            case BangCardType.Punch:
+            case BangCardType.Springfield:
+            {
+                var targetErr = ValidateAliveTarget(state, actor.PlayerId, targetPlayerId);
+                if (targetErr is not null) return EngineResult.Fail(targetErr);
+
+                var target = state.Players.First(p => p.PlayerId == targetPlayerId);
+                if (card.Type == BangCardType.Punch && CalculateDistance(state, actor.PlayerId, target.PlayerId) > 1)
+                {
+                    return EngineResult.Fail("Punch (Đấm) chỉ dùng được với mục tiêu ở khoảng cách 1.");
+                }
+
+                RemoveCardFromHandAndDiscard(state, actor, card);
+
+                // Apache Kid immunity to Diamonds
+                if (target.Character == BangCharacterId.ApacheKid && card.Suit == BangSuit.Diamonds)
+                {
+                    AppendEvent(
+                        state,
+                        "APACHE_IMMUNE",
+                        $"🪶 {target.DisplayName} (Apache Kid) miễn nhiễm với lá ♦ Rô ({BangCatalog.GetCardName(card.Type)})!",
+                        target.PlayerId);
+                    break;
+                }
+
+                state.PendingResponse = new BangPendingResponse
+                {
+                    Kind = BangResponseKind.BangAttack,
+                    SourcePlayerId = actor.PlayerId,
+                    TargetPlayerId = target.PlayerId,
+                    RequiredMissedCount = 1,
+                    MissedPlayedSoFar = 0
+                };
+                state.Phase = BangPhase.PendingResponse;
+
+                AppendEvent(
+                    state,
+                    "DODGE_CITY_ATTACK",
+                    $"🤠 {actor.DisplayName} đánh {BangCatalog.GetCardName(card.Type)} vào {target.DisplayName}!",
+                    actor.PlayerId);
+                break;
+            }
+
+            case BangCardType.Tequila:
+            {
+                var target = !string.IsNullOrWhiteSpace(targetPlayerId)
+                    ? state.Players.FirstOrDefault(p => p.PlayerId == targetPlayerId && p.IsAlive) ?? actor
+                    : actor;
+
+                if (target.Hp >= target.MaxHp)
+                {
+                    return EngineResult.Fail($"{target.DisplayName} đã đầy máu.");
+                }
+
+                RemoveCardFromHandAndDiscard(state, actor, card);
+                target.Hp = Math.Min(target.MaxHp, target.Hp + 1);
+                AppendEvent(
+                    state,
+                    "TEQUILA_PLAYED",
+                    $"🥃 {actor.DisplayName} dùng Tequila hồi +1 HP cho {target.DisplayName} ({target.Hp}/{target.MaxHp})!",
+                    actor.PlayerId);
+                break;
+            }
+
+            case BangCardType.Whisky:
+            {
+                if (actor.Hp >= actor.MaxHp)
+                {
+                    return EngineResult.Fail("Bạn đã đầy máu.");
+                }
+
+                RemoveCardFromHandAndDiscard(state, actor, card);
+                actor.Hp = Math.Min(actor.MaxHp, actor.Hp + 2);
+                AppendEvent(
+                    state,
+                    "WHISKY_PLAYED",
+                    $"🥃 {actor.DisplayName} uống Whisky hồi +2 HP ({actor.Hp}/{actor.MaxHp})!",
+                    actor.PlayerId);
+                break;
+            }
+
+            case BangCardType.PonyExpress:
+            {
+                RemoveCardFromHandAndDiscard(state, actor, card);
+                DrawCardsToHand(state, actor, 3);
+                AppendEvent(
+                    state,
+                    "PONY_EXPRESS_PLAYED",
+                    $"🐎 {actor.DisplayName} dùng Pony Express rút ngay 3 lá bài!",
+                    actor.PlayerId);
+                break;
+            }
+
+            case BangCardType.Brawl:
+            {
+                RemoveCardFromHandAndDiscard(state, actor, card);
+                var victims = GetClockwiseAliveOthers(state, actor.PlayerId);
+                var droppedCount = 0;
+                foreach (var vid in victims)
+                {
+                    var v = state.Players.First(p => p.PlayerId == vid);
+                    if (v.Character == BangCharacterId.ApacheKid && card.Suit == BangSuit.Diamonds) continue;
+                    if (v.Hand.Count > 0)
+                    {
+                        var drop = v.Hand[_random.Next(v.Hand.Count)];
+                        RemoveCardFromHandAndDiscard(state, v, drop);
+                        droppedCount++;
+                    }
+                    else if (v.Equipment.Count > 0)
+                    {
+                        var eq = v.Equipment[0];
+                        v.Equipment.RemoveAt(0);
+                        state.DiscardPile.Add(eq);
+                        droppedCount++;
+                    }
+                }
+                AppendEvent(
+                    state,
+                    "BRAWL_PLAYED",
+                    $"💥 {actor.DisplayName} phát động Ẩu Đả (Brawl)! {droppedCount} đối thủ phải bỏ 1 lá bài!",
+                    actor.PlayerId);
+                break;
+            }
+
             default:
                 return EngineResult.Fail("Lá bài không thể sử dụng lúc này.");
         }
@@ -673,16 +826,30 @@ public sealed class BangEngine
         }
 
         var isCalamity = target.Character == BangCharacterId.CalamityJanet;
+        var isElena = target.Character == BangCharacterId.ElenaFuente;
+        var isMolly = target.Character == BangCharacterId.MollyStark;
 
         if (pr.Kind is BangResponseKind.BangAttack or BangResponseKind.GatlingAttack)
         {
-            var validMissed = card.Type == BangCardType.Missed || (isCalamity && card.Type == BangCardType.Bang);
+            var validMissed =
+                card.Type == BangCardType.Missed ||
+                card.Type == BangCardType.Dodge ||
+                isElena ||
+                (isCalamity && card.Type == BangCardType.Bang);
             if (!validMissed)
             {
-                return EngineResult.Fail("Cần đánh lá Missed! để né đạn.");
+                return EngineResult.Fail("Cần đánh lá Missed! (hoặc Dodge) để né đạn.");
             }
 
             RemoveCardFromHandAndDiscard(state, target, card);
+            if (card.Type == BangCardType.Dodge)
+            {
+                DrawCardsToHand(state, target, 1);
+            }
+            if (isMolly)
+            {
+                DrawCardsToHand(state, target, 1);
+            }
             pr.MissedPlayedSoFar++;
 
             AppendEvent(
@@ -705,6 +872,7 @@ public sealed class BangEngine
             }
 
             RemoveCardFromHandAndDiscard(state, target, card);
+            if (isMolly) DrawCardsToHand(state, target, 1);
             AppendEvent(
                 state,
                 "INDIANS_DEFENDED",
@@ -721,6 +889,7 @@ public sealed class BangEngine
             }
 
             RemoveCardFromHandAndDiscard(state, target, card);
+            if (isMolly) DrawCardsToHand(state, target, 1);
             var otherId = pr.DuelOtherPlayerId!;
             pr.DuelOtherPlayerId = target.PlayerId;
             pr.TargetPlayerId = otherId;
@@ -1022,14 +1191,17 @@ public sealed class BangEngine
                 }
             }
 
-            // 3. Normal draw 2 cards
+            // 3. Normal draw 2 cards (Bill Noface draws 1 + missing HP!)
             state.BangsPlayedThisTurn = 0;
-            DrawCardsToHand(state, current, 2);
+            var drawCount = current.Character == BangCharacterId.BillNoface
+                ? Math.Max(1, 1 + (current.MaxHp - current.Hp))
+                : 2;
+            DrawCardsToHand(state, current, drawCount);
             state.Phase = BangPhase.TurnPlay;
             AppendEvent(
                 state,
                 "TURN_STARTED",
-                $"Lượt của {current.DisplayName} — đã rút 2 lá bài.",
+                $"Lượt của {current.DisplayName} — đã rút {drawCount} lá bài.",
                 current.PlayerId);
             return;
         }
@@ -1392,6 +1564,36 @@ public sealed class BangEngine
         Add(BangCardType.Scope, 1);
         Add(BangCardType.Jail, 3);
         Add(BangCardType.Dynamite, 1);
+
+        return deck;
+    }
+
+    private static List<BangCard> BuildDodgeCityDeck(BangGameState state)
+    {
+        var deck = new List<BangCard>();
+        var suits = new[] { BangSuit.Spades, BangSuit.Hearts, BangSuit.Diamonds, BangSuit.Clubs };
+        var idx = 0;
+
+        void Add(BangCardType type, int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var suit = suits[idx % 4];
+                var rank = 2 + (idx % 13);
+                idx++;
+                deck.Add(new BangCard($"bc-{state.NextCardSeq++}", type, suit, rank));
+            }
+        }
+
+        Add(BangCardType.Dodge, 3);
+        Add(BangCardType.Punch, 2);
+        Add(BangCardType.Springfield, 2);
+        Add(BangCardType.Tequila, 2);
+        Add(BangCardType.Whisky, 2);
+        Add(BangCardType.Brawl, 2);
+        Add(BangCardType.PonyExpress, 2);
+        Add(BangCardType.Bang, 4);
+        Add(BangCardType.Missed, 2);
 
         return deck;
     }

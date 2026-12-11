@@ -20,7 +20,10 @@ public sealed class GameState
     public List<Card> DiscardPile { get; set; } = [];
 
     public int CurrentTurnPlayerIndex { get; set; }
+    public int TurnDirection { get; set; } = 1;
     public int RemainingDrawsForCurrentTurn { get; set; } = 1;
+    public HashSet<string> EnabledExpansions { get; set; } = [];
+    public bool ImplodingKittenFaceUp { get; set; }
     public PendingAction? PendingAction { get; set; }
     public Card? PendingExplodingKitten { get; set; }
     public string? DefusingPlayerId { get; set; }

@@ -65,6 +65,7 @@ public sealed class BangGameState
 
     public int CurrentTurnPlayerIndex { get; set; }
     public int BangsPlayedThisTurn { get; set; }
+    public HashSet<string> EnabledExpansions { get; set; } = [];
     public BangPendingResponse? PendingResponse { get; set; }
     public BangGeneralStoreState? GeneralStore { get; set; }
     public string? WinningTeam { get; set; }

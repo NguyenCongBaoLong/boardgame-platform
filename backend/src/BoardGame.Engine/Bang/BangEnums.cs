@@ -52,7 +52,16 @@ public enum BangCardType
     Mustang,
     Scope,
     Jail,
-    Dynamite
+    Dynamite,
+
+    // Dodge City Expansion Cards
+    Dodge,
+    Punch,
+    Springfield,
+    Tequila,
+    Whisky,
+    Brawl,
+    PonyExpress
 }
 
 public enum BangCharacterId
@@ -64,7 +73,12 @@ public enum BangCharacterId
     BartCassidy,
     ElGringo,
     SuzyLafayette,
-    SlabTheKiller
+    SlabTheKiller,
+    // Dodge City Characters
+    ApacheKid,
+    BillNoface,
+    ElenaFuente,
+    MollyStark
 }
 
 public sealed record BangCharacterInfo(
@@ -117,7 +131,27 @@ public static class BangCatalog
                 BangCharacterId.SlabTheKiller,
                 "Slab the Killer",
                 4,
-                "Đối thủ cần tới 2 lá Missed! để né lá BANG! của bạn.")
+                "Đối thủ cần tới 2 lá Missed! để né lá BANG! của bạn."),
+            [BangCharacterId.ApacheKid] = new(
+                BangCharacterId.ApacheKid,
+                "Apache Kid",
+                3,
+                "[Dodge City] Miễn nhiễm với các lá bài chất ♦ Rô của đối thủ!"),
+            [BangCharacterId.BillNoface] = new(
+                BangCharacterId.BillNoface,
+                "Bill Noface",
+                4,
+                "[Dodge City] Đầu lượt rút 1 + số máu đã mất lá bài (càng ít máu rút càng nhiều)!"),
+            [BangCharacterId.ElenaFuente] = new(
+                BangCharacterId.ElenaFuente,
+                "Elena Fuente",
+                3,
+                "[Dodge City] Có thể dùng BẤT KỲ lá bài nào trên tay làm lá Missed! để né đạn!"),
+            [BangCharacterId.MollyStark] = new(
+                BangCharacterId.MollyStark,
+                "Molly Stark",
+                4,
+                "[Dodge City] Mỗi khi đánh lá bài phòng thủ (Missed!/Dodge/BANG!) ngoài lượt, lập tức rút 1 lá!")
         };
 
     public static bool IsWeapon(BangCardType type) => type is
@@ -158,6 +192,13 @@ public static class BangCatalog
         BangCardType.Gatling => "Gatling",
         BangCardType.Indians => "Indians!",
         BangCardType.Duel => "Duel",
+        BangCardType.Dodge => "Dodge (Né & Rút)",
+        BangCardType.Punch => "Punch (Đấm)",
+        BangCardType.Springfield => "Springfield",
+        BangCardType.Tequila => "Tequila",
+        BangCardType.Whisky => "Whisky",
+        BangCardType.Brawl => "Brawl (Ẩu Đả)",
+        BangCardType.PonyExpress => "Pony Express",
         BangCardType.GeneralStore => "General Store",
         BangCardType.Volcanic => "Volcanic",
         BangCardType.Schofield => "Schofield",

@@ -32,7 +32,15 @@ export type BangCardType =
   | 'Mustang'
   | 'Scope'
   | 'Jail'
-  | 'Dynamite';
+  | 'Dynamite'
+  // Dodge City expansion
+  | 'Dodge'
+  | 'Punch'
+  | 'Springfield'
+  | 'Tequila'
+  | 'Whisky'
+  | 'Brawl'
+  | 'PonyExpress';
 
 export interface BangCard {
   id: string;
@@ -292,5 +300,59 @@ export const BANG_CARD_META: Record<BangCardType, BangCardMeta> = {
     icon: '🧨',
     desc: 'Chuyền vòng — rút 2-9♠ nổ -3 HP!',
     border: 'blue',
+  },
+  // Dodge City expansion
+  Dodge: {
+    title: 'DODGE',
+    tag: 'NÉ +1',
+    icon: '🤸',
+    desc: 'Né 1 phát đạn như Missed! & rút thêm 1 lá',
+    border: 'brown',
+  },
+  Punch: {
+    title: 'PUNCH',
+    tag: 'ĐẤM',
+    icon: '👊',
+    desc: 'Tấn công 1 đối thủ ở khoảng cách 1 (cần Missed! né)',
+    border: 'brown',
+    needsTarget: true,
+    maxRange: 1,
+  },
+  Springfield: {
+    title: 'SPRINGFIELD',
+    tag: 'BẮN XA',
+    icon: '🎯',
+    desc: 'Bắn bất kỳ ai không kể khoảng cách (cần Missed! né)',
+    border: 'brown',
+    needsTarget: true,
+  },
+  Tequila: {
+    title: 'TEQUILA',
+    tag: '+1 HP',
+    icon: '🥃',
+    desc: 'Hồi +1 HP cho bản thân hoặc 1 người chơi bất kỳ',
+    border: 'brown',
+    needsTarget: true,
+  },
+  Whisky: {
+    title: 'WHISKY',
+    tag: '+2 HP',
+    icon: '🍾',
+    desc: 'Hồi ngay +2 HP cho bản thân',
+    border: 'brown',
+  },
+  Brawl: {
+    title: 'BRAWL',
+    tag: 'ẨU ĐẢ',
+    icon: '💢',
+    desc: 'Mọi đối thủ khác bị bỏ 1 lá bài hoặc trang bị',
+    border: 'brown',
+  },
+  PonyExpress: {
+    title: 'PONY EXPRESS',
+    tag: '+3 LÁ',
+    icon: '🐴',
+    desc: 'Rút ngay 3 lá bài',
+    border: 'brown',
   },
 };

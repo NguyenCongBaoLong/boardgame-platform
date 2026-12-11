@@ -28,6 +28,11 @@ const PENDING_KIND_LABELS: Record<string, string> = {
   Shuffle: 'Shuffle',
   SeeTheFuture: 'See The Future',
   Favor: 'Favor',
+  Reverse: 'Reverse (Đảo chiều)',
+  DrawFromTheBottom: 'Draw From The Bottom',
+  SuperSkip: 'Super Skip',
+  SwapTopAndBottom: 'Swap Top & Bottom',
+  SeeTheFuture5x: 'See The Future (5x)',
   TwoOfAKindSteal: 'Combo 2 lá',
   ThreeOfAKindDemand: 'Combo 3 lá',
   FiveDifferentPickDiscard: 'Combo 5 lá khác loại',
@@ -46,6 +51,13 @@ const REQUESTABLE_CARD_TYPES: CardType[] = [
   'HairyPotatoCat',
   'Cattermelon',
   'RainbowRalphingCat',
+  'Reverse',
+  'DrawFromTheBottom',
+  'FeralCat',
+  'StreakingKitten',
+  'SuperSkip',
+  'SwapTopAndBottom',
+  'SeeTheFuture5x',
 ];
 
 function NopeTimerBar({ deadlineUtc }: { deadlineUtc: string | null }) {
@@ -244,8 +256,16 @@ export function GameTable({
     }
 
     const distinctTypes = new Set(selectedCards.map((c) => c.type)).size;
+    const isMatchingCombo = (() => {
+      if (distinctTypes === 1) return true;
+      const nonFeral = selectedCards.filter((c) => c.type !== 'FeralCat');
+      if (nonFeral.length === selectedCards.length) return false;
+      const nonFeralTypes = new Set(nonFeral.map((c) => c.type));
+      return nonFeralTypes.size <= 1 && nonFeral.every((c) => CARD_META[c.type].isCatCard);
+    })();
+
     if (selectedCards.length === 2) {
-      if (distinctTypes === 1) {
+      if (isMatchingCombo) {
         return {
           valid: true,
           hint: `Combo 2 lá ${CARD_META[selectedCards[0].type].title} — cướp ngẫu nhiên 1 lá!`,
@@ -257,7 +277,7 @@ export function GameTable({
       };
     }
     if (selectedCards.length === 3) {
-      if (distinctTypes === 1) {
+      if (isMatchingCombo) {
         return {
           valid: true,
           hint: `Combo 3 lá ${CARD_META[selectedCards[0].type].title} — chọn đối thủ & gọi tên lá bài muốn cướp!`,
