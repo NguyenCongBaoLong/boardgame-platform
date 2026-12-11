@@ -24,6 +24,14 @@ public sealed class BangHub : Hub
             Context.ConnectionId,
             (state, playerId) => _engine.StartGame(state, playerId));
 
+    public Task<HubActionResult> ChooseCharacter(string characterId) =>
+        _roomManager.ExecuteCommandAsync(
+            Context.ConnectionId,
+            (state, playerId) =>
+                Enum.TryParse<BangCharacterId>(characterId, ignoreCase: true, out var parsed)
+                    ? _engine.ChooseCharacter(state, playerId, parsed)
+                    : BoardGame.Engine.Models.EngineResult.Fail("Nhân vật không hợp lệ."));
+
     public Task<HubActionResult> AddBot() =>
         _roomManager.ExecuteCommandAsync(
             Context.ConnectionId,

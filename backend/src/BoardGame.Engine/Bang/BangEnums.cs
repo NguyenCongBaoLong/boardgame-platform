@@ -3,6 +3,7 @@ namespace BoardGame.Engine.Bang;
 public enum BangPhase
 {
     WaitingForPlayers,
+    ChoosingCharacter,
     TurnPlay,
     PendingResponse,
     PendingGeneralStore,
@@ -66,6 +67,7 @@ public enum BangCardType
 
 public enum BangCharacterId
 {
+    // Base Game (16 Official Characters)
     WillyTheKid,
     CalamityJanet,
     PaulRegret,
@@ -74,11 +76,22 @@ public enum BangCharacterId
     ElGringo,
     SuzyLafayette,
     SlabTheKiller,
-    // Dodge City Characters
+    BlackJack,
+    Jourdonnais,
+    LuckyDuke,
+    VultureSam,
+    JesseJones,
+    PedroRamirez,
+    KitCarlson,
+    SidKetchum,
+    // Dodge City Characters (7 Official Characters)
     ApacheKid,
     BillNoface,
     ElenaFuente,
-    MollyStark
+    MollyStark,
+    PixiePete,
+    TequilaJoe,
+    SeanMallory
 }
 
 public sealed record BangCharacterInfo(
@@ -132,6 +145,46 @@ public static class BangCatalog
                 "Slab the Killer",
                 4,
                 "Đối thủ cần tới 2 lá Missed! để né lá BANG! của bạn."),
+            [BangCharacterId.BlackJack] = new(
+                BangCharacterId.BlackJack,
+                "Black Jack",
+                4,
+                "Đầu lượt rút lá thứ 2 là chất ♥ Cơ hoặc ♦ Rô sẽ được rút thêm 1 lá thứ 3!"),
+            [BangCharacterId.Jourdonnais] = new(
+                BangCharacterId.Jourdonnais,
+                "Jourdonnais",
+                4,
+                "Luôn có kỹ năng Barrel bẩm sinh: khi bị bắn, tự động rút kiểm tra ♥ để né đạn!"),
+            [BangCharacterId.LuckyDuke] = new(
+                BangCharacterId.LuckyDuke,
+                "Lucky Duke",
+                4,
+                "Mỗi khi rút kiểm tra (Barrel, Jail, Dynamite), lật 2 lá và chọn kết quả có lợi nhất!"),
+            [BangCharacterId.VultureSam] = new(
+                BangCharacterId.VultureSam,
+                "Vulture Sam",
+                4,
+                "Mỗi khi có người chơi bị loại, bạn thu toàn bộ bài trên tay và trang bị của họ!"),
+            [BangCharacterId.JesseJones] = new(
+                BangCharacterId.JesseJones,
+                "Jesse Jones",
+                4,
+                "Đầu lượt rút lá đầu tiên ngẫu nhiên từ tay đối thủ có nhiều bài nhất, lá thứ 2 rút từ bộ bài."),
+            [BangCharacterId.PedroRamirez] = new(
+                BangCharacterId.PedroRamirez,
+                "Pedro Ramirez",
+                4,
+                "Đầu lượt tự động lấy lá trên cùng chồng bài bỏ thay cho lá rút đầu tiên (nếu có)."),
+            [BangCharacterId.KitCarlson] = new(
+                BangCharacterId.KitCarlson,
+                "Kit Carlson",
+                4,
+                "Đầu lượt xem 3 lá trên cùng bộ bài, giữ 2 lá mạnh nhất và đặt lại 1 lá lên đỉnh bộ bài."),
+            [BangCharacterId.SidKetchum] = new(
+                BangCharacterId.SidKetchum,
+                "Sid Ketchum",
+                4,
+                "Khi về 0 HP (không có Beer) mà còn ≥ 2 lá bài trên tay, tự động bỏ 2 lá để tự cứu +1 HP!"),
             [BangCharacterId.ApacheKid] = new(
                 BangCharacterId.ApacheKid,
                 "Apache Kid",
@@ -151,8 +204,32 @@ public static class BangCatalog
                 BangCharacterId.MollyStark,
                 "Molly Stark",
                 4,
-                "[Dodge City] Mỗi khi đánh lá bài phòng thủ (Missed!/Dodge/BANG!) ngoài lượt, lập tức rút 1 lá!")
+                "[Dodge City] Mỗi khi đánh lá bài phòng thủ (Missed!/Dodge/BANG!) ngoài lượt, lập tức rút 1 lá!"),
+            [BangCharacterId.PixiePete] = new(
+                BangCharacterId.PixiePete,
+                "Pixie Pete",
+                3,
+                "[Dodge City] Đầu lượt rút 3 lá bài thay vì 2 lá!"),
+            [BangCharacterId.TequilaJoe] = new(
+                BangCharacterId.TequilaJoe,
+                "Tequila Joe",
+                4,
+                "[Dodge City] Mỗi lá Beer bạn sử dụng hồi tới +2 HP thay vì +1 HP!"),
+            [BangCharacterId.SeanMallory] = new(
+                BangCharacterId.SeanMallory,
+                "Sean Mallory",
+                3,
+                "[Dodge City] Cuối lượt được giữ tối đa tới 10 lá bài trên tay (không bị giới hạn theo HP)!")
         };
+
+    public static bool IsDodgeCityCharacter(BangCharacterId id) => id is
+        BangCharacterId.ApacheKid or
+        BangCharacterId.BillNoface or
+        BangCharacterId.ElenaFuente or
+        BangCharacterId.MollyStark or
+        BangCharacterId.PixiePete or
+        BangCharacterId.TequilaJoe or
+        BangCharacterId.SeanMallory;
 
     public static bool IsWeapon(BangCardType type) => type is
         BangCardType.Volcanic or

@@ -70,12 +70,12 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     id: 'bang',
     icon: '🤠',
     name: 'BANG!',
-    tagline: 'Miền Tây ẩn vai · 8–12 nhân vật',
+    tagline: 'Miền Tây ẩn vai · 16–23 nhân vật · Chọn 1/2',
     minPlayers: 4,
     maxPlayers: 7,
     expansions: [
-      { id: 'bang-base', name: 'Bản chuẩn (4–7 người)', desc: 'Cảnh sát trưởng, Phó, Cướp, Kẻ phản bội.' },
-      { id: 'bang-dodge', name: 'Dodge City', desc: 'Thêm 4 nhân vật mới (Apache Kid, Bill Noface, Elena Fuente, Molly Stark) & 7 lá Dodge City.' },
+      { id: 'bang-base', name: 'Bản chuẩn (16 nhân vật)', desc: 'Phát 2 chọn 1 nhân vật đầu ván · Sheriff, Phó, Cướp, Phản bội.' },
+      { id: 'bang-dodge', name: 'Dodge City', desc: 'Thêm 7 nhân vật mới (Apache Kid, Bill Noface, Elena Fuente, Molly Stark, Pixie Pete, Tequila Joe, Sean Mallory) & 7 lá Dodge City.' },
     ],
   },
   {

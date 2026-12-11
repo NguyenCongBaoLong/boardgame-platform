@@ -2,6 +2,7 @@ import type { GameEvent } from './game';
 
 export type BangPhase =
   | 'WaitingForPlayers'
+  | 'ChoosingCharacter'
   | 'TurnPlay'
   | 'PendingResponse'
   | 'PendingGeneralStore'
@@ -79,6 +80,13 @@ export interface BangPendingResponseView {
   canUseBarrel: boolean;
 }
 
+export interface BangCharacterOptionView {
+  characterId: string;
+  name: string;
+  baseHp: number;
+  abilityText: string;
+}
+
 export interface BangGeneralStoreView {
   offeredCards: BangCard[];
   currentPickerPlayerId: string | null;
@@ -90,6 +98,8 @@ export interface BangPlayerViewState {
   phase: BangPhase;
   viewerPlayerId: string;
   myRole: string | null;
+  myCharacterChoices: BangCharacterOptionView[] | null;
+  waitingForCharacterPickCount: number;
   players: BangPlayerPublicView[];
   myHand: BangCard[];
   viewerWeaponRange: number;

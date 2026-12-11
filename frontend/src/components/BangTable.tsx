@@ -14,6 +14,7 @@ interface BangTableProps {
   state: BangPlayerViewState;
   signalRConnected: boolean;
   errorMessage: string | null;
+  onChooseCharacter: (characterId: string) => Promise<void>;
   onPlayCard: (
     cardId: string,
     targetPlayerId?: string | null,
@@ -33,6 +34,7 @@ export function BangTable({
   state,
   signalRConnected,
   errorMessage,
+  onChooseCharacter,
   onPlayCard,
   onRespondUseBarrel,
   onRespondPlayCard,
@@ -668,6 +670,63 @@ export function BangTable({
           )}
         </section>
       </div>
+
+      {/* Modal: Choosing 1 of 2 Random Characters at Start of Game */}
+      {state.phase === 'ChoosingCharacter' && (
+        <div className="ek-modal-backdrop">
+          <div className="ek-modal-box ek-modal-wide" role="dialog" aria-modal="true">
+            <h2>🤠 Chọn Nhân Vật của bạn</h2>
+            {myRoleInfo && (
+              <div className={`bg-char-role-banner ${myRoleInfo.tone}`}>
+                <span>
+                  Vai trò bí mật của bạn: <strong>{myRoleInfo.icon} {myRoleInfo.label}</strong>
+                  {state.myRole === 'Sheriff' ? ' (+1 HP tối đa & đi đầu tiên!)' : ''}
+                </span>
+              </div>
+            )}
+
+            {state.myCharacterChoices && state.myCharacterChoices.length > 0 ? (
+              <>
+                <p className="bg-char-pick-hint">
+                  Bạn được phát ngẫu nhiên <strong>2 nhân vật</strong> — hãy chọn <strong>1 nhân vật</strong> phù hợp với vai trò của bạn:
+                </p>
+                <div className="bg-char-pick-grid">
+                  {state.myCharacterChoices.map((opt) => {
+                    const effectiveHp = opt.baseHp + (state.myRole === 'Sheriff' ? 1 : 0);
+                    return (
+                      <button
+                        key={opt.characterId}
+                        type="button"
+                        className="bg-char-pick-card"
+                        disabled={busy}
+                        onClick={() => void runAction(() => onChooseCharacter(opt.characterId))}
+                      >
+                        <div className="bg-char-pick-header">
+                          <strong className="bg-char-pick-name">🤠 {opt.name}</strong>
+                          <span className="bg-char-pick-hp">
+                            {'❤️'.repeat(effectiveHp)} ({effectiveHp} HP)
+                          </span>
+                        </div>
+                        <p className="bg-char-pick-ability">{opt.abilityText}</p>
+                        <span className="bg-char-pick-cta">⚡ Chọn {opt.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <div className="bg-char-waiting-box">
+                <p>
+                  ✅ Bạn đã chọn nhân vật <strong>{me?.characterName}</strong>!
+                </p>
+                <p>
+                  ⏳ Đang chờ <strong>{state.waitingForCharacterPickCount}</strong> người chơi khác chọn nhân vật...
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Modal: Choose Target for BANG! / Duel / Jail / Panic! / Cat Balou */}
       {targetingCard && (

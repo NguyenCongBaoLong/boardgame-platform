@@ -207,11 +207,11 @@ public sealed class BangEngine
         var roles = BuildRolePool(state.Players.Count);
         ShuffleList(roles);
 
-        // 2. Assign unique Characters (8 base, or 12 with Dodge City!)
+        // 2. Build unique Character pool (16 Base, or 23 with Dodge City!)
         var characters = hasDodgeCity
             ? Enum.GetValues<BangCharacterId>().ToList()
             : Enum.GetValues<BangCharacterId>()
-                .Where(c => c is not (BangCharacterId.ApacheKid or BangCharacterId.BillNoface or BangCharacterId.ElenaFuente or BangCharacterId.MollyStark))
+                .Where(c => !BangCatalog.IsDodgeCityCharacter(c))
                 .ToList();
         ShuffleList(characters);
 
@@ -223,20 +223,101 @@ public sealed class BangEngine
         }
         ShuffleList(state.DrawPile);
 
-        var sheriffIndex = 0;
+        // 4. Assign roles and deal 2 unique random characters to each player to choose from
         for (var i = 0; i < state.Players.Count; i++)
         {
             var p = state.Players[i];
             p.IsAlive = true;
             p.Role = roles[i];
-            p.Character = characters[i];
+            p.Hand.Clear();
+            p.Weapon = null;
+            p.Equipment.Clear();
+            p.CharacterChoices = [characters[i * 2], characters[i * 2 + 1]];
+            p.Character = p.CharacterChoices[0];
+            p.HasChosenCharacter = false;
+
+            if (p.IsBot)
+            {
+                // Bots pick whichever of their 2 choices has higher BaseHp (or random tiebreak)
+                var chosen = p.CharacterChoices
+                    .OrderByDescending(c => BangCatalog.Characters[c].BaseHp)
+                    .First();
+                p.Character = chosen;
+                p.HasChosenCharacter = true;
+                p.CharacterChoices.Clear();
+            }
+        }
+
+        var sheriff = state.Players.First(p => p.Role == BangRole.Sheriff);
+        state.Phase = BangPhase.ChoosingCharacter;
+        AppendEvent(
+            state,
+            "CHARACTER_SELECTION_STARTED",
+            $"🤠 Phát vai trò & 2 nhân vật ngẫu nhiên! {sheriff.DisplayName} là Cảnh sát trưởng (Sheriff). Hãy chọn 1 trong 2 nhân vật của bạn!",
+            sheriff.PlayerId);
+
+        if (state.Players.All(p => p.HasChosenCharacter))
+        {
+            FinalizeCharacterSelectionAndDeal(state);
+        }
+
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    public EngineResult ChooseCharacter(BangGameState state, string playerId, BangCharacterId characterId)
+    {
+        if (state.Phase != BangPhase.ChoosingCharacter)
+        {
+            return EngineResult.Fail("Hiện không phải giai đoạn chọn nhân vật.");
+        }
+
+        var player = state.Players.FirstOrDefault(p => p.PlayerId == playerId);
+        if (player is null)
+        {
+            return EngineResult.Fail("Không tìm thấy người chơi.");
+        }
+
+        if (player.HasChosenCharacter)
+        {
+            return EngineResult.Fail("Bạn đã chọn nhân vật rồi.");
+        }
+
+        if (!player.CharacterChoices.Contains(characterId))
+        {
+            return EngineResult.Fail("Nhân vật này không nằm trong 2 lựa chọn của bạn.");
+        }
+
+        player.Character = characterId;
+        player.HasChosenCharacter = true;
+        player.CharacterChoices.Clear();
+
+        var info = BangCatalog.Characters[characterId];
+        AppendEvent(
+            state,
+            "CHARACTER_CHOSEN",
+            $"🤠 {player.DisplayName} đã chọn nhân vật {info.Name} ({info.BaseHp} HP).",
+            playerId);
+
+        if (state.Players.All(p => p.HasChosenCharacter))
+        {
+            FinalizeCharacterSelectionAndDeal(state);
+        }
+
+        BumpVersion(state);
+        return EngineResult.Ok();
+    }
+
+    private void FinalizeCharacterSelectionAndDeal(BangGameState state)
+    {
+        var sheriffIndex = 0;
+        for (var i = 0; i < state.Players.Count; i++)
+        {
+            var p = state.Players[i];
             var charInfo = BangCatalog.Characters[p.Character];
             p.MaxHp = charInfo.BaseHp + (p.Role == BangRole.Sheriff ? 1 : 0);
             p.Hp = p.MaxHp;
             p.Hand.Clear();
-            p.Weapon = null;
-            p.Equipment.Clear();
-
             DrawCardsToHand(state, p, p.Hp);
 
             if (p.Role == BangRole.Sheriff)
@@ -250,12 +331,10 @@ public sealed class BangEngine
         AppendEvent(
             state,
             "GAME_STARTED",
-            $"Ván BANG! bắt đầu với {state.Players.Count} cao bồi! {sheriff.DisplayName} là Cảnh sát trưởng (Sheriff) đi trước.",
+            $"Ván BANG! chính thức bắt đầu với {state.Players.Count} cao bồi! {sheriff.DisplayName} (Sheriff) đi trước.",
             sheriff.PlayerId);
 
         BeginTurnForCurrentPlayer(state);
-        BumpVersion(state);
-        return EngineResult.Ok();
     }
 
     public EngineResult PlayCard(
@@ -368,8 +447,9 @@ public sealed class BangEngine
                 }
 
                 RemoveCardFromHandAndDiscard(state, actor, card);
-                actor.Hp = Math.Min(actor.MaxHp, actor.Hp + 1);
-                AppendEvent(state, "BEER_PLAYED", $"{actor.DisplayName} uống Beer, hồi +1 HP ({actor.Hp}/{actor.MaxHp}).", actor.PlayerId);
+                var healAmt = actor.Character == BangCharacterId.TequilaJoe ? 2 : 1;
+                actor.Hp = Math.Min(actor.MaxHp, actor.Hp + healAmt);
+                AppendEvent(state, "BEER_PLAYED", $"{actor.DisplayName} uống Beer, hồi +{healAmt} HP ({actor.Hp}/{actor.MaxHp}).", actor.PlayerId);
                 break;
             }
 
@@ -767,16 +847,18 @@ public sealed class BangEngine
         }
 
         var target = state.Players.First(p => p.PlayerId == playerId);
-        if (!target.Equipment.Any(e => e.Type == BangCardType.Barrel))
+        var hasBarrelOrJourdonnais =
+            target.Character == BangCharacterId.Jourdonnais ||
+            target.Equipment.Any(e => e.Type == BangCardType.Barrel);
+        if (!hasBarrelOrJourdonnais)
         {
             return EngineResult.Fail("Bạn không có trang bị Barrel.");
         }
 
         pr.BarrelChecked = true;
-        var drawCheck = DrawOneFromDeck(state);
+        var drawCheck = DrawCheckCard(state, target, c => c.Suit == BangSuit.Hearts);
         if (drawCheck is not null)
         {
-            state.DiscardPile.Add(drawCheck);
             if (drawCheck.Suit == BangSuit.Hearts)
             {
                 pr.MissedPlayedSoFar++;
@@ -988,13 +1070,14 @@ public sealed class BangEngine
             return EngineResult.Fail("Chưa tới lượt của bạn.");
         }
 
-        if (current.Hand.Count > current.Hp)
+        var maxHand = current.Character == BangCharacterId.SeanMallory ? 10 : current.Hp;
+        if (current.Hand.Count > maxHand)
         {
             state.Phase = BangPhase.TurnDiscard;
             AppendEvent(
                 state,
                 "DISCARD_REQUIRED",
-                $"{current.DisplayName} cần bỏ bớt {current.Hand.Count - current.Hp} lá bài trước khi kết thúc lượt.",
+                $"{current.DisplayName} cần bỏ bớt {current.Hand.Count - maxHand} lá bài trước khi kết thúc lượt.",
                 playerId);
             BumpVersion(state);
             return EngineResult.Ok();
@@ -1033,7 +1116,8 @@ public sealed class BangEngine
             $"{current.DisplayName} bỏ lá {BangCatalog.GetCardName(card.Type)}.",
             playerId);
 
-        if (current.Hand.Count <= current.Hp)
+        var maxHand = current.Character == BangCharacterId.SeanMallory ? 10 : current.Hp;
+        if (current.Hand.Count <= maxHand)
         {
             AdvanceToNextAlivePlayerTurn(state);
         }
@@ -1113,12 +1197,14 @@ public sealed class BangEngine
                 continue;
             }
 
-            // 1. Dynamite check
+            // 1. Dynamite check (Lucky Duke draws 2 & picks safe one!)
             var dynamite = current.Equipment.FirstOrDefault(e => e.Type == BangCardType.Dynamite);
             if (dynamite is not null)
             {
-                var drawCheck = DrawOneFromDeck(state);
-                if (drawCheck is not null) state.DiscardPile.Add(drawCheck);
+                var drawCheck = DrawCheckCard(
+                    state,
+                    current,
+                    c => !(c.Suit == BangSuit.Spades && c.Rank >= 2 && c.Rank <= 9));
 
                 if (drawCheck is not null &&
                     drawCheck.Suit == BangSuit.Spades &&
@@ -1162,14 +1248,13 @@ public sealed class BangEngine
                 }
             }
 
-            // 2. Jail check
+            // 2. Jail check (Lucky Duke draws 2 & picks Hearts!)
             var jail = current.Equipment.FirstOrDefault(e => e.Type == BangCardType.Jail);
             if (jail is not null)
             {
                 current.Equipment.Remove(jail);
                 state.DiscardPile.Add(jail);
-                var drawCheck = DrawOneFromDeck(state);
-                if (drawCheck is not null) state.DiscardPile.Add(drawCheck);
+                var drawCheck = DrawCheckCard(state, current, c => c.Suit == BangSuit.Hearts);
 
                 if (drawCheck is not null && drawCheck.Suit == BangSuit.Hearts)
                 {
@@ -1191,18 +1276,11 @@ public sealed class BangEngine
                 }
             }
 
-            // 3. Normal draw 2 cards (Bill Noface draws 1 + missing HP!)
+            // 3. Turn-start draw (Character-specific draw abilities!)
             state.BangsPlayedThisTurn = 0;
-            var drawCount = current.Character == BangCharacterId.BillNoface
-                ? Math.Max(1, 1 + (current.MaxHp - current.Hp))
-                : 2;
-            DrawCardsToHand(state, current, drawCount);
+            var turnMsg = DrawTurnStartCardsForCharacter(state, current);
             state.Phase = BangPhase.TurnPlay;
-            AppendEvent(
-                state,
-                "TURN_STARTED",
-                $"Lượt của {current.DisplayName} — đã rút {drawCount} lá bài.",
-                current.PlayerId);
+            AppendEvent(state, "TURN_STARTED", turnMsg, current.PlayerId);
             return;
         }
     }
@@ -1288,21 +1366,67 @@ public sealed class BangEngine
                         victim.PlayerId);
                 }
             }
+
+            // Sid Ketchum auto-save: discard 2 cards to heal +1 HP when dropping to 0 HP
+            if (victim.Hp <= 0 && victim.Character == BangCharacterId.SidKetchum && victim.Hand.Count >= 2)
+            {
+                var d1 = victim.Hand[0];
+                var d2 = victim.Hand[1];
+                RemoveCardFromHandAndDiscard(state, victim, d1);
+                RemoveCardFromHandAndDiscard(state, victim, d2);
+                victim.Hp = 1;
+                AppendEvent(
+                    state,
+                    "SID_KETCHUM_SAVE",
+                    $"🩹 {victim.DisplayName} (Sid Ketchum) bỏ 2 lá bài để tự cứu mạng +1 HP!",
+                    victim.PlayerId);
+            }
         }
 
         if (victim.Hp <= 0)
         {
             victim.Hp = 0;
             victim.IsAlive = false;
-            state.DiscardPile.AddRange(victim.Hand);
-            victim.Hand.Clear();
-            if (victim.Weapon is not null)
+
+            var vultureSam = state.Players.FirstOrDefault(p =>
+                p.IsAlive &&
+                p.PlayerId != victim.PlayerId &&
+                p.Character == BangCharacterId.VultureSam);
+
+            if (vultureSam is not null)
             {
-                state.DiscardPile.Add(victim.Weapon);
-                victim.Weapon = null;
+                var looted = victim.Hand.Count + (victim.Weapon is not null ? 1 : 0) + victim.Equipment.Count;
+                vultureSam.Hand.AddRange(victim.Hand);
+                victim.Hand.Clear();
+                if (victim.Weapon is not null)
+                {
+                    vultureSam.Hand.Add(victim.Weapon);
+                    victim.Weapon = null;
+                }
+                vultureSam.Hand.AddRange(victim.Equipment);
+                victim.Equipment.Clear();
+
+                if (looted > 0)
+                {
+                    AppendEvent(
+                        state,
+                        "VULTURE_SAM_LOOT",
+                        $"🦅 {vultureSam.DisplayName} (Vulture Sam) thu toàn bộ {looted} lá bài & trang bị của {victim.DisplayName}!",
+                        vultureSam.PlayerId);
+                }
             }
-            state.DiscardPile.AddRange(victim.Equipment);
-            victim.Equipment.Clear();
+            else
+            {
+                state.DiscardPile.AddRange(victim.Hand);
+                victim.Hand.Clear();
+                if (victim.Weapon is not null)
+                {
+                    state.DiscardPile.Add(victim.Weapon);
+                    victim.Weapon = null;
+                }
+                state.DiscardPile.AddRange(victim.Equipment);
+                victim.Equipment.Clear();
+            }
 
             AppendEvent(
                 state,
@@ -1487,6 +1611,134 @@ public sealed class BangEngine
         target.Hand.RemoveAt(idx);
         return card;
     }
+
+    private BangCard? DrawCheckCard(
+        BangGameState state,
+        BangPlayerState player,
+        Func<BangCard, bool> isFavorable)
+    {
+        var c1 = DrawOneFromDeck(state);
+        if (c1 is null) return null;
+        state.DiscardPile.Add(c1);
+
+        if (player.Character != BangCharacterId.LuckyDuke)
+        {
+            return c1;
+        }
+
+        var c2 = DrawOneFromDeck(state);
+        if (c2 is null) return c1;
+        state.DiscardPile.Add(c2);
+
+        return isFavorable(c2) && !isFavorable(c1) ? c2 : c1;
+    }
+
+    private string DrawTurnStartCardsForCharacter(BangGameState state, BangPlayerState current)
+    {
+        switch (current.Character)
+        {
+            case BangCharacterId.BillNoface:
+            {
+                var count = Math.Max(1, 1 + (current.MaxHp - current.Hp));
+                DrawCardsToHand(state, current, count);
+                return $"Lượt của {current.DisplayName} (Bill Noface) — rút {count} lá bài.";
+            }
+
+            case BangCharacterId.PixiePete:
+            {
+                DrawCardsToHand(state, current, 3);
+                return $"Lượt của {current.DisplayName} (Pixie Pete) — rút 3 lá bài!";
+            }
+
+            case BangCharacterId.BlackJack:
+            {
+                var c1 = DrawOneFromDeck(state);
+                if (c1 is not null) current.Hand.Add(c1);
+                var c2 = DrawOneFromDeck(state);
+                if (c2 is not null) current.Hand.Add(c2);
+                if (c2 is not null && c2.Suit is BangSuit.Hearts or BangSuit.Diamonds)
+                {
+                    var bonus = DrawOneFromDeck(state);
+                    if (bonus is not null) current.Hand.Add(bonus);
+                    return $"🃏 Lượt của {current.DisplayName} (Black Jack) — lá thứ 2 là chất đỏ ({c2.RankLabel} {c2.Suit}), được rút thêm lá thứ 3!";
+                }
+                return $"Lượt của {current.DisplayName} (Black Jack) — đã rút 2 lá bài.";
+            }
+
+            case BangCharacterId.PedroRamirez:
+            {
+                if (state.DiscardPile.Count > 0)
+                {
+                    var topDiscard = state.DiscardPile[^1];
+                    state.DiscardPile.RemoveAt(state.DiscardPile.Count - 1);
+                    current.Hand.Add(topDiscard);
+                    DrawCardsToHand(state, current, 1);
+                    return $"♻️ Lượt của {current.DisplayName} (Pedro Ramirez) — lấy {BangCatalog.GetCardName(topDiscard.Type)} từ chồng bài bỏ và rút 1 lá!";
+                }
+                DrawCardsToHand(state, current, 2);
+                return $"Lượt của {current.DisplayName} — đã rút 2 lá bài.";
+            }
+
+            case BangCharacterId.JesseJones:
+            {
+                var richest = state.Players
+                    .Where(p => p.IsAlive && p.PlayerId != current.PlayerId && p.Hand.Count > 0)
+                    .OrderByDescending(p => p.Hand.Count)
+                    .FirstOrDefault();
+                if (richest is not null)
+                {
+                    var idx = _random.Next(richest.Hand.Count);
+                    var stolen = richest.Hand[idx];
+                    richest.Hand.RemoveAt(idx);
+                    current.Hand.Add(stolen);
+                    CheckSuzyLafayette(state, richest);
+                    DrawCardsToHand(state, current, 1);
+                    return $"🖐️ Lượt của {current.DisplayName} (Jesse Jones) — rút ngẫu nhiên 1 lá từ tay {richest.DisplayName} và 1 lá từ bộ bài!";
+                }
+                DrawCardsToHand(state, current, 2);
+                return $"Lượt của {current.DisplayName} — đã rút 2 lá bài.";
+            }
+
+            case BangCharacterId.KitCarlson:
+            {
+                var drawn = new List<BangCard>();
+                for (var i = 0; i < 3; i++)
+                {
+                    var c = DrawOneFromDeck(state);
+                    if (c is not null) drawn.Add(c);
+                }
+
+                if (drawn.Count == 3)
+                {
+                    var ordered = drawn.OrderByDescending(KitCardScore).ToList();
+                    current.Hand.Add(ordered[0]);
+                    current.Hand.Add(ordered[1]);
+                    state.DrawPile.Insert(0, ordered[2]);
+                    return $"🔍 Lượt của {current.DisplayName} (Kit Carlson) — xem 3 lá, chọn giữ 2 lá mạnh nhất và đặt 1 lá lại lên đỉnh bộ bài!";
+                }
+
+                current.Hand.AddRange(drawn);
+                return $"Lượt của {current.DisplayName} — đã rút {drawn.Count} lá bài.";
+            }
+
+            default:
+            {
+                DrawCardsToHand(state, current, 2);
+                return $"Lượt của {current.DisplayName} — đã rút 2 lá bài.";
+            }
+        }
+    }
+
+    private static int KitCardScore(BangCard card) => card.Type switch
+    {
+        BangCardType.WellsFargo or BangCardType.PonyExpress => 10,
+        BangCardType.Stagecoach or BangCardType.Gatling or BangCardType.Barrel => 9,
+        BangCardType.Whisky or BangCardType.Dodge or BangCardType.Volcanic => 8,
+        BangCardType.Beer or BangCardType.Missed or BangCardType.Tequila => 7,
+        BangCardType.Bang or BangCardType.Springfield or BangCardType.Panic => 6,
+        BangCardType.Mustang or BangCardType.Scope or BangCardType.Winchester => 5,
+        _ => 4
+    };
 
     private void DrawCardsToHand(BangGameState state, BangPlayerState player, int count)
     {

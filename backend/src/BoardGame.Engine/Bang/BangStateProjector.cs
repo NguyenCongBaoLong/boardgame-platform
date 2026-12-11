@@ -70,7 +70,8 @@ public static class BangStateProjector
                 !pr.BarrelChecked &&
                 pr.Kind is BangResponseKind.BangAttack or BangResponseKind.GatlingAttack &&
                 target is not null &&
-                target.Equipment.Any(e => e.Type == BangCardType.Barrel);
+                (target.Character == BangCharacterId.Jourdonnais ||
+                 target.Equipment.Any(e => e.Type == BangCardType.Barrel));
 
             pendingView = new BangPendingResponseView(
                 pr.Kind.ToString(),
@@ -91,12 +92,31 @@ public static class BangStateProjector
 
         var topDiscard = state.DiscardPile.Count > 0 ? state.DiscardPile[^1] : null;
 
+        IReadOnlyList<BangCharacterOptionView>? myChoices = null;
+        var waitingPickCount = 0;
+        if (state.Phase == BangPhase.ChoosingCharacter)
+        {
+            waitingPickCount = state.Players.Count(p => !p.HasChosenCharacter);
+            if (viewer is not null && !viewer.HasChosenCharacter && viewer.CharacterChoices.Count > 0)
+            {
+                myChoices = viewer.CharacterChoices
+                    .Select(c =>
+                    {
+                        var info = BangCatalog.Characters[c];
+                        return new BangCharacterOptionView(c.ToString(), info.Name, info.BaseHp, info.AbilityText);
+                    })
+                    .ToList();
+            }
+        }
+
         return new BangPlayerViewState(
             state.RoomCode,
             state.StateVersion,
             state.Phase.ToString(),
             viewerPlayerId,
             myRole,
+            myChoices,
+            waitingPickCount,
             players,
             myHand,
             weaponRange,

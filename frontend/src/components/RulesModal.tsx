@@ -497,24 +497,39 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
 
           {game === 'bang' && bangTab === 'characters' && (
             <div className="rules-section">
-              <h3>🤠 8 Nhân vật kinh điển & Kỹ năng riêng</h3>
+              <p>
+                🎯 <strong>Chọn nhân vật đầu ván:</strong> Khi ván bắt đầu, mỗi người biết vai trò bí mật của mình và được phát ngẫu nhiên <strong>2 nhân vật</strong> để tự chọn <strong>1 nhân vật</strong> sử dụng!
+              </p>
+
+              <h3>🤠 16 Nhân vật Bản gốc (Core)</h3>
               <ul className="rules-list-cards">
                 <li><strong>Willy the Kid (4 HP):</strong> Bắn <strong>không giới hạn</strong> số lá BANG! trong lượt.</li>
                 <li><strong>Calamity Janet (4 HP):</strong> Dùng lá <strong>BANG! thay cho Missed!</strong> và ngược lại.</li>
-                <li><strong>Paul Regret (3 HP):</strong> Người khác luôn nhìn bạn ở khoảng cách <strong>+1</strong> (cộng dồn với Mustang).</li>
-                <li><strong>Rose Doolan (4 HP):</strong> Bạn luôn nhìn mọi người ở khoảng cách <strong>−1</strong> (cộng dồn với Scope).</li>
+                <li><strong>Paul Regret (3 HP):</strong> Người khác luôn nhìn bạn ở khoảng cách <strong>+1</strong> (cộng dồn Mustang).</li>
+                <li><strong>Rose Doolan (4 HP):</strong> Bạn luôn nhìn mọi người ở khoảng cách <strong>−1</strong> (cộng dồn Scope).</li>
                 <li><strong>Bart Cassidy (4 HP):</strong> Mỗi khi mất 1 HP, lập tức <strong>rút 1 lá bài</strong>.</li>
                 <li><strong>El Gringo (3 HP):</strong> Mỗi khi bị người khác làm mất 1 HP, <strong>cướp ngẫu nhiên 1 lá</strong> từ tay họ.</li>
                 <li><strong>Suzy Lafayette (4 HP):</strong> Ngay khi <strong>hết bài trên tay</strong>, lập tức rút 1 lá mới.</li>
                 <li><strong>Slab the Killer (4 HP):</strong> Đối thủ cần tới <strong>2 lá Missed!</strong> (hoặc Barrel + Missed!) để né BANG! của bạn.</li>
+                <li><strong>Black Jack (4 HP):</strong> Đầu lượt rút lá thứ 2 ra chất <strong>♥/♦</strong> được rút thêm <strong>lá thứ 3</strong>!</li>
+                <li><strong>Jourdonnais (4 HP):</strong> Luôn có kỹ năng <strong>Barrel bẩm sinh</strong> (rút kiểm tra ♥ để né đạn khi bị bắn).</li>
+                <li><strong>Lucky Duke (4 HP):</strong> Rút kiểm tra (<em>Barrel, Jail, Dynamite</em>) lật <strong>2 lá</strong> và chọn kết quả có lợi nhất!</li>
+                <li><strong>Vulture Sam (4 HP):</strong> Mỗi khi có ai bị loại, thu <strong>toàn bộ bài trên tay &amp; trang bị</strong> của họ!</li>
+                <li><strong>Jesse Jones (4 HP):</strong> Đầu lượt rút lá đầu tiên ngẫu nhiên từ tay đối thủ nhiều bài nhất.</li>
+                <li><strong>Pedro Ramirez (4 HP):</strong> Đầu lượt tự động lấy lá trên cùng <strong>chồng bài bỏ</strong> thay cho lá rút đầu tiên.</li>
+                <li><strong>Kit Carlson (4 HP):</strong> Đầu lượt xem <strong>3 lá trên cùng</strong>, giữ 2 lá mạnh nhất và đặt 1 lá lại lên đỉnh bộ bài.</li>
+                <li><strong>Sid Ketchum (4 HP):</strong> Khi về 0 HP (không có Beer) mà còn ≥ 2 lá, tự động <strong>bỏ 2 lá tự cứu +1 HP</strong>!</li>
               </ul>
 
-              <h3>📦 4 Nhân vật mới (Dodge City)</h3>
+              <h3>📦 7 Nhân vật Bản mở rộng (Dodge City)</h3>
               <ul className="rules-list-cards">
                 <li><strong>Apache Kid (3 HP):</strong> Miễn nhiễm hoàn toàn với mọi lá bài mang chất <strong>♦ (Rô)</strong> từ đối thủ.</li>
-                <li><strong>Bill Noface (4 HP):</strong> Đầu lượt rút <strong>1 + số HP đã mất</strong> lá bài (thay vì cố định 2 lá).</li>
+                <li><strong>Bill Noface (4 HP):</strong> Đầu lượt rút <strong>1 + số HP đã mất</strong> lá bài.</li>
                 <li><strong>Elena Fuente (3 HP):</strong> Có thể dùng <strong>bất kỳ lá bài nào</strong> trên tay như <em>Missed!</em> để né đạn.</li>
-                <li><strong>Molly Stark (4 HP):</strong> Mỗi khi đánh bài phòng thủ ngoài lượt (<em>Missed!</em>, <em>Dodge</em>, <em>BANG!</em>...), lập tức <strong>rút 1 lá bài</strong>.</li>
+                <li><strong>Molly Stark (4 HP):</strong> Mỗi khi đánh bài phòng thủ ngoài lượt, lập tức <strong>rút 1 lá bài</strong>.</li>
+                <li><strong>Pixie Pete (3 HP):</strong> Đầu lượt rút <strong>3 lá bài</strong> thay vì 2 lá!</li>
+                <li><strong>Tequila Joe (4 HP):</strong> Mỗi lá <strong>Beer</strong> sử dụng hồi tới <strong>+2 HP</strong> thay vì +1 HP!</li>
+                <li><strong>Sean Mallory (3 HP):</strong> Cuối lượt được giữ tối đa <strong>10 lá bài</strong> trên tay (không bị giới hạn theo HP).</li>
               </ul>
             </div>
           )}

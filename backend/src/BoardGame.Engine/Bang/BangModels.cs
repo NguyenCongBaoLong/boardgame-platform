@@ -13,6 +13,8 @@ public sealed class BangPlayerState
     public bool IsAlive { get; set; } = true;
     public BangRole Role { get; set; } = BangRole.Outlaw;
     public BangCharacterId Character { get; set; } = BangCharacterId.WillyTheKid;
+    public List<BangCharacterId> CharacterChoices { get; set; } = [];
+    public bool HasChosenCharacter { get; set; }
     public int Hp { get; set; } = 4;
     public int MaxHp { get; set; } = 4;
     public List<BangCard> Hand { get; set; } = [];

@@ -11,6 +11,15 @@ public class BangEngineTests
         public int Next(int maxValue) => maxValue <= 0 ? 0 : value % maxValue;
     }
 
+    private static void CompleteCharacterSelection(BangEngine engine, BangGameState state)
+    {
+        foreach (var p in state.Players.Where(p => !p.HasChosenCharacter).ToList())
+        {
+            Assert.Equal(2, p.CharacterChoices.Count);
+            Assert.True(engine.ChooseCharacter(state, p.PlayerId, p.CharacterChoices[0]).Success);
+        }
+    }
+
     private static (BangEngine Engine, BangGameState State) CreateFourPlayerStartedGame()
     {
         var now = new DateTimeOffset(2026, 12, 10, 14, 0, 0, TimeSpan.Zero);
@@ -22,6 +31,8 @@ public class BangEngineTests
 
         var start = engine.StartGame(state, "p1");
         Assert.True(start.Success);
+        Assert.Equal(BangPhase.ChoosingCharacter, state.Phase);
+        CompleteCharacterSelection(engine, state);
         return (engine, state);
     }
 
@@ -38,6 +49,8 @@ public class BangEngineTests
 
         engine.JoinRoom(state, "p4", "D", "t4");
         Assert.True(engine.StartGame(state, "p1").Success);
+        Assert.Equal(BangPhase.ChoosingCharacter, state.Phase);
+        CompleteCharacterSelection(engine, state);
 
         Assert.Equal(BangPhase.TurnPlay, state.Phase);
         Assert.Equal(1, state.Players.Count(p => p.Role == BangRole.Sheriff));
@@ -48,8 +61,8 @@ public class BangEngineTests
         var sheriff = state.Players[state.CurrentTurnPlayerIndex];
         Assert.Equal(BangRole.Sheriff, sheriff.Role);
         Assert.Equal(BangCatalog.Characters[sheriff.Character].BaseHp + 1, sheriff.MaxHp);
-        // Initial hand (MaxHp) + 2 drawn at start of turn
-        Assert.Equal(sheriff.MaxHp + 2, sheriff.Hand.Count);
+        // Initial hand (MaxHp) + turn-start draw (>= 2 cards, or 3 if BlackJack/PixiePete)
+        Assert.True(sheriff.Hand.Count >= sheriff.MaxHp + 2);
     }
 
     [Fact]

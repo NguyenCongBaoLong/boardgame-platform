@@ -40,13 +40,18 @@ public static class BangBot
 
                 if (pr.Kind is BangResponseKind.BangAttack or BangResponseKind.GatlingAttack)
                 {
-                    if (!pr.BarrelChecked && bot.Equipment.Any(e => e.Type == BangCardType.Barrel))
+                    if (!pr.BarrelChecked &&
+                        (bot.Character == BangCharacterId.Jourdonnais ||
+                         bot.Equipment.Any(e => e.Type == BangCardType.Barrel)))
                     {
                         return engine.RespondUseBarrel(state, bot.PlayerId);
                     }
 
                     var dodge = bot.Hand.FirstOrDefault(c =>
-                        c.Type == BangCardType.Missed || (isCalamity && c.Type == BangCardType.Bang));
+                        c.Type == BangCardType.Dodge ||
+                        c.Type == BangCardType.Missed ||
+                        (isCalamity && c.Type == BangCardType.Bang) ||
+                        bot.Character == BangCharacterId.ElenaFuente);
                     if (dodge is not null)
                     {
                         return engine.RespondPlayCard(state, bot.PlayerId, dodge.Id);

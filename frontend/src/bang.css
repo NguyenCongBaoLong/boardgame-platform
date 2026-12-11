@@ -642,3 +642,117 @@
   transform: scale(1.85);
   pointer-events: none;
 }
+
+
+/* ===== Character Selection (Deal 2 Pick 1) ===== */
+.bg-char-role-banner {
+  padding: 0.55rem 0.85rem;
+  border-radius: 10px;
+  border: 2px solid #2b1e16;
+  background: #fef3c7;
+  color: #2b1e16;
+  font-size: 0.92rem;
+  margin-bottom: 0.55rem;
+}
+
+.bg-char-role-banner.outlaw {
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.bg-char-role-banner.renegade {
+  background: #ede9fe;
+  color: #4c1d95;
+}
+
+.bg-char-role-banner.deputy {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.bg-char-pick-hint {
+  margin: 0 0 0.7rem;
+  font-size: 0.9rem;
+  color: #4b3621;
+}
+
+.bg-char-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem;
+}
+
+.bg-char-pick-card {
+  appearance: none;
+  border: 2.5px solid #2b1e16;
+  border-radius: 14px;
+  background: #fffbeb;
+  padding: 0.85rem 0.95rem;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-shadow: 0 4px 0 #2b1e16;
+  transition: transform 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.bg-char-pick-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: #fef08a;
+  box-shadow: 0 6px 0 #2b1e16;
+}
+
+.bg-char-pick-card:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.bg-char-pick-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.bg-char-pick-name {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #2b1e16;
+}
+
+.bg-char-pick-hp {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #991b1b;
+}
+
+.bg-char-pick-ability {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: #3f2b1c;
+  flex: 1;
+}
+
+.bg-char-pick-cta {
+  display: inline-block;
+  align-self: flex-start;
+  background: #16a34a;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.86rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 2px solid #2b1e16;
+}
+
+.bg-char-waiting-box {
+  background: #f6e7cc;
+  border: 2px dashed #8b6b4a;
+  border-radius: 12px;
+  padding: 1rem;
+  text-align: center;
+  color: #2b1e16;
+}

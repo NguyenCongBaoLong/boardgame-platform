@@ -594,6 +594,9 @@ export function App() {
           state={bangState}
           signalRConnected={signalRConnected}
           errorMessage={errorMessage}
+          onChooseCharacter={async (characterId) =>
+            handleHubResult(await bangHubRef.current!.chooseCharacter(characterId))
+          }
           onPlayCard={async (cardId, targetId, eqId) =>
             handleHubResult(await bangHubRef.current!.playCard(cardId, targetId, eqId))
           }

@@ -80,6 +80,10 @@ export class BangHubClient {
     return this.invokeAction('StartGame');
   }
 
+  chooseCharacter(characterId: string): Promise<HubActionResult> {
+    return this.invokeAction('ChooseCharacter', characterId);
+  }
+
   addBot(): Promise<HubActionResult> {
     return this.invokeAction('AddBot');
   }

@@ -167,6 +167,10 @@ public class ExpansionTests
 
         var start = engine.StartGame(state, "p1", ["bang-dodge"]);
         Assert.True(start.Success);
+        foreach (var p in state.Players.Where(p => !p.HasChosenCharacter).ToList())
+        {
+            Assert.True(engine.ChooseCharacter(state, p.PlayerId, p.CharacterChoices[0]).Success);
+        }
 
         var allCards = state.DrawPile.Concat(state.Players.SelectMany(p => p.Hand)).ToList();
         Assert.Contains(allCards, c => c.Type == BangCardType.Dodge);
@@ -219,6 +223,10 @@ public class ExpansionTests
         engine.JoinRoom(state, "p3", "Carol", "t3");
         engine.JoinRoom(state, "p4", "Dave", "t4");
         engine.StartGame(state, "p1", ["bang-dodge"]);
+        foreach (var p in state.Players.Where(p => !p.HasChosenCharacter).ToList())
+        {
+            Assert.True(engine.ChooseCharacter(state, p.PlayerId, p.CharacterChoices[0]).Success);
+        }
 
         var actor = state.Players[state.CurrentTurnPlayerIndex];
         var target = state.Players[(state.CurrentTurnPlayerIndex + 1) % state.Players.Count];
@@ -251,5 +259,57 @@ public class ExpansionTests
         Assert.True(engine.PlayCard(state, actor.PlayerId, spadeSpringfield.Id, target.PlayerId).Success);
         Assert.True(engine.RespondPlayCard(state, target.PlayerId, missed.Id).Success);
         Assert.Equal(handCountWithMissed, target.Hand.Count); // spent 1 Missed, drew 1 from Molly Stark
+    }
+
+    [Fact]
+    public void Bang_SevenPlayers_EachDealtTwoUniqueRandomCharacters_AndNewAbilitiesWork()
+    {
+        var engine = new BangEngine(new FixedRandomProvider(1), () => Now);
+        var state = engine.CreateRoom("BG7P", "p1", "P1", "t1");
+        for (var i = 2; i <= 7; i++)
+        {
+            engine.JoinRoom(state, $"p{i}", $"P{i}", $"t{i}");
+        }
+
+        Assert.True(engine.StartGame(state, "p1").Success);
+        Assert.Equal(BangPhase.ChoosingCharacter, state.Phase);
+
+        // Every one of 7 players receives 2 unique characters (14 distinct total!)
+        var allOffered = state.Players.SelectMany(p => p.CharacterChoices).ToList();
+        Assert.Equal(14, allOffered.Count);
+        Assert.Equal(14, allOffered.Distinct().Count());
+
+        // Reject picking a character not in p1's 2 choices
+        var notOffered = Enum.GetValues<BangCharacterId>().First(c => !state.Players[0].CharacterChoices.Contains(c));
+        Assert.False(engine.ChooseCharacter(state, "p1", notOffered).Success);
+
+        // Everyone picks their 2nd choice -> game transitions to TurnPlay!
+        foreach (var p in state.Players.ToList())
+        {
+            var pick = p.CharacterChoices[1];
+            Assert.True(engine.ChooseCharacter(state, p.PlayerId, pick).Success);
+            Assert.Equal(pick, p.Character);
+        }
+        Assert.Equal(BangPhase.TurnPlay, state.Phase);
+
+        // Verify TequilaJoe (+2 HP on Beer) & SeanMallory (keep up to 10 cards on EndTurn)
+        var actor = state.Players[state.CurrentTurnPlayerIndex];
+        actor.Character = BangCharacterId.TequilaJoe;
+        actor.MaxHp = 4;
+        actor.Hp = 1;
+        var beer = new BangCard("tj-beer", BangCardType.Beer, BangSuit.Hearts, 7);
+        actor.Hand.Add(beer);
+        Assert.True(engine.PlayCard(state, actor.PlayerId, beer.Id).Success);
+        Assert.Equal(3, actor.Hp);
+
+        actor.Character = BangCharacterId.SeanMallory;
+        actor.Hp = 2;
+        while (actor.Hand.Count < 8)
+        {
+            actor.Hand.Add(new BangCard($"sm-{actor.Hand.Count}", BangCardType.Missed, BangSuit.Clubs, 3));
+        }
+        // Sean Mallory has 8 cards (> 2 HP) but <= 10 -> EndTurn succeeds without TurnDiscard!
+        Assert.True(engine.EndTurn(state, actor.PlayerId).Success);
+        Assert.Equal(BangPhase.TurnPlay, state.Phase);
     }
 }

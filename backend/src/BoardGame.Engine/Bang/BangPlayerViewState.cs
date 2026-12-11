@@ -29,6 +29,12 @@ public sealed record BangPendingResponseView(
     int MissedPlayedSoFar,
     bool CanUseBarrel);
 
+public sealed record BangCharacterOptionView(
+    string CharacterId,
+    string Name,
+    int BaseHp,
+    string AbilityText);
+
 public sealed record BangGeneralStoreView(
     IReadOnlyList<BangCard> OfferedCards,
     string? CurrentPickerPlayerId);
@@ -39,6 +45,8 @@ public sealed record BangPlayerViewState(
     string Phase,
     string ViewerPlayerId,
     string? MyRole,
+    IReadOnlyList<BangCharacterOptionView>? MyCharacterChoices,
+    int WaitingForCharacterPickCount,
     IReadOnlyList<BangPlayerPublicView> Players,
     IReadOnlyList<BangCard> MyHand,
     int ViewerWeaponRange,
