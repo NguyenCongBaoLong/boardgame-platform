@@ -26,9 +26,11 @@ export function RoomChatWidget({ roomKey, playerId, displayName }: RoomChatWidge
   const [unreadCount, setUnreadCount] = useState(0);
   const [textInput, setTextInput] = useState('');
 
-  // Live Voice Chat (WebRTC Mic)
+  // Live Voice Chat
   const [inVoice, setInVoice] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [pttMode, setPttMode] = useState(false);
+  const [pttHeld, setPttHeld] = useState(false);
   const [voicePeers, setVoicePeers] = useState<VoicePeerDto[]>([]);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [audioBlocked, setAudioBlocked] = useState(false);
@@ -97,6 +99,8 @@ export function RoomChatWidget({ roomKey, playerId, displayName }: RoomChatWidge
       await clientRef.current?.leaveVoice();
       setInVoice(false);
       setIsMuted(false);
+      setPttMode(false);
+      setPttHeld(false);
       return;
     }
 
@@ -121,6 +125,25 @@ export function RoomChatWidget({ roomKey, playerId, displayName }: RoomChatWidge
     const nextMuted = !isMuted;
     setIsMuted(nextMuted);
     await clientRef.current?.setMuted(nextMuted);
+  };
+
+  const handleTogglePttMode = () => {
+    const next = !pttMode;
+    setPttMode(next);
+    setPttHeld(false);
+    clientRef.current?.setPushToTalkMode(next);
+  };
+
+  const handlePttDown = () => {
+    if (!inVoice || !pttMode) return;
+    setPttHeld(true);
+    clientRef.current?.setPushToTalkPressed(true);
+  };
+
+  const handlePttUp = () => {
+    if (!pttHeld) return;
+    setPttHeld(false);
+    clientRef.current?.setPushToTalkPressed(false);
   };
 
   const stopRecording = () => {
@@ -218,22 +241,47 @@ export function RoomChatWidget({ roomKey, playerId, displayName }: RoomChatWidge
                 {voicePeers.length > 0 ? ` (${voicePeers.length} đang thoại)` : ''}
               </button>
             ) : (
-              <div className="comm-voice-active-row">
-                <button
-                  type="button"
-                  className={`comm-voice-ctrl-btn${isMuted ? ' is-muted' : ' is-live'}`}
-                  onClick={() => void handleToggleMute()}
-                >
-                  {isMuted ? '🔇 Đang tắt tiếng' : '🎙️ Mic đang bật'}
-                </button>
-                <button
-                  type="button"
-                  className="comm-voice-leave-btn"
-                  onClick={() => void handleToggleVoiceJoin()}
-                >
-                  📞 Rời thoại
-                </button>
-              </div>
+              <>
+                <div className="comm-voice-active-row">
+                  <button
+                    type="button"
+                    className={`comm-voice-ctrl-btn${isMuted ? ' is-muted' : ' is-live'}`}
+                    onClick={() => void handleToggleMute()}
+                  >
+                    {isMuted ? '🔇 Đang tắt tiếng' : '🎙️ Mic đang bật'}
+                  </button>
+                  <button
+                    type="button"
+                    className="comm-voice-leave-btn"
+                    onClick={() => void handleToggleVoiceJoin()}
+                  >
+                    📞 Rời thoại
+                  </button>
+                </div>
+                <div className="comm-voice-active-row" style={{ marginTop: '6px' }}>
+                  <button
+                    type="button"
+                    className={`comm-voice-ctrl-btn${pttMode ? ' is-live' : ''}`}
+                    style={{ fontSize: '0.78rem' }}
+                    onClick={handleTogglePttMode}
+                  >
+                    {pttMode ? '📻 Chế độ: Giữ để nói (Chống vọng)' : '📻 Chuyển sang Giữ để nói (Chống vọng)'}
+                  </button>
+                </div>
+                {pttMode && (
+                  <button
+                    type="button"
+                    className={`comm-voice-join-btn${pttHeld ? ' is-live' : ''}`}
+                    style={{ marginTop: '6px', userSelect: 'none', touchAction: 'none' }}
+                    onPointerDown={handlePttDown}
+                    onPointerUp={handlePttUp}
+                    onPointerCancel={handlePttUp}
+                    onPointerLeave={handlePttUp}
+                  >
+                    {pttHeld ? '🔴 ĐANG NÓI... (Thả tay để ngắt)' : '🎙️ NHẤN GIỮ ĐỂ NÓI'}
+                  </button>
+                )}
+              </>
             )}
 
             {audioBlocked && inVoice && (
@@ -354,17 +402,34 @@ export function RoomChatWidget({ roomKey, playerId, displayName }: RoomChatWidge
       <div className="comm-fab-row">
         <button
           type="button"
-          className={`comm-fab-btn comm-mic-fab${inVoice ? (isMuted ? ' is-muted' : ' is-live') : ''}`}
-          onClick={() => void handleToggleMute()}
+          className={`comm-fab-btn comm-mic-fab${inVoice ? (pttMode ? (pttHeld ? ' is-live' : ' is-muted') : isMuted ? ' is-muted' : ' is-live') : ''}`}
+          style={pttMode ? { userSelect: 'none', touchAction: 'none' } : undefined}
+          onClick={() => {
+            if (!pttMode) void handleToggleMute();
+          }}
+          onPointerDown={pttMode ? handlePttDown : undefined}
+          onPointerUp={pttMode ? handlePttUp : undefined}
+          onPointerCancel={pttMode ? handlePttUp : undefined}
+          onPointerLeave={pttMode ? handlePttUp : undefined}
           title={
             !inVoice
               ? 'Bật Mic nói chuyện trực tiếp'
-              : isMuted
-                ? 'Bấm để bật lại Mic'
-                : 'Bấm để tắt tiếng Mic'
+              : pttMode
+                ? 'Nhấn giữ để nói (thả tay để ngắt)'
+                : isMuted
+                  ? 'Bấm để bật lại Mic'
+                  : 'Bấm để tắt tiếng Mic'
           }
         >
-          {!inVoice ? '🎙️ Mic' : isMuted ? '🔇 Tắt Mic' : '🔊 Đang nói'}
+          {!inVoice
+            ? '🎙️ Mic'
+            : pttMode
+              ? pttHeld
+                ? '🔴 Đang nói...'
+                : '📻 Giữ để nói'
+              : isMuted
+                ? '🔇 Tắt Mic'
+                : '🔊 Đang nói'}
         </button>
 
         <button

@@ -43,9 +43,10 @@ export interface RoomCommCallbacks {
 }
 
 const TARGET_SAMPLE_RATE = 12000;
-const CHUNK_SAMPLES = 1200; // 100ms at 12kHz -> ~1.2KB per chunk
-const VAD_RMS_THRESHOLD = 0.007;
-const VAD_HANGOVER_MS = 450;
+const CHUNK_SAMPLES = 600; // 50ms at 12kHz -> lower latency & smoother playback
+const VAD_RMS_THRESHOLD = 0.01;
+const VAD_ECHO_GATE_THRESHOLD = 0.038; // Higher gate while remote audio is playing on speaker
+const VAD_HANGOVER_MS = 280;
 
 // G.711 mu-law encode/decode (12-bit dynamic range in 1 byte/sample)
 const MULAW_BIAS = 0x84;
@@ -126,6 +127,9 @@ export class RoomCommClient {
 
   private inVoice = false;
   private isMuted = false;
+  private pttMode = false;
+  private pttPressed = false;
+  private remoteSpeakingUntil = 0;
 
   // Web Audio capture & playback
   private audioCtx: AudioContext | null = null;
@@ -269,9 +273,9 @@ export class RoomCommClient {
     }
 
     // Route remote voice through GainNode -> MediaStreamAudioDestinationNode -> HTML <audio>
-    // This fixes Android Chrome (Xiaomi/MIUI/Samsung) silent WebAudio playback while getUserMedia is active!
+    // Keep gain at 1.0 (avoid over-amplifying speaker bleed back into the mic!)
     const remoteGain = ctx.createGain();
-    remoteGain.gain.value = 1.8;
+    remoteGain.gain.value = 1.0;
     let remoteDestNode: MediaStreamAudioDestinationNode | null = null;
     let remoteAudioEl: HTMLAudioElement | null = null;
 
@@ -310,14 +314,18 @@ export class RoomCommClient {
     this.sampleBuffer = [];
     this.lastSpeechTime = 0;
 
-    // Capture mic PCM -> downsample to 12kHz -> G.711 mu-law -> SignalR relay
+    // Capture mic PCM -> downsample to 12kHz -> G.711 mu-law -> SignalR relay (50ms chunks)
     const source = ctx.createMediaStreamSource(stream);
-    const processor = ctx.createScriptProcessor(2048, 1, 1);
+    const processor = ctx.createScriptProcessor(1024, 1, 1);
     const silentGain = ctx.createGain();
     silentGain.gain.value = 0;
 
     processor.onaudioprocess = (ev) => {
       if (!this.inVoice || this.isMuted) return;
+      if (this.pttMode && !this.pttPressed) {
+        this.sampleBuffer = [];
+        return;
+      }
       if (!this.connection || this.connection.state !== HubConnectionState.Connected) return;
 
       const raw = ev.inputBuffer.getChannelData(0);
@@ -335,11 +343,18 @@ export class RoomCommClient {
         }
         const rms = Math.sqrt(sumSq / chunk.length);
         const now = Date.now();
-        if (rms >= VAD_RMS_THRESHOLD) {
+        // Echo gate: while remote voice is playing through speaker, require stronger mic signal
+        // (bypassed when user is explicitly holding Push-to-Talk)
+        const activeThreshold =
+          !this.pttMode && now < this.remoteSpeakingUntil
+            ? VAD_ECHO_GATE_THRESHOLD
+            : VAD_RMS_THRESHOLD;
+
+        if (rms >= activeThreshold) {
           this.lastSpeechTime = now;
         }
 
-        if (now - this.lastSpeechTime <= VAD_HANGOVER_MS) {
+        if (this.pttMode || now - this.lastSpeechTime <= VAD_HANGOVER_MS) {
           if (this.connection.connectionId) {
             this.markSpeaking(this.connection.connectionId);
           }
@@ -401,6 +416,19 @@ export class RoomCommClient {
     }
     if (this.connection && this.connection.state === HubConnectionState.Connected && this.inVoice) {
       await this.connection.invoke('SetVoiceMuted', muted);
+    }
+  }
+
+  setPushToTalkMode(enabled: boolean): void {
+    this.pttMode = enabled;
+    this.pttPressed = false;
+    this.sampleBuffer = [];
+  }
+
+  setPushToTalkPressed(pressed: boolean): void {
+    this.pttPressed = pressed;
+    if (!pressed) {
+      this.sampleBuffer = [];
     }
   }
 
@@ -546,17 +574,30 @@ export class RoomCommClient {
       channelData[i] = s0 + (s1 - s0) * frac;
     }
 
+    const now = ctx.currentTime;
+    let nextTime = this.peerNextPlayTime.get(fromConnId) ?? 0;
+
+    // If jitter queue backed up > 220ms, drop this stale chunk instead of resetting backwards and overlapping!
+    if (nextTime > now + 0.22) {
+      this.markSpeaking(fromConnId);
+      return;
+    }
+
+    if (nextTime < now + 0.01) {
+      nextTime = now + 0.025;
+    }
+
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(outputNode);
-
-    const now = ctx.currentTime;
-    let nextTime = this.peerNextPlayTime.get(fromConnId) ?? 0;
-    if (nextTime < now + 0.02 || nextTime > now + 0.35) {
-      nextTime = now + 0.05;
-    }
     source.start(nextTime);
     this.peerNextPlayTime.set(fromConnId, nextTime + buffer.duration);
+
+    // Track remote playback window for echo gate
+    const playEndMs = Date.now() + Math.ceil((nextTime - now + buffer.duration) * 1000) + 180;
+    if (playEndMs > this.remoteSpeakingUntil) {
+      this.remoteSpeakingUntil = playEndMs;
+    }
 
     this.markSpeaking(fromConnId);
   }
