@@ -86,7 +86,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     minPlayers: 2,
     maxPlayers: 8,
     expansions: [
-      { id: 'uno-base', name: 'Bản chuẩn + Cộng dồn +2/+4', desc: 'Hô UNO!, bắt lỗi khi quên hô, chồng +2 lên +2 & +4 lên +4.' },
+      { id: 'uno-base', name: 'Bản chuẩn + Cộng dồn +2/+4', desc: 'Hô UNO!, bắt lỗi khi quên hô, chồng +2 lên +2 và dùng +4 đè lên +2 hoặc +4.' },
       { id: 'uno-nomercy', name: 'UNO No Mercy', desc: 'Thêm +6, +10, chồng mọi lá cộng ≥ mức hiện tại, luật 0-7 đổi tay & loại khi ≥25 lá!' },
     ],
   },

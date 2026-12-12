@@ -93,10 +93,26 @@ public class UnoEngineTests
         Assert.Equal(4, state.PendingDrawCount);
         Assert.Equal(1, state.CurrentTurnPlayerIndex); // P2 can stack +4 or draw 4
 
+        // P2 cannot stack +2 on top of +4
+        var d2On4 = new UnoCard("d2-on-4", UnoColor.Green, UnoCardValue.DrawTwo);
+        state.Players[1].Hand.Add(d2On4);
+        Assert.False(engine.PlayCard(state, "p2", d2On4.Id).Success);
+
         Assert.True(engine.DrawCard(state, "p2").Success);
-        Assert.Equal(p2Before + 4, state.Players[1].Hand.Count);
+        Assert.Equal(p2Before + 5, state.Players[1].Hand.Count); // +1 added d2On4 + 4 drawn
         Assert.Equal(0, state.PendingDrawCount);
         Assert.Equal(2, state.CurrentTurnPlayerIndex); // P2 drew 4 & skipped -> P3's turn
+
+        // Now verify +4 CAN stack on top of +2 (+2 + +4 = +6)!
+        var p3d2 = new UnoCard("p3-d2", state.ActiveColor, UnoCardValue.DrawTwo);
+        var p1w4 = new UnoCard("p1-w4", UnoColor.Wild, UnoCardValue.WildDrawFour);
+        state.Players[2].Hand.Add(p3d2);
+        state.Players[0].Hand.Add(p1w4);
+        Assert.True(engine.PlayCard(state, "p3", p3d2.Id).Success);
+        Assert.Equal(2, state.PendingDrawCount);
+        Assert.True(engine.PlayCard(state, "p1", p1w4.Id, UnoColor.Blue).Success);
+        Assert.Equal(6, state.PendingDrawCount);
+        Assert.Equal(UnoColor.Blue, state.ActiveColor);
     }
 
     [Fact]

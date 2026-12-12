@@ -611,7 +611,7 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>⇄ Đảo chiều (Reverse):</strong> Đổi chiều vòng chơi (khi chơi 2 người, Reverse có tác dụng như Skip — bạn được đi tiếp!).</li>
                 <li><strong>+2 (Draw Two):</strong> Ép người kế tiếp rút 2 lá — <strong>hỗ trợ chồng +2 cộng dồn</strong> (+2 → +4 → +6...)!</li>
                 <li><strong>🎨 Đổi màu (Wild):</strong> Đánh bất kỳ lúc nào và chọn 1 trong 4 màu mới.</li>
-                <li><strong>+4 (Wild Draw Four):</strong> Chọn màu mới, ép người kế tiếp rút 4 lá — <strong>hỗ trợ chồng +4 lên +4</strong>!</li>
+                <li><strong>+4 (Wild Draw Four):</strong> Chọn màu mới, ép người kế tiếp rút 4 lá — <strong>có thể đánh +4 đè lên +2 hoặc chồng +4 lên +4</strong>!</li>
               </ul>
 
               <h3>📦 Bản mở rộng: UNO No Mercy</h3>

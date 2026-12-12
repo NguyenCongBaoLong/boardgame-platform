@@ -248,16 +248,11 @@ public sealed class UnoEngine
     {
         if (state.Phase != UnoPhase.Playing || state.DiscardPile.Count == 0) return false;
 
-        // If draw stack is active:
-        // Core: +2 stacks on +2, +4 stacks on +4.
-        // No Mercy: any draw card >= current penalty tier stacks (+2 <= +4 <= +6 <= +10).
+        // If draw stack is active, any draw card >= current penalty tier can stack (+2 <= +4 <= +6 <= +10)
         if (state.PendingDrawCount > 0)
         {
             var cardTier = GetDrawPenaltyTier(card.Value);
-            if (cardTier == 0) return false;
-            return state.NoMercyEnabled
-                ? cardTier >= state.PendingDrawMinTier
-                : cardTier == state.PendingDrawMinTier;
+            return cardTier > 0 && cardTier >= state.PendingDrawMinTier;
         }
 
         if (card.Color == UnoColor.Wild) return true;
@@ -293,7 +288,7 @@ public sealed class UnoEngine
         if (!CanPlayCard(state, card))
         {
             return EngineResult.Fail(state.PendingDrawCount > 0
-                ? $"Bạn đang phải rút +{state.PendingDrawCount} lá (chỉ được chồng thêm lá +2 hoặc bấm Rút bài)."
+                ? $"Bạn đang phải rút +{state.PendingDrawCount} lá (chỉ được chồng lá +{state.PendingDrawMinTier} trở lên hoặc bấm Rút bài)."
                 : "Lá bài không khớp màu hoặc số với lá trên bàn.");
         }
 
