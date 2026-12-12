@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { checkBackendHealth, getApiBaseUrl, type HealthCheckResult } from '../services/healthApi';
+import { loadUserPrefs, saveUserPrefs } from '../services/partyApi';
 import { RulesModal } from './RulesModal';
 
 type ConnectionStatus = 'checking' | 'connected' | 'error';
@@ -21,8 +22,9 @@ export function LobbyScreen({
   const [healthResult, setHealthResult] = useState<HealthCheckResult | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
 
-  const [displayName, setDisplayName] = useState('');
-  const [roomCode, setRoomCode] = useState('');
+  const [initialPrefs] = useState(() => loadUserPrefs());
+  const [displayName, setDisplayName] = useState(initialPrefs.displayName);
+  const [roomCode, setRoomCode] = useState(initialPrefs.lastRoomCode);
   const [showRules, setShowRules] = useState(false);
 
   const runHealthCheck = useCallback(async () => {
@@ -47,14 +49,19 @@ export function LobbyScreen({
 
   const handleCreate = (event: FormEvent) => {
     event.preventDefault();
-    if (!displayName.trim() || busy) return;
-    void onCreateParty(displayName.trim());
+    const trimmed = displayName.trim();
+    if (!trimmed || busy) return;
+    saveUserPrefs({ displayName: trimmed });
+    void onCreateParty(trimmed);
   };
 
   const handleJoin = (event: FormEvent) => {
     event.preventDefault();
-    if (!displayName.trim() || !roomCode.trim() || busy) return;
-    void onJoinParty(roomCode.trim().toUpperCase(), displayName.trim());
+    const trimmed = displayName.trim();
+    const code = roomCode.trim().toUpperCase();
+    if (!trimmed || !code || busy) return;
+    saveUserPrefs({ displayName: trimmed, lastRoomCode: code });
+    void onJoinParty(code, trimmed);
   };
 
   const statusLabel =
@@ -68,7 +75,7 @@ export function LobbyScreen({
     <main className="lobby-page">
       <section className="lobby-card">
         <header className="lobby-header">
-          <p className="eyebrow">Board Game Platform · 9 Trò Chơi</p>
+          <p className="eyebrow">Board Game Platform · 13 Trò Chơi</p>
           <h1>🎲 Tạo phòng &amp; Chơi cùng bạn bè</h1>
           <p className="subtitle">
             Tạo 1 phòng chung rồi thoải mái chọn game, thêm máy, bật mic nói chuyện — bạn bè chỉ
@@ -89,7 +96,7 @@ export function LobbyScreen({
                 className="secondary-button"
                 onClick={() => setShowRules(true)}
               >
-                📖 Luật 9 trò chơi
+                📖 Luật 13 trò chơi
               </button>
               <button
                 type="button"
@@ -147,7 +154,10 @@ export function LobbyScreen({
               placeholder="Ví dụ: Minh, Linh, Bảo Long..."
               maxLength={24}
               value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
+              onChange={(e) => {
+                setDisplayName(e.target.value);
+                saveUserPrefs({ displayName: e.target.value });
+              }}
               disabled={busy}
             />
           </label>
@@ -177,6 +187,21 @@ export function LobbyScreen({
                 onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
                 disabled={busy}
               />
+              {initialPrefs.lastRoomCode && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '0.82rem', opacity: 0.85, marginTop: '-2px' }}>
+                  <span>🕒 Phòng gần nhất: <strong>{initialPrefs.lastRoomCode}</strong></span>
+                  {roomCode !== initialPrefs.lastRoomCode && (
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      style={{ padding: '2px 8px', fontSize: '0.78rem' }}
+                      onClick={() => setRoomCode(initialPrefs.lastRoomCode)}
+                    >
+                      Điền lại
+                    </button>
+                  )}
+                </div>
+              )}
               <button
                 type="submit"
                 className="primary-button"

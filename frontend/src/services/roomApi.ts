@@ -11,7 +11,11 @@ export type GameKind =
   | 'splendor'
   | 'skull'
   | 'side-effects'
-  | 'werewolf';
+  | 'werewolf'
+  | 'raptor'
+  | 'seven-ronin'
+  | 'mr-jack'
+  | 'catan';
 
 export interface StoredGameSession extends RoomAuthSession {
   gameType: GameKind;

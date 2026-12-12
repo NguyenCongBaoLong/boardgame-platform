@@ -159,6 +159,50 @@ export const GAME_CATALOG: GameCatalogItem[] = [
       { id: 'se-booster', name: 'Booster Shot Expansion', desc: 'Thêm 36 lá: 3 Rối loạn mới (Mất ngủ, Hoang tưởng, Ám ảnh), Mũi tiêm vạn năng, Ý kiến thứ hai & Quá liều!' },
     ],
   },
+  {
+    id: 'catan',
+    icon: '🏝️',
+    name: 'Catan',
+    tagline: 'Đảo 19 ô lục giác · Xây dựng & Đua 10 điểm',
+    minPlayers: 3,
+    maxPlayers: 4,
+    expansions: [
+      { id: 'catan-base', name: 'Bản chuẩn (3–4 người)', desc: '19 ô tài nguyên, Làng/Thành phố/Đường, Kẻ Cướp, Thẻ Phát Triển & Đổi 4:1.' },
+    ],
+  },
+  {
+    id: 'raptor',
+    icon: '🦖',
+    name: 'Raptor',
+    tagline: 'Đối kháng 2 người · Khủng Long vs Khoa Học',
+    minPlayers: 2,
+    maxPlayers: 2,
+    expansions: [
+      { id: 'raptor-base', name: 'Bản chuẩn (2 người · Bàn 6×9)', desc: 'Đánh bài 1–9 bất đối xứng: số nhỏ dùng Kỹ năng, số lớn lấy Điểm Hành Động.' },
+    ],
+  },
+  {
+    id: 'seven-ronin',
+    icon: '⚔️',
+    name: '7 Ronin',
+    tagline: 'Đối kháng 2 người · 7 Võ Sĩ vs 40 Ninja',
+    minPlayers: 2,
+    maxPlayers: 2,
+    expansions: [
+      { id: 'sr-base', name: 'Bản chuẩn (8 vòng · 6 khu vực làng)', desc: 'Úp bí mật phân bổ quân phòng thủ & tập kích qua 8 vòng.' },
+    ],
+  },
+  {
+    id: 'mr-jack',
+    icon: '🕵️',
+    name: 'Mr. Jack in New York',
+    tagline: 'Đối kháng 2 người · Suy luận Thám Tử vs Jack',
+    minPlayers: 2,
+    maxPlayers: 2,
+    expansions: [
+      { id: 'mj-base', name: 'Bản New York (8 nhân vật · 8 vòng)', desc: 'Bản đồ Manhattan với Đèn đường, Tàu điện ngầm, Bến tàu & Nhân chứng.' },
+    ],
+  },
   // Temporarily hidden until Werewolf is further polished:
   // {
   //   id: 'werewolf',
@@ -174,13 +218,51 @@ export const GAME_CATALOG: GameCatalogItem[] = [
 ];
 
 const PARTY_STORAGE_KEY = 'bg_platform_party_v1';
+const USER_PREFS_KEY = 'bg_platform_user_prefs_v1';
 const PARTY_TTL_MS = 12 * 60 * 60 * 1000;
+
+export interface UserLobbyPrefs {
+  displayName: string;
+  lastRoomCode: string;
+}
+
+export function loadUserPrefs(): UserLobbyPrefs {
+  try {
+    const raw = localStorage.getItem(USER_PREFS_KEY);
+    if (!raw) return { displayName: '', lastRoomCode: '' };
+    const parsed = JSON.parse(raw) as Partial<UserLobbyPrefs>;
+    return {
+      displayName: typeof parsed.displayName === 'string' ? parsed.displayName : '',
+      lastRoomCode: typeof parsed.lastRoomCode === 'string' ? parsed.lastRoomCode.toUpperCase() : '',
+    };
+  } catch {
+    return { displayName: '', lastRoomCode: '' };
+  }
+}
+
+export function saveUserPrefs(patch: Partial<UserLobbyPrefs>): void {
+  try {
+    const current = loadUserPrefs();
+    const next: UserLobbyPrefs = {
+      displayName: patch.displayName !== undefined ? patch.displayName : current.displayName,
+      lastRoomCode:
+        patch.lastRoomCode !== undefined ? patch.lastRoomCode.toUpperCase() : current.lastRoomCode,
+    };
+    localStorage.setItem(USER_PREFS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 interface PersistedPartySession extends RoomAuthSession {
   savedAtMs?: number;
 }
 
 export function savePartySession(session: RoomAuthSession): void {
+  saveUserPrefs({
+    displayName: session.displayName,
+    lastRoomCode: session.roomCode,
+  });
   const payload: PersistedPartySession = { ...session, savedAtMs: Date.now() };
   try {
     localStorage.setItem(PARTY_STORAGE_KEY, JSON.stringify(payload));

@@ -1,0 +1,39 @@
+.mj-screen { min-height: 100vh; background: linear-gradient(160deg, #0f172a 0%, #1e1b4b 100%); color: #e2e8f0; display: flex; flex-direction: column; }
+.mj-topbar { display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 1rem; background: rgba(0,0,0,0.45); border-bottom: 1px solid rgba(255,255,255,0.12); flex-wrap: wrap; gap: 0.5rem; }
+.mj-top-left, .mj-top-right { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+.mj-brand { font-weight: 900; font-size: 1.05rem; color: #38bdf8; }
+.mj-pill { background: rgba(255,255,255,0.1); padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
+.mj-pill.ok { color: #86efac; }
+.mj-btn-ghost { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 0.35rem 0.7rem; cursor: pointer; font-weight: 700; font-size: 0.82rem; }
+.mj-btn-ghost.danger { border-color: #f87171; color: #fecaca; }
+.mj-btn-gold { background: #f59e0b; color: #1c1917; border: 2px solid #fde68a; border-radius: 9px; padding: 0.4rem 0.85rem; font-weight: 900; cursor: pointer; }
+.mj-main { max-width: 860px; width: 100%; margin: 0 auto; padding: 0.8rem; display: flex; flex-direction: column; gap: 0.7rem; }
+.mj-role-strip { display: flex; flex-direction: column; gap: 0.45rem; }
+.mj-role-box { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; padding: 0.65rem 0.85rem; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.88rem; }
+.mj-secret-pill { color: #fde047; font-size: 0.88rem; }
+.mj-witness-pill { padding: 0.45rem 0.75rem; border-radius: 10px; font-weight: 800; font-size: 0.85rem; }
+.mj-witness-pill.visible { background: rgba(250,204,21,0.2); border: 1px solid #facc15; color: #fef08a; }
+.mj-witness-pill.dark { background: rgba(99,102,241,0.22); border: 1px solid #818cf8; color: #c7d2fe; }
+.mj-error { background: #7f1d1d; border: 1px solid #f87171; padding: 0.5rem 0.8rem; border-radius: 8px; font-weight: 700; }
+.mj-phase-bar { background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.16); border-radius: 12px; padding: 0.65rem 0.9rem; font-size: 0.9rem; }
+.mj-turn-row, .mj-gameover { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.mj-pool-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.45rem; }
+.mj-char-chip { background: rgba(255,255,255,0.08); color: #fff; border: 2px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 0.45rem 0.6rem; display: flex; flex-direction: column; gap: 0.15rem; cursor: pointer; text-align: left; font-size: 0.82rem; font-weight: 700; }
+.mj-char-chip.avail { border-color: #38bdf8; }
+.mj-char-chip.selected { border-color: #facc15; background: rgba(250,204,21,0.2); }
+.mj-char-chip.innocent { opacity: 0.55; }
+.mj-char-chip:disabled { cursor: not-allowed; }
+.mj-board-wrap { background: rgba(0,0,0,0.35); border-radius: 14px; padding: 0.6rem; border: 2px solid rgba(255,255,255,0.12); }
+.mj-grid { display: grid; gap: 4px; }
+.mj-cell { aspect-ratio: 1 / 1; background: #1e293b; border: 1px solid rgba(255,255,255,0.14); border-radius: 7px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1.25rem; padding: 0; position: relative; }
+.mj-cell.building { background: #334155; }
+.mj-cell.lamp { background: #422006; border-color: #facc15; }
+.mj-cell.subway { background: #1e3a8a; border-color: #60a5fa; }
+.mj-cell.pier { background: #0c4a6e; border-color: #38bdf8; }
+.mj-cell.selected { border: 2.5px solid #facc15; transform: scale(1.06); z-index: 2; }
+.mj-token { position: relative; }
+.mj-token.innocent { opacity: 0.6; filter: grayscale(0.5); }
+.mj-jack-mark { position: absolute; top: -6px; right: -7px; font-size: 0.65rem; color: #facc15; }
+.mj-legend { display: flex; gap: 0.85rem; flex-wrap: wrap; font-size: 0.78rem; color: #94a3b8; margin-top: 0.5rem; justify-content: center; }
+.mj-log-box { background: rgba(0,0,0,0.35); border-radius: 10px; padding: 0.65rem; max-height: 180px; overflow-y: auto; font-size: 0.82rem; }
+.mj-log-line { padding: 0.2rem 0; border-bottom: 1px solid rgba(255,255,255,0.08); }

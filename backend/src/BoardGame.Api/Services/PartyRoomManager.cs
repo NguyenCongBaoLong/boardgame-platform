@@ -46,7 +46,11 @@ public sealed class PartyRoomManager
         ["splendor"] = (2, 4, "Splendor"),
         ["skull"] = (3, 6, "Skull"),
         ["side-effects"] = (2, 8, "Side Effects"),
-        ["werewolf"] = (5, 16, "Ma Sói (Werewolf)")
+        ["werewolf"] = (5, 16, "Ma Sói (Werewolf)"),
+        ["raptor"] = (2, 2, "Raptor"),
+        ["seven-ronin"] = (2, 2, "7 Ronin"),
+        ["mr-jack"] = (2, 2, "Mr. Jack in New York"),
+        ["catan"] = (3, 4, "Catan")
     };
 
     private sealed class PartyMember
@@ -84,6 +88,10 @@ public sealed class PartyRoomManager
     private readonly SkullRoomManager _skullManager;
     private readonly SideEffectsRoomManager _sideEffectsManager;
     private readonly WerewolfRoomManager _werewolfManager;
+    private readonly RaptorRoomManager _raptorManager;
+    private readonly SevenRoninRoomManager _sevenRoninManager;
+    private readonly MrJackRoomManager _mrJackManager;
+    private readonly CatanRoomManager _catanManager;
 
     private readonly ConcurrentDictionary<string, PartyRoomSession> _rooms = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (string RoomCode, string MemberId)> _connections = new();
@@ -99,7 +107,11 @@ public sealed class PartyRoomManager
         SplendorRoomManager splendorManager,
         SkullRoomManager skullManager,
         SideEffectsRoomManager sideEffectsManager,
-        WerewolfRoomManager werewolfManager)
+        WerewolfRoomManager werewolfManager,
+        RaptorRoomManager raptorManager,
+        SevenRoninRoomManager sevenRoninManager,
+        MrJackRoomManager mrJackManager,
+        CatanRoomManager catanManager)
     {
         _hubContext = hubContext;
         _ekManager = ekManager;
@@ -112,6 +124,10 @@ public sealed class PartyRoomManager
         _skullManager = skullManager;
         _sideEffectsManager = sideEffectsManager;
         _werewolfManager = werewolfManager;
+        _raptorManager = raptorManager;
+        _sevenRoninManager = sevenRoninManager;
+        _mrJackManager = mrJackManager;
+        _catanManager = catanManager;
     }
 
     public Task<(RoomAuthResponse? Auth, string? Error)> CreateRoomAsync(string displayName)
@@ -475,6 +491,10 @@ public sealed class PartyRoomManager
                 "splendor" => await _splendorManager.CreateFromPartyAsync(seeds, session.EnabledExpansions, ct),
                 "skull" => await _skullManager.CreateFromPartyAsync(seeds, ct),
                 "side-effects" => await _sideEffectsManager.CreateFromPartyAsync(seeds, session.EnabledExpansions, ct),
+                "raptor" => await _raptorManager.CreateFromPartyAsync(seeds, ct),
+                "seven-ronin" => await _sevenRoninManager.CreateFromPartyAsync(seeds, ct),
+                "mr-jack" => await _mrJackManager.CreateFromPartyAsync(seeds, ct),
+                "catan" => await _catanManager.CreateFromPartyAsync(seeds, ct),
                 "werewolf" => await _werewolfManager.CreateFromPartyAsync(
                     seeds,
                     session.WerewolfRoles.Count > 0 ? session.WerewolfRoles : null,

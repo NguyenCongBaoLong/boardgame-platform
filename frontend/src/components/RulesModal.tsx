@@ -117,6 +117,42 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
           >
             💊 Side Effects
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={game === 'catan'}
+            className={`rules-game-btn${game === 'catan' ? ' is-active' : ''}`}
+            onClick={() => setGame('catan')}
+          >
+            🏝️ Catan
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={game === 'raptor'}
+            className={`rules-game-btn${game === 'raptor' ? ' is-active' : ''}`}
+            onClick={() => setGame('raptor')}
+          >
+            🦖 Raptor
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={game === 'seven-ronin'}
+            className={`rules-game-btn${game === 'seven-ronin' ? ' is-active' : ''}`}
+            onClick={() => setGame('seven-ronin')}
+          >
+            ⚔️ 7 Ronin
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={game === 'mr-jack'}
+            className={`rules-game-btn${game === 'mr-jack' ? ' is-active' : ''}`}
+            onClick={() => setGame('mr-jack')}
+          >
+            🕵️ Mr. Jack NY
+          </button>
           {/* Temporarily hidden until Werewolf is finalized */}
         </div>
 
@@ -795,6 +831,55 @@ export function RulesModal({ initialGame, onClose }: RulesModalProps) {
                 <li><strong>💊 3 Thuốc mới (15 lá) + 💉 Mũi Tiêm Tăng Cường (3 lá):</strong> Mũi tiêm vạn năng trị được <strong>mọi rối loạn</strong> (kể cả Chứng biếng ăn!), nhưng để lộ 2 tác dụng phụ <em>Mất ngủ + Hoang tưởng</em>!</li>
                 <li><strong>🩺 Ý kiến thứ hai (3 lá):</strong> Rút ngay <strong>3 lá bài mới</strong>.</li>
                 <li><strong>💉 Quá liều (3 lá):</strong> Gỡ 1 lá thuốc trên đối thủ &amp; ép họ bỏ ngẫu nhiên 1 lá bài!</li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'catan' && (
+            <div className="rules-section">
+              <h3>🏝️ Luật chơi Catan (3–4 người chơi)</h3>
+              <p>Xây dựng Đường, Làng và Thành phố trên hòn đảo 19 ô tài nguyên để đạt <strong>10 điểm Chiến Thắng</strong> đầu tiên!</p>
+              <ul className="rules-list-cards">
+                <li><strong>🏠 Khởi đầu:</strong> Lần lượt đặt 2 Làng + 2 Đường (Làng thứ 2 cho tài nguyên khởi đầu từ các ô đất kề cạnh).</li>
+                <li><strong>🎲 Đổ 2 xúc xắc:</strong> Mọi Làng/Thành phố cạnh ô trùng số nhận +1/+2 tài nguyên. Đổ ra <strong>7</strong>: ai cầm &gt;7 lá mất một nửa &amp; di chuyển <strong>🏴‍☠️ Kẻ Cướp</strong> để chặn ô đất và cướp 1 lá!</li>
+                <li><strong>🏗️ Xây dựng:</strong> Đường (🪵🧱) · Làng (🪵🧱🐑🌾, +1đ) · Thành phố (2🌾3🪨, +2đ &amp; sản xuất ×2) · Thẻ Phát Triển (🐑🌾🪨).</li>
+                <li><strong>🏆 Danh hiệu:</strong> Con đường dài nhất ≥ 5 đoạn (<strong>+2đ</strong>) &amp; Quân đội lớn nhất ≥ 3 Hiệp Sĩ (<strong>+2đ</strong>).</li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'raptor' && (
+            <div className="rules-section">
+              <h3>🦖 Luật chơi Raptor (Đối kháng 2 người)</h3>
+              <p>Cuộc chiến bất đối xứng trên bàn rừng 6×9 giữa <strong>🦖 Mẹ Khủng Long + 5 Con</strong> và <strong>🔬 Đội Nhà Khoa Học</strong>.</p>
+              <ul className="rules-list-cards">
+                <li><strong>🃏 Chọn bài 1–9 đồng thời:</strong> Số <strong>nhỏ hơn</strong> kích hoạt <strong>Kỹ năng đặc biệt</strong>; số <strong>lớn hơn</strong> nhận <strong>Điểm Hành Động (AP = hiệu 2 số)</strong>!</li>
+                <li><strong>🦖 Phe Khủng Long thắng:</strong> Cho <strong>3 Khủng Long Con trốn thoát</strong> ra cột mép trái/phải, hoặc tiêu diệt toàn bộ Nhà Khoa Học.</li>
+                <li><strong>🔬 Phe Nhà Khoa Học thắng:</strong> Gây mê và <strong>bắt giữ 3 Khủng Long Con</strong>, hoặc bắn đủ <strong>5 thuốc mê</strong> hạ gục Mẹ Khủng Long!</li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'seven-ronin' && (
+            <div className="rules-section">
+              <h3>⚔️ Luật chơi 7 Ronin (Đối kháng 2 người · 8 Vòng)</h3>
+              <p><strong>⚔️ 7 Võ Sĩ Ronin</strong> bảo vệ 12 dân làng tại 6 khu vực chống lại <strong>🥷 40 tên Ninja</strong> tập kích trong 8 vòng!</p>
+              <ul className="rules-list-cards">
+                <li><strong>🎭 Phân bổ bí mật:</strong> Mỗi vòng 2 bên cùng bí mật đặt quân vào 6 khu vực (Ninja tung tối đa 7 quân/vòng).</li>
+                <li><strong>🏯 Hiệu ứng khu vực:</strong> Cổng Làng (+1 thủ), Đền Thờ (hồi +1 HP), Tháp Canh (diệt thêm 1 Ninja), Lò Rèn (+1 sát thương).</li>
+                <li><strong>🏆 Chiến thắng:</strong> Ronin trụ hết 8 vòng (hoặc diệt hết 40 Ninja) là thắng; Ninja diệt hết dân làng hoặc hết 7 Ronin là thắng!</li>
+              </ul>
+            </div>
+          )}
+
+          {game === 'mr-jack' && (
+            <div className="rules-section">
+              <h3>🕵️ Luật chơi Mr. Jack in New York (Đối kháng 2 người · 8 Vòng)</h3>
+              <p>1 trong 8 nhân vật là <strong>Mr. Jack</strong> cải trang. Thám Tử phải suy luận và kết tội đúng trước hết 8 vòng!</p>
+              <ul className="rules-list-cards">
+                <li><strong>🔄 Luân phiên 4 nhân vật/vòng:</strong> Hai bên lần lượt di chuyển các nhân vật (1–3 ô, Madame đi 6 ô, hoặc dịch chuyển qua ga 🚇 Tàu điện ngầm).</li>
+                <li><strong>💡 Kiểm tra Nhân chứng cuối vòng:</strong> Ai đứng cạnh đèn <strong>💡</strong> hoặc cạnh nhân vật khác là <em>Nhìn thấy</em>; đứng 1 mình trong tối là <em>Không nhìn thấy</em>. Nhân chứng tiết lộ trạng thái của Mr. Jack để loại trừ những người vô tội!</li>
+                <li><strong>🏆 Chiến thắng:</strong> Thám Tử bấm <strong>🔍 Kết tội</strong> trúng Mr. Jack là thắng; Mr. Jack lên tàu <strong>⛵</strong> khi trong bóng tối (từ Vòng 2+) hoặc sống sót hết 8 vòng là thắng!</li>
               </ul>
             </div>
           )}

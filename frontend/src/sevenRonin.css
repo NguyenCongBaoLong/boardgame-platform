@@ -1,0 +1,36 @@
+.sr-screen { min-height: 100vh; background: linear-gradient(160deg, #1c1414 0%, #2b1a1a 100%); color: #fef2f2; display: flex; flex-direction: column; }
+.sr-topbar { display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 1rem; background: rgba(0,0,0,0.4); border-bottom: 1px solid rgba(255,255,255,0.12); flex-wrap: wrap; gap: 0.5rem; }
+.sr-top-left, .sr-top-right { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+.sr-brand { font-weight: 900; font-size: 1.05rem; color: #f87171; }
+.sr-pill { background: rgba(255,255,255,0.1); padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
+.sr-pill.ok { color: #86efac; }
+.sr-btn-ghost { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 0.35rem 0.7rem; cursor: pointer; font-weight: 700; font-size: 0.82rem; }
+.sr-btn-ghost.danger { border-color: #f87171; color: #fecaca; }
+.sr-btn-gold { background: #dc2626; color: #fff; border: 2px solid #fca5a5; border-radius: 9px; padding: 0.5rem 0.95rem; font-weight: 900; cursor: pointer; }
+.sr-btn-gold:disabled { opacity: 0.5; cursor: not-allowed; }
+.sr-main { max-width: 860px; width: 100%; margin: 0 auto; padding: 0.8rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.sr-stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.6rem; }
+.sr-stat-box { background: rgba(0,0,0,0.32); border: 2px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 0.65rem 0.85rem; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.88rem; }
+.sr-stat-box.is-me { border-color: #facc15; }
+.sr-error { background: #7f1d1d; border: 1px solid #f87171; padding: 0.5rem 0.8rem; border-radius: 8px; font-weight: 700; }
+.sr-gameover { background: rgba(234,179,8,0.2); border: 2px solid #facc15; border-radius: 12px; padding: 0.8rem; display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.sr-areas-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.6rem; }
+.sr-area-card { background: rgba(255,255,255,0.07); border: 2px solid rgba(255,255,255,0.16); border-radius: 12px; padding: 0.65rem 0.8rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.sr-area-card.ruined { opacity: 0.6; border-style: dashed; }
+.sr-area-head { display: flex; justify-content: space-between; align-items: center; }
+.sr-villagers { font-size: 0.82rem; font-weight: 800; color: #fde047; }
+.sr-area-eff { margin: 0; font-size: 0.8rem; color: #fecaca; }
+.sr-battle-note { font-size: 0.8rem; background: rgba(0,0,0,0.35); padding: 0.3rem 0.5rem; border-radius: 6px; color: #fef08a; }
+.sr-ninja-ctrl { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem; }
+.sr-ninja-ctrl button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #fca5a5; background: #450a0a; color: #fff; font-weight: 900; cursor: pointer; }
+.sr-deploy-panel { background: rgba(0,0,0,0.34); border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; padding: 0.8rem; display: flex; flex-direction: column; gap: 0.65rem; }
+.sr-deploy-panel h3 { margin: 0; font-size: 0.94rem; }
+.sr-ronin-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.5rem; }
+.sr-ronin-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; background: rgba(255,255,255,0.06); padding: 0.45rem 0.6rem; border-radius: 9px; font-size: 0.84rem; }
+.sr-ronin-row.dead { opacity: 0.45; }
+.sr-ronin-ab { font-size: 0.74rem; color: #fca5a5; }
+.sr-ronin-row select { background: #1c1917; color: #fff; border: 1px solid #facc15; border-radius: 7px; padding: 0.3rem 0.4rem; font-weight: 700; }
+.sr-ninja-submit-bar { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.sr-wait { margin: 0; font-weight: 700; color: #fde047; }
+.sr-log-box { background: rgba(0,0,0,0.35); border-radius: 10px; padding: 0.65rem; max-height: 180px; overflow-y: auto; font-size: 0.82rem; }
+.sr-log-line { padding: 0.2rem 0; border-bottom: 1px solid rgba(255,255,255,0.08); }

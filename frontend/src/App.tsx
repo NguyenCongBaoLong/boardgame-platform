@@ -20,12 +20,20 @@ import { SideEffectsHubClient } from './services/sideEffectsHubClient';
 import { SkullHubClient } from './services/skullHubClient';
 import { SplendorHubClient } from './services/splendorHubClient';
 import { UnoHubClient } from './services/unoHubClient';
+import { CatanHubClient } from './services/catanHubClient';
+import { MrJackHubClient } from './services/mrJackHubClient';
+import { RaptorHubClient } from './services/raptorHubClient';
+import { SevenRoninHubClient } from './services/sevenRoninHubClient';
 import { WerewolfHubClient } from './services/werewolfHubClient';
 import type { AvalonPlayerViewState } from './types/avalon';
 import type { BangPlayerViewState } from './types/bang';
+import type { CatanPlayerViewState } from './types/catan';
 import type { HubActionResult, PlayerViewState, RoomAuthSession } from './types/game';
+import type { MrJackPlayerViewState } from './types/mrJack';
 import type { NanaPlayerViewState } from './types/nana';
 import type { NinjaPlayerViewState } from './types/ninja';
+import type { RaptorPlayerViewState } from './types/raptor';
+import type { SevenRoninPlayerViewState } from './types/sevenRonin';
 import type { SideEffectsPlayerViewState } from './types/sideEffects';
 import type { SkullPlayerViewState } from './types/skull';
 import type { SplendorPlayerViewState } from './types/splendor';
@@ -64,6 +72,18 @@ const SideEffectsTable = lazy(() =>
 const WerewolfTable = lazy(() =>
   import('./components/WerewolfTable').then((m) => ({ default: m.WerewolfTable }))
 );
+const RaptorTable = lazy(() =>
+  import('./components/RaptorTable').then((m) => ({ default: m.RaptorTable }))
+);
+const SevenRoninTable = lazy(() =>
+  import('./components/SevenRoninTable').then((m) => ({ default: m.SevenRoninTable }))
+);
+const MrJackTable = lazy(() =>
+  import('./components/MrJackTable').then((m) => ({ default: m.MrJackTable }))
+);
+const CatanTable = lazy(() =>
+  import('./components/CatanTable').then((m) => ({ default: m.CatanTable }))
+);
 const RoomChatWidget = lazy(() =>
   import('./components/RoomChatWidget').then((m) => ({ default: m.RoomChatWidget }))
 );
@@ -84,6 +104,10 @@ export function App() {
   const skullHubRef = useRef<SkullHubClient | null>(null);
   const sideEffectsHubRef = useRef<SideEffectsHubClient | null>(null);
   const werewolfHubRef = useRef<WerewolfHubClient | null>(null);
+  const raptorHubRef = useRef<RaptorHubClient | null>(null);
+  const sevenRoninHubRef = useRef<SevenRoninHubClient | null>(null);
+  const mrJackHubRef = useRef<MrJackHubClient | null>(null);
+  const catanHubRef = useRef<CatanHubClient | null>(null);
 
   const connectedGameKeyRef = useRef<string | null>(null);
 
@@ -101,6 +125,10 @@ export function App() {
   const [skullState, setSkullState] = useState<SkullPlayerViewState | null>(null);
   const [sideEffectsState, setSideEffectsState] = useState<SideEffectsPlayerViewState | null>(null);
   const [werewolfState, setWerewolfState] = useState<WerewolfPlayerViewState | null>(null);
+  const [raptorState, setRaptorState] = useState<RaptorPlayerViewState | null>(null);
+  const [sevenRoninState, setSevenRoninState] = useState<SevenRoninPlayerViewState | null>(null);
+  const [mrJackState, setMrJackState] = useState<MrJackPlayerViewState | null>(null);
+  const [catanState, setCatanState] = useState<CatanPlayerViewState | null>(null);
 
   const [signalRConnected, setSignalRConnected] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -117,6 +145,10 @@ export function App() {
   if (!skullHubRef.current) skullHubRef.current = new SkullHubClient();
   if (!sideEffectsHubRef.current) sideEffectsHubRef.current = new SideEffectsHubClient();
   if (!werewolfHubRef.current) werewolfHubRef.current = new WerewolfHubClient();
+  if (!raptorHubRef.current) raptorHubRef.current = new RaptorHubClient();
+  if (!sevenRoninHubRef.current) sevenRoninHubRef.current = new SevenRoninHubClient();
+  if (!mrJackHubRef.current) mrJackHubRef.current = new MrJackHubClient();
+  if (!catanHubRef.current) catanHubRef.current = new CatanHubClient();
 
   const disconnectAllGameHubs = useCallback(async () => {
     connectedGameKeyRef.current = null;
@@ -131,7 +163,15 @@ export function App() {
       skullHubRef.current!.disconnect(),
       sideEffectsHubRef.current!.disconnect(),
       werewolfHubRef.current!.disconnect(),
+      raptorHubRef.current!.disconnect(),
+      sevenRoninHubRef.current!.disconnect(),
+      mrJackHubRef.current!.disconnect(),
+      catanHubRef.current!.disconnect(),
     ]);
+    setRaptorState(null);
+    setSevenRoninState(null);
+    setMrJackState(null);
+    setCatanState(null);
     setEkState(null);
     setBangState(null);
     setUnoState(null);
@@ -233,6 +273,42 @@ export function App() {
             session,
             (s) => {
               setWerewolfState(s);
+              setErrorMessage(null);
+            },
+            setSignalRConnected
+          );
+        } else if (session.gameType === 'raptor') {
+          result = await raptorHubRef.current!.connect(
+            session,
+            (s) => {
+              setRaptorState(s);
+              setErrorMessage(null);
+            },
+            setSignalRConnected
+          );
+        } else if (session.gameType === 'seven-ronin') {
+          result = await sevenRoninHubRef.current!.connect(
+            session,
+            (s) => {
+              setSevenRoninState(s);
+              setErrorMessage(null);
+            },
+            setSignalRConnected
+          );
+        } else if (session.gameType === 'mr-jack') {
+          result = await mrJackHubRef.current!.connect(
+            session,
+            (s) => {
+              setMrJackState(s);
+              setErrorMessage(null);
+            },
+            setSignalRConnected
+          );
+        } else if (session.gameType === 'catan') {
+          result = await catanHubRef.current!.connect(
+            session,
+            (s) => {
+              setCatanState(s);
               setErrorMessage(null);
             },
             setSignalRConnected
@@ -441,6 +517,88 @@ export function App() {
           onRestartGame={async () =>
             handleHubResult(await sideEffectsHubRef.current!.restartGame())
           }
+          onLeaveRoom={handleLeaveParty}
+        />
+      );
+    }
+
+    if (raptorState) {
+      return (
+        <RaptorTable
+          state={raptorState}
+          signalRConnected={signalRConnected}
+          errorMessage={errorMessage}
+          onChooseCard={async (num) => handleHubResult(await raptorHubRef.current!.chooseCard(num))}
+          onPerformAction={async (act, uid, r, c) =>
+            handleHubResult(await raptorHubRef.current!.performAction(act, uid, r, c))
+          }
+          onEndActions={async () => handleHubResult(await raptorHubRef.current!.endActions())}
+          onRestartGame={async () => handleHubResult(await raptorHubRef.current!.restartGame())}
+          onLeaveRoom={handleLeaveParty}
+        />
+      );
+    }
+
+    if (sevenRoninState) {
+      return (
+        <SevenRoninTable
+          state={sevenRoninState}
+          signalRConnected={signalRConnected}
+          errorMessage={errorMessage}
+          onSubmitRoninDeployment={async (map) =>
+            handleHubResult(await sevenRoninHubRef.current!.submitRoninDeployment(map))
+          }
+          onSubmitNinjaDeployment={async (map) =>
+            handleHubResult(await sevenRoninHubRef.current!.submitNinjaDeployment(map))
+          }
+          onRestartGame={async () => handleHubResult(await sevenRoninHubRef.current!.restartGame())}
+          onLeaveRoom={handleLeaveParty}
+        />
+      );
+    }
+
+    if (mrJackState) {
+      return (
+        <MrJackTable
+          state={mrJackState}
+          signalRConnected={signalRConnected}
+          errorMessage={errorMessage}
+          onMoveCharacter={async (cid, r, c) =>
+            handleHubResult(await mrJackHubRef.current!.moveCharacter(cid, r, c))
+          }
+          onAccuseCharacter={async (cid) =>
+            handleHubResult(await mrJackHubRef.current!.accuseCharacter(cid))
+          }
+          onRestartGame={async () => handleHubResult(await mrJackHubRef.current!.restartGame())}
+          onLeaveRoom={handleLeaveParty}
+        />
+      );
+    }
+
+    if (catanState) {
+      return (
+        <CatanTable
+          state={catanState}
+          signalRConnected={signalRConnected}
+          errorMessage={errorMessage}
+          onPlaceSettlement={async (vid) =>
+            handleHubResult(await catanHubRef.current!.placeSettlement(vid))
+          }
+          onPlaceRoad={async (eid) => handleHubResult(await catanHubRef.current!.placeRoad(eid))}
+          onUpgradeCity={async (vid) =>
+            handleHubResult(await catanHubRef.current!.upgradeCity(vid))
+          }
+          onRollDice={async () => handleHubResult(await catanHubRef.current!.rollDice())}
+          onMoveRobber={async (hid) => handleHubResult(await catanHubRef.current!.moveRobber(hid))}
+          onBankTrade={async (give, get) =>
+            handleHubResult(await catanHubRef.current!.bankTrade(give, get))
+          }
+          onBuyDevCard={async () => handleHubResult(await catanHubRef.current!.buyDevCard())}
+          onPlayDevCard={async (kind, res) =>
+            handleHubResult(await catanHubRef.current!.playDevCard(kind, res))
+          }
+          onEndTurn={async () => handleHubResult(await catanHubRef.current!.endTurn())}
+          onRestartGame={async () => handleHubResult(await catanHubRef.current!.restartGame())}
           onLeaveRoom={handleLeaveParty}
         />
       );
