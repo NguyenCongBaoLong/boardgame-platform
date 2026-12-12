@@ -129,6 +129,9 @@ export class RoomCommClient {
 
   // Web Audio capture & playback
   private audioCtx: AudioContext | null = null;
+  private remoteGain: GainNode | null = null;
+  private remoteAudioEl: HTMLAudioElement | null = null;
+  private unlockListener: (() => void) | null = null;
   private localStream: MediaStream | null = null;
   private micSource: MediaStreamAudioSourceNode | null = null;
   private processorNode: ScriptProcessorNode | null = null;
@@ -256,8 +259,52 @@ export class RoomCommClient {
       },
     });
 
+    // On Android Chrome, showing the Mic permission dialog can suspend AudioContext — resume again!
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        // Will unlock on next tap
+      }
+    }
+
+    // Route remote voice through GainNode -> MediaStreamAudioDestinationNode -> HTML <audio>
+    // This fixes Android Chrome (Xiaomi/MIUI/Samsung) silent WebAudio playback while getUserMedia is active!
+    const remoteGain = ctx.createGain();
+    remoteGain.gain.value = 1.8;
+    let remoteDestNode: MediaStreamAudioDestinationNode | null = null;
+    let remoteAudioEl: HTMLAudioElement | null = null;
+
+    if (typeof ctx.createMediaStreamDestination === 'function') {
+      remoteDestNode = ctx.createMediaStreamDestination();
+      remoteGain.connect(remoteDestNode);
+
+      remoteAudioEl = document.createElement('audio');
+      remoteAudioEl.autoplay = true;
+      remoteAudioEl.setAttribute('playsinline', 'true');
+      remoteAudioEl.muted = false;
+      remoteAudioEl.volume = 1.0;
+      remoteAudioEl.srcObject = remoteDestNode.stream;
+      remoteAudioEl.style.display = 'none';
+      document.body.appendChild(remoteAudioEl);
+      void remoteAudioEl.play().catch(() => {
+        this.callbacks?.onAudioPlayBlocked?.(true);
+      });
+    } else {
+      remoteGain.connect(ctx.destination);
+    }
+
     this.audioCtx = ctx;
+    this.remoteGain = remoteGain;
+    this.remoteAudioEl = remoteAudioEl;
     this.localStream = stream;
+
+    // Auto-unlock audio on any user tap while in voice (handles Android autoplay/resume edge cases)
+    const onUserTap = () => {
+      void this.resumeAllRemoteAudio();
+    };
+    window.addEventListener('pointerdown', onUserTap, { passive: true });
+    this.unlockListener = () => window.removeEventListener('pointerdown', onUserTap);
     this.inVoice = true;
     this.isMuted = false;
     this.sampleBuffer = [];
@@ -365,7 +412,15 @@ export class RoomCommClient {
         // Ignore
       }
     }
-    this.callbacks?.onAudioPlayBlocked?.(this.audioCtx?.state === 'suspended');
+    let blocked = this.audioCtx?.state === 'suspended';
+    if (this.remoteAudioEl && this.remoteAudioEl.paused) {
+      try {
+        await this.remoteAudioEl.play();
+      } catch {
+        blocked = true;
+      }
+    }
+    this.callbacks?.onAudioPlayBlocked?.(Boolean(blocked));
   }
 
   async leaveVoice(): Promise<void> {
@@ -396,6 +451,20 @@ export class RoomCommClient {
         track.stop();
       }
       this.localStream = null;
+    }
+    if (this.unlockListener) {
+      this.unlockListener();
+      this.unlockListener = null;
+    }
+    if (this.remoteAudioEl) {
+      this.remoteAudioEl.pause();
+      this.remoteAudioEl.srcObject = null;
+      this.remoteAudioEl.remove();
+      this.remoteAudioEl = null;
+    }
+    if (this.remoteGain) {
+      this.remoteGain.disconnect();
+      this.remoteGain = null;
     }
     if (this.audioCtx) {
       void this.audioCtx.close().catch(() => {});
@@ -436,12 +505,18 @@ export class RoomCommClient {
 
   private playRemoteChunk(fromConnId: string, audioBase64: string, sampleRate: number): void {
     const ctx = this.audioCtx;
-    if (!ctx) return;
+    const outputNode = this.remoteGain ?? ctx?.destination;
+    if (!ctx || !outputNode) return;
 
     if (ctx.state === 'suspended') {
       void ctx.resume().then(() => {
         this.callbacks?.onAudioPlayBlocked?.(ctx.state === 'suspended');
       }).catch(() => {
+        this.callbacks?.onAudioPlayBlocked?.(true);
+      });
+    }
+    if (this.remoteAudioEl && this.remoteAudioEl.paused) {
+      void this.remoteAudioEl.play().catch(() => {
         this.callbacks?.onAudioPlayBlocked?.(true);
       });
     }
@@ -454,16 +529,26 @@ export class RoomCommClient {
     }
     if (bytes.length === 0) return;
 
-    const safeRate = Math.max(8000, Math.min(24000, sampleRate || TARGET_SAMPLE_RATE));
-    const buffer = ctx.createBuffer(1, bytes.length, safeRate);
+    const srcRate = Math.max(8000, Math.min(24000, sampleRate || TARGET_SAMPLE_RATE));
+    const dstRate = ctx.sampleRate;
+    const dstLen = Math.max(1, Math.round((bytes.length * dstRate) / srcRate));
+    const buffer = ctx.createBuffer(1, dstLen, dstRate);
     const channelData = buffer.getChannelData(0);
-    for (let i = 0; i < bytes.length; i++) {
-      channelData[i] = MULAW_DECODE_TABLE[bytes[i]];
+
+    // Decode G.711 mu-law and linearly upsample to AudioContext native sampleRate (fixes Android 12kHz drop!)
+    const ratio = (bytes.length - 1) / Math.max(1, dstLen - 1);
+    for (let i = 0; i < dstLen; i++) {
+      const pos = i * ratio;
+      const idx = Math.floor(pos);
+      const frac = pos - idx;
+      const s0 = MULAW_DECODE_TABLE[bytes[idx]] ?? 0;
+      const s1 = MULAW_DECODE_TABLE[bytes[Math.min(idx + 1, bytes.length - 1)]] ?? s0;
+      channelData[i] = s0 + (s1 - s0) * frac;
     }
 
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(ctx.destination);
+    source.connect(outputNode);
 
     const now = ctx.currentTime;
     let nextTime = this.peerNextPlayTime.get(fromConnId) ?? 0;
