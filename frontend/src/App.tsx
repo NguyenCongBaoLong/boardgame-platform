@@ -429,6 +429,11 @@ export function App() {
 
   const handleLeaveParty = async () => {
     clearPartySession();
+    try {
+      await partyHubRef.current?.leaveParty();
+    } catch {
+      // Ignore if already disconnected
+    }
     await disconnectAllGameHubs();
     await partyHubRef.current?.disconnect();
     setPartySession(null);

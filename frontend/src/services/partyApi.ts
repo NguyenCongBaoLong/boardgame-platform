@@ -430,4 +430,8 @@ export class PartyHubClient {
   returnToLobby(): Promise<HubActionResult> {
     return this.invoke('ReturnToLobby');
   }
+
+  leaveParty(): Promise<HubActionResult> {
+    return this.invoke('LeaveParty');
+  }
 }

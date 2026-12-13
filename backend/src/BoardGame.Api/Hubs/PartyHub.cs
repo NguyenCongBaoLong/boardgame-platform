@@ -37,6 +37,9 @@ public sealed class PartyHub : Hub
     public Task<HubActionResult> ReturnToLobby() =>
         _partyManager.ReturnToLobbyAsync(Context.ConnectionId);
 
+    public Task<HubActionResult> LeaveParty() =>
+        _partyManager.LeaveMemberAsync(Context.ConnectionId);
+
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         await _partyManager.DisconnectMemberAsync(Context.ConnectionId);

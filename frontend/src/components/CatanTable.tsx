@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import {
   CATAN_RES_META,
   CATAN_TRADE_RES,
@@ -30,6 +30,37 @@ interface CatanTableProps {
 }
 
 type BuildMode = 'none' | 'road' | 'settlement' | 'city';
+
+const DIE_PIPS: Record<number, number[]> = {
+  1: [4],
+  2: [2, 6],
+  3: [2, 4, 6],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
+
+function DieFace({ value }: { value: number }) {
+  const pips = DIE_PIPS[value] ?? [];
+  return (
+    <div className={`ct-die${value === 0 ? ' empty' : ''}`} aria-label={value > 0 ? `Xúc xắc ${value}` : 'Chưa đổ'}>
+      {value === 0 ? (
+        <span className="ct-die-q">?</span>
+      ) : (
+        Array.from({ length: 9 }).map((_, idx) => (
+          <span key={idx} className={`ct-pip${pips.includes(idx) ? ' on' : ''}${value === 1 ? ' red' : ''}`} />
+        ))
+      )}
+    </div>
+  );
+}
+
+const DEV_CARD_META: Record<CatanDevCardKind, { icon: string; title: string; desc: string; needsRes: boolean }> = {
+  Knight: { icon: '⚔️', title: 'Hiệp Sĩ', desc: 'Dời Kẻ Cướp & cướp 1 lá (+1 Quân đội)', needsRes: false },
+  YearOfPlenty: { icon: '🌾', title: 'Mùa Bội Thu', desc: 'Nhận ngay +2 tài nguyên tùy chọn', needsRes: true },
+  Monopoly: { icon: '💰', title: 'Độc Quyền', desc: 'Gom toàn bộ 1 loại tài nguyên cả bàn', needsRes: true },
+  VictoryPoint: { icon: '⭐', title: 'Điểm Chiến Thắng', desc: '+1 điểm bí mật', needsRes: false },
+};
 
 function hexPoints(cx: number, cy: number, size = 55): string {
   const pts: string[] = [];
@@ -66,12 +97,16 @@ export function CatanTable({
   const [tradeGiveAmt, setTradeGiveAmt] = useState<number>(1);
   const [tradeWantAmt, setTradeWantAmt] = useState<number>(1);
   const [showTrade, setShowTrade] = useState(false);
+  const [pendingDevPick, setPendingDevPick] = useState<CatanDevCardKind | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [showLog, setShowLog] = useState(false);
 
   const me = state.players.find((p) => p.id === state.viewerPlayerId);
   const isHost = Boolean(me?.isHost);
   const colorById = new Map(state.players.map((p) => [p.id, p.color]));
+  const totalMyResources = CATAN_TRADE_RES.reduce((acc, r) => acc + (state.myResources[r] ?? 0), 0);
+  const diceSum = state.lastDie1 + state.lastDie2;
+  const lastDiceLog = [...state.actionLog].reverse().find((line) => line.startsWith('🎲'));
 
   const effectiveMode: BuildMode =
     state.isMyTurn && state.phase === 'SetupSettlement'
@@ -122,6 +157,35 @@ export function CatanTable({
         </section>
 
         {errorMessage && <div className="ct-error">⚠️ {errorMessage}</div>}
+
+        {/* Prominent Dice Roll Stage */}
+        {state.phase !== 'WaitingForPlayers' && (
+          <section className={`ct-dice-stage${diceSum === 7 ? ' robber' : diceSum === 6 || diceSum === 8 ? ' hot' : ''}`}>
+            <div className="ct-dice-pair">
+              <DieFace value={state.lastDie1} />
+              <span className="ct-dice-plus">+</span>
+              <DieFace value={state.lastDie2} />
+              <span className="ct-dice-eq">=</span>
+              <div className={`ct-dice-sum${diceSum === 7 ? ' robber' : diceSum === 6 || diceSum === 8 ? ' hot' : ''}`}>
+                {diceSum > 0 ? diceSum : '—'}
+              </div>
+            </div>
+            <div className="ct-dice-info">
+              <div className="ct-dice-label">
+                {state.phase === 'SetupSettlement' || state.phase === 'SetupRoad'
+                  ? '🏝️ Giai đoạn khởi đầu — Đặt Làng & Đường trước khi đổ xúc xắc'
+                  : diceSum === 7
+                    ? '🏴‍☠️ RA SỐ 7! Kẻ Cướp xuất hiện — người cầm >7 lá bị mất một nửa!'
+                    : lastDiceLog ?? '🎲 Sẵn sàng đổ 2 xúc xắc để thu hoạch tài nguyên!'}
+              </div>
+              {state.isMyTurn && state.phase === 'RollDice' && (
+                <button type="button" className="ct-btn-gold ct-roll-cta" onClick={() => void onRollDice()}>
+                  🎲 ĐỔ 2 XÚC XẮC!
+                </button>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Turn Action Banner */}
         <section className="ct-banner">
@@ -393,30 +457,112 @@ export function CatanTable({
 
         {/* My Resources & Dev Cards */}
         <section className="ct-hand-panel">
-          <div className="ct-res-row">
-            {CATAN_TRADE_RES.map((r) => (
-              <div key={r} className="ct-res-chip">
-                <span>{CATAN_RES_META[r].emoji} {CATAN_RES_META[r].label}</span>
-                <strong>{state.myResources[r] ?? 0}</strong>
-              </div>
-            ))}
+          <div className="ct-hand-header">
+            <strong>🃏 Bài Tài Nguyên của bạn ({totalMyResources} lá)</strong>
+            {totalMyResources > 7 && (
+              <span className="ct-hand-warn">⚠️ Cầm &gt;7 lá — dễ bị cướp mất nửa khi ra 7!</span>
+            )}
           </div>
-          {state.myDevCards.length > 0 && (
-            <div className="ct-dev-row">
-              <span>📜 Thẻ Phát Triển:</span>
-              {state.myDevCards.map((d, i) => (
-                <button
-                  key={`${d}-${i}`}
-                  type="button"
-                  className="ct-tool-btn"
-                  disabled={!state.isMyTurn || state.phase !== 'MainTurn'}
-                  onClick={() => void onPlayDevCard(d, tradeGet)}
+          <div className="ct-res-row">
+            {CATAN_TRADE_RES.map((r) => {
+              const count = state.myResources[r] ?? 0;
+              const meta = CATAN_RES_META[r];
+              return (
+                <div
+                  key={r}
+                  className={`ct-res-card${count === 0 ? ' empty' : ''}`}
+                  style={{ '--res-color': meta.fill } as CSSProperties}
                 >
-                  {d === 'Knight' ? '⚔️ Hiệp Sĩ' : d === 'YearOfPlenty' ? '🌾 Mùa Bội Thu (+2)' : '💰 Độc Quyền'}
-                </button>
-              ))}
+                  <span className="ct-res-badge">×{count}</span>
+                  <span className="ct-res-art">{meta.emoji}</span>
+                  <span className="ct-res-name">{meta.label}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="ct-dev-section">
+            <div className="ct-hand-header">
+              <strong>📜 Thẻ Phát Triển trên tay ({state.myDevCards.length} thẻ)</strong>
+              {state.devCardPlayedThisTurn && (
+                <span className="ct-dev-used-pill">✓ Đã dùng 1 thẻ trong lượt này</span>
+              )}
             </div>
-          )}
+            {state.myDevCards.length === 0 ? (
+              <div className="ct-dev-empty">
+                Chưa có thẻ nào — mua bằng 🐑 Cừu + 🌾 Lúa + 🪨 Đá ở thanh hành động trên (thẻ vừa mua sẽ dùng được từ lượt sau).
+              </div>
+            ) : (
+              <div className="ct-dev-grid">
+                {state.myDevCards.map((d, i) => {
+                  const meta = DEV_CARD_META[d];
+                  const canPlay = state.isMyTurn && state.phase === 'MainTurn' && !state.devCardPlayedThisTurn;
+                  return (
+                    <div key={`${d}-${i}`} className={`ct-dev-card${canPlay ? ' playable' : ''}`}>
+                      <div className="ct-dev-top">
+                        <span className="ct-dev-icon">{meta.icon}</span>
+                        <strong>{meta.title}</strong>
+                      </div>
+                      <p className="ct-dev-desc">{meta.desc}</p>
+                      <button
+                        type="button"
+                        className="ct-btn-gold ct-dev-btn"
+                        disabled={!canPlay}
+                        onClick={() => {
+                          if (meta.needsRes) {
+                            setPendingDevPick(d);
+                          } else {
+                            void onPlayDevCard(d, null);
+                          }
+                        }}
+                      >
+                        Dùng thẻ
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {pendingDevPick && state.isMyTurn && state.phase === 'MainTurn' && (
+              <div className="ct-dev-picker">
+                <span>
+                  {DEV_CARD_META[pendingDevPick].icon} Chọn tài nguyên cho{' '}
+                  <strong>{DEV_CARD_META[pendingDevPick].title}</strong>:
+                </span>
+                <div className="ct-dev-picker-btns">
+                  {CATAN_TRADE_RES.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      className="ct-tool-btn"
+                      onClick={() => {
+                        const kind = pendingDevPick;
+                        setPendingDevPick(null);
+                        void onPlayDevCard(kind, r);
+                      }}
+                    >
+                      {CATAN_RES_META[r].emoji} {CATAN_RES_META[r].label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="ct-btn-ghost danger"
+                    onClick={() => setPendingDevPick(null)}
+                  >
+                    ✕ Hủy
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="ct-cost-ref">
+            <span>🛣️ Đường: 🪵+🧱</span>
+            <span>🏠 Làng: 🪵+🧱+🐑+🌾</span>
+            <span>🏰 Thành phố: 2🌾+3🪨</span>
+            <span>📜 Thẻ PT: 🐑+🌾+🪨</span>
+          </div>
         </section>
 
         {showLog && (

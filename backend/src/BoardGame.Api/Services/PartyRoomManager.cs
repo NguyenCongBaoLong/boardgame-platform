@@ -266,6 +266,55 @@ public sealed class PartyRoomManager
         }
     }
 
+    public async Task<HubActionResult> LeaveMemberAsync(string connectionId)
+    {
+        if (!_connections.TryRemove(connectionId, out var info))
+            return HubActionResult.Success();
+        if (!_rooms.TryGetValue(info.RoomCode, out var session))
+            return HubActionResult.Success();
+
+        await session.Lock.WaitAsync();
+        try
+        {
+            if (session.MemberConnections.Remove(info.MemberId, out var conns))
+            {
+                foreach (var cid in conns)
+                {
+                    _connections.TryRemove(cid, out _);
+                }
+            }
+
+            var leaving = session.Members.FirstOrDefault(m => m.Id == info.MemberId);
+            if (leaving is null)
+                return HubActionResult.Success();
+
+            var wasHost = leaving.IsHost;
+            session.Members.Remove(leaving);
+            session.ActiveCredentials.Remove(info.MemberId);
+            session.LastActivityUtc = DateTimeOffset.UtcNow;
+
+            var remainingHumans = session.Members.Where(m => !m.IsBot).ToList();
+            if (remainingHumans.Count == 0)
+            {
+                _rooms.TryRemove(info.RoomCode, out _);
+                return HubActionResult.Success();
+            }
+
+            if (wasHost)
+            {
+                var nextHost = remainingHumans.FirstOrDefault(m => m.IsConnected) ?? remainingHumans[0];
+                nextHost.IsHost = true;
+            }
+
+            await BroadcastStateLockedAsync(session);
+            return HubActionResult.Success();
+        }
+        finally
+        {
+            session.Lock.Release();
+        }
+    }
+
     public async Task DisconnectMemberAsync(string connectionId)
     {
         if (!_connections.TryRemove(connectionId, out var info)) return;
