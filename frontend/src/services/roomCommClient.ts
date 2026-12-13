@@ -43,10 +43,10 @@ export interface RoomCommCallbacks {
 }
 
 const TARGET_SAMPLE_RATE = 12000;
-const CHUNK_SAMPLES = 600; // 50ms at 12kHz -> lower latency & smoother playback
+const CHUNK_SAMPLES = 960; // 80ms at 12kHz -> smooth over Render network jitter with low latency
 const VAD_RMS_THRESHOLD = 0.01;
 const VAD_ECHO_GATE_THRESHOLD = 0.038; // Higher gate while remote audio is playing on speaker
-const VAD_HANGOVER_MS = 280;
+const VAD_HANGOVER_MS = 320;
 
 // G.711 mu-law encode/decode (12-bit dynamic range in 1 byte/sample)
 const MULAW_BIAS = 0x84;
@@ -103,13 +103,16 @@ function downsampleToTarget(input: Float32Array, inputRate: number, targetRate: 
   const ratio = inputRate / targetRate;
   const outLen = Math.floor(input.length / ratio);
   const out = new Float32Array(outLen);
+  // Boxcar average over each bin to prevent high-frequency aliasing distortion ("rè")
   for (let i = 0; i < outLen; i++) {
-    const pos = i * ratio;
-    const idx = Math.floor(pos);
-    const frac = pos - idx;
-    const s0 = input[idx] ?? 0;
-    const s1 = input[Math.min(idx + 1, input.length - 1)] ?? s0;
-    out[i] = s0 + (s1 - s0) * frac;
+    const start = Math.floor(i * ratio);
+    const end = Math.min(input.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+    let sum = 0;
+    for (let j = start; j < end; j++) {
+      sum += input[j];
+    }
+    const avg = sum / (end - start);
+    out[i] = Math.abs(avg) < 0.0005 ? 0 : avg;
   }
   return out;
 }
@@ -134,6 +137,7 @@ export class RoomCommClient {
   // Web Audio capture & playback
   private audioCtx: AudioContext | null = null;
   private remoteGain: GainNode | null = null;
+  private remoteFilter: BiquadFilterNode | null = null;
   private remoteAudioEl: HTMLAudioElement | null = null;
   private unlockListener: (() => void) | null = null;
   private localStream: MediaStream | null = null;
@@ -272,16 +276,22 @@ export class RoomCommClient {
       }
     }
 
-    // Route remote voice through GainNode -> MediaStreamAudioDestinationNode -> HTML <audio>
+    // Route remote voice through GainNode -> Lowpass Filter (4.2kHz, removes mu-law hiss) -> MediaStreamAudioDestinationNode -> HTML <audio>
     // Keep gain at 1.0 (avoid over-amplifying speaker bleed back into the mic!)
     const remoteGain = ctx.createGain();
     remoteGain.gain.value = 1.0;
+    const remoteFilter = ctx.createBiquadFilter();
+    remoteFilter.type = 'lowpass';
+    remoteFilter.frequency.value = 4200;
+    remoteFilter.Q.value = 0.7;
+    remoteGain.connect(remoteFilter);
+
     let remoteDestNode: MediaStreamAudioDestinationNode | null = null;
     let remoteAudioEl: HTMLAudioElement | null = null;
 
     if (typeof ctx.createMediaStreamDestination === 'function') {
       remoteDestNode = ctx.createMediaStreamDestination();
-      remoteGain.connect(remoteDestNode);
+      remoteFilter.connect(remoteDestNode);
 
       remoteAudioEl = document.createElement('audio');
       remoteAudioEl.autoplay = true;
@@ -295,11 +305,12 @@ export class RoomCommClient {
         this.callbacks?.onAudioPlayBlocked?.(true);
       });
     } else {
-      remoteGain.connect(ctx.destination);
+      remoteFilter.connect(ctx.destination);
     }
 
     this.audioCtx = ctx;
     this.remoteGain = remoteGain;
+    this.remoteFilter = remoteFilter;
     this.remoteAudioEl = remoteAudioEl;
     this.localStream = stream;
 
@@ -314,9 +325,9 @@ export class RoomCommClient {
     this.sampleBuffer = [];
     this.lastSpeechTime = 0;
 
-    // Capture mic PCM -> downsample to 12kHz -> G.711 mu-law -> SignalR relay (50ms chunks)
+    // Capture mic PCM -> downsample to 12kHz -> G.711 mu-law -> SignalR relay (80ms chunks)
     const source = ctx.createMediaStreamSource(stream);
-    const processor = ctx.createScriptProcessor(1024, 1, 1);
+    const processor = ctx.createScriptProcessor(2048, 1, 1);
     const silentGain = ctx.createGain();
     silentGain.gain.value = 0;
 
@@ -490,6 +501,10 @@ export class RoomCommClient {
       this.remoteAudioEl.remove();
       this.remoteAudioEl = null;
     }
+    if (this.remoteFilter) {
+      this.remoteFilter.disconnect();
+      this.remoteFilter = null;
+    }
     if (this.remoteGain) {
       this.remoteGain.disconnect();
       this.remoteGain = null;
@@ -574,17 +589,26 @@ export class RoomCommClient {
       channelData[i] = s0 + (s1 - s0) * frac;
     }
 
+    // Apply tiny 2ms fade-in/out at chunk edges to eliminate clicks/pops during network jitter
+    const fadeSamples = Math.min(Math.floor(dstRate * 0.002), Math.floor(dstLen / 4));
+    for (let i = 0; i < fadeSamples; i++) {
+      const gain = i / fadeSamples;
+      channelData[i] *= gain;
+      channelData[dstLen - 1 - i] *= gain;
+    }
+
     const now = ctx.currentTime;
     let nextTime = this.peerNextPlayTime.get(fromConnId) ?? 0;
 
-    // If jitter queue backed up > 220ms, drop this stale chunk instead of resetting backwards and overlapping!
-    if (nextTime > now + 0.22) {
+    // If jitter queue backed up > 350ms, drop this stale chunk instead of resetting backwards and overlapping!
+    if (nextTime > now + 0.35) {
       this.markSpeaking(fromConnId);
       return;
     }
 
-    if (nextTime < now + 0.01) {
-      nextTime = now + 0.025;
+    // Give a 75ms jitter cushion when starting a burst or recovering from a network hiccup
+    if (nextTime < now + 0.005) {
+      nextTime = now + 0.075;
     }
 
     const source = ctx.createBufferSource();
