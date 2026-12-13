@@ -10,6 +10,7 @@ import {
   clearPartySession,
   createPartyRoom,
   joinPartyRoom,
+  leavePartyRoomHttp,
   loadPartySession,
   PartyHubClient,
   savePartySession,
@@ -428,11 +429,21 @@ export function App() {
   };
 
   const handleLeaveParty = async () => {
+    const currentSession = partySession;
     clearPartySession();
+    let leftViaHub = false;
     try {
-      await partyHubRef.current?.leaveParty();
+      const res = await partyHubRef.current?.leaveParty();
+      leftViaHub = Boolean(res?.ok);
     } catch {
-      // Ignore if already disconnected
+      leftViaHub = false;
+    }
+    if (!leftViaHub && currentSession) {
+      await leavePartyRoomHttp(
+        currentSession.roomCode,
+        currentSession.playerId,
+        currentSession.reconnectToken
+      );
     }
     await disconnectAllGameHubs();
     await partyHubRef.current?.disconnect();
@@ -877,6 +888,9 @@ export function App() {
             onAddBot={async () => handleHubResult(await partyHubRef.current!.addBot())}
             onRemoveBot={async (botId) =>
               handleHubResult(await partyHubRef.current!.removeBot(botId))
+            }
+            onKickMember={async (memberId) =>
+              handleHubResult(await partyHubRef.current!.kickMember(memberId))
             }
             onStartGame={async () =>
               handleHubResult(await partyHubRef.current!.startSelectedGame())

@@ -18,6 +18,7 @@ interface PartyLobbyScreenProps {
   onSetWerewolfRoles: (roles: string[]) => Promise<void>;
   onAddBot: () => Promise<void>;
   onRemoveBot: (botId: string) => Promise<void>;
+  onKickMember: (memberId: string) => Promise<void>;
   onStartGame: () => Promise<void>;
   onLeaveParty: () => void;
 }
@@ -31,6 +32,7 @@ export function PartyLobbyScreen({
   onSetWerewolfRoles,
   onAddBot,
   onRemoveBot,
+  onKickMember,
   onStartGame,
   onLeaveParty,
 }: PartyLobbyScreenProps) {
@@ -151,6 +153,16 @@ export function PartyLobbyScreen({
                       className="pt-remove-bot"
                       onClick={() => void onRemoveBot(m.id)}
                       title="Xoá máy"
+                    >
+                      ✕
+                    </button>
+                  )}
+                  {party.isHost && !m.isBot && !m.isHost && (
+                    <button
+                      type="button"
+                      className="pt-remove-bot"
+                      onClick={() => void onKickMember(m.id)}
+                      title="Xoá thành viên khỏi phòng"
                     >
                       ✕
                     </button>

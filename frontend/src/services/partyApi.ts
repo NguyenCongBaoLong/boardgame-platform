@@ -434,4 +434,25 @@ export class PartyHubClient {
   leaveParty(): Promise<HubActionResult> {
     return this.invoke('LeaveParty');
   }
+
+  kickMember(targetMemberId: string): Promise<HubActionResult> {
+    return this.invoke('KickMember', targetMemberId);
+  }
+}
+
+export async function leavePartyRoomHttp(
+  roomCode: string,
+  memberId: string,
+  reconnectToken: string
+): Promise<void> {
+  try {
+    await fetch(`${getApiBaseUrl()}/api/party/rooms/${encodeURIComponent(roomCode)}/leave`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ memberId, reconnectToken }),
+      keepalive: true,
+    });
+  } catch {
+    // Ignore network error on leave
+  }
 }

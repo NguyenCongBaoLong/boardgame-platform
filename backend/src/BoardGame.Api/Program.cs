@@ -363,7 +363,18 @@ app.MapPost("/api/party/rooms/{roomCode}/join", async (
         : Results.Ok(auth);
 });
 
+app.MapPost("/api/party/rooms/{roomCode}/leave", async (
+    string roomCode,
+    LeavePartyRequest request,
+    PartyRoomManager partyManager) =>
+{
+    var ok = await partyManager.LeaveMemberByTokenAsync(roomCode, request.MemberId, request.ReconnectToken);
+    return ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error = "Phiên rời phòng không hợp lệ." });
+});
+
 app.MapHub<PartyHub>("/hubs/party");
 app.MapHub<RoomCommHub>("/hubs/comm");
 
 app.Run();
+
+public sealed record LeavePartyRequest(string MemberId, string ReconnectToken);

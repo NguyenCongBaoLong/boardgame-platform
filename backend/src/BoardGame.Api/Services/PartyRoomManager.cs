@@ -315,6 +315,94 @@ public sealed class PartyRoomManager
         }
     }
 
+    public async Task<bool> LeaveMemberByTokenAsync(string roomCode, string memberId, string reconnectToken)
+    {
+        var normalized = (roomCode ?? string.Empty).Trim().ToUpperInvariant();
+        if (!_rooms.TryGetValue(normalized, out var session)) return true;
+
+        await session.Lock.WaitAsync();
+        try
+        {
+            var leaving = session.Members.FirstOrDefault(m => m.Id == memberId && !m.IsBot);
+            if (leaving is null) return true;
+            if (!string.Equals(leaving.ReconnectToken, reconnectToken, StringComparison.Ordinal))
+                return false;
+
+            if (session.MemberConnections.Remove(memberId, out var conns))
+            {
+                foreach (var cid in conns)
+                {
+                    _connections.TryRemove(cid, out _);
+                }
+            }
+
+            var wasHost = leaving.IsHost;
+            session.Members.Remove(leaving);
+            session.ActiveCredentials.Remove(memberId);
+            session.LastActivityUtc = DateTimeOffset.UtcNow;
+
+            var remainingHumans = session.Members.Where(m => !m.IsBot).ToList();
+            if (remainingHumans.Count == 0)
+            {
+                _rooms.TryRemove(normalized, out _);
+                return true;
+            }
+
+            if (wasHost)
+            {
+                var nextHost = remainingHumans.FirstOrDefault(m => m.IsConnected) ?? remainingHumans[0];
+                nextHost.IsHost = true;
+            }
+
+            await BroadcastStateLockedAsync(session);
+            return true;
+        }
+        finally
+        {
+            session.Lock.Release();
+        }
+    }
+
+    public async Task<HubActionResult> KickMemberAsync(string connectionId, string targetMemberId)
+    {
+        if (!_connections.TryGetValue(connectionId, out var info))
+            return HubActionResult.Fail("Chưa kết nối tới phòng.");
+        if (!_rooms.TryGetValue(info.RoomCode, out var session))
+            return HubActionResult.Fail("Phòng không tồn tại.");
+
+        await session.Lock.WaitAsync();
+        try
+        {
+            var requester = session.Members.FirstOrDefault(m => m.Id == info.MemberId);
+            if (requester is null || !requester.IsHost)
+                return HubActionResult.Fail("Chỉ chủ phòng mới có thể xóa thành viên.");
+            if (!string.IsNullOrEmpty(session.ActiveGameType))
+                return HubActionResult.Fail("Chỉ có thể xóa thành viên khi đang ở sảnh chờ.");
+
+            var target = session.Members.FirstOrDefault(m => m.Id == targetMemberId && !m.IsHost);
+            if (target is null)
+                return HubActionResult.Fail("Không tìm thấy thành viên này.");
+
+            if (session.MemberConnections.Remove(target.Id, out var conns))
+            {
+                foreach (var cid in conns)
+                {
+                    _connections.TryRemove(cid, out _);
+                }
+            }
+
+            session.Members.Remove(target);
+            session.ActiveCredentials.Remove(target.Id);
+            session.LastActivityUtc = DateTimeOffset.UtcNow;
+            await BroadcastStateLockedAsync(session);
+            return HubActionResult.Success();
+        }
+        finally
+        {
+            session.Lock.Release();
+        }
+    }
+
     public async Task DisconnectMemberAsync(string connectionId)
     {
         if (!_connections.TryRemove(connectionId, out var info)) return;
