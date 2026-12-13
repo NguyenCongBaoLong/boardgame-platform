@@ -96,6 +96,17 @@ public sealed class CatanPlayer
     };
 }
 
+public sealed record CatanTradeOffer(
+    string Id,
+    string FromPlayerId,
+    string FromPlayerName,
+    string ToPlayerId,
+    string ToPlayerName,
+    CatanResource GiveResource,
+    int GiveAmount,
+    CatanResource WantResource,
+    int WantAmount);
+
 public sealed class CatanRoomState
 {
     public const int TargetVp = 10;
@@ -124,6 +135,10 @@ public sealed class CatanRoomState
     public int LongestRoadLength { get; set; }
     public string? LargestArmyPlayerId { get; set; }
     public int LargestArmySize { get; set; }
+
+    public bool DevCardPlayedThisTurn { get; set; }
+    public List<CatanDevCardKind> DevCardsBoughtThisTurn { get; set; } = [];
+    public List<CatanTradeOffer> PendingTrades { get; set; } = [];
 
     public string? WinnerPlayerId { get; set; }
     public string? WinSummary { get; set; }
@@ -165,6 +180,8 @@ public sealed record CatanPlayerViewDto(
     IReadOnlyList<CatanPlayerPublicDto> Players,
     string? LongestRoadPlayerId,
     string? LargestArmyPlayerId,
+    IReadOnlyList<CatanTradeOffer> PendingTrades,
+    bool DevCardPlayedThisTurn,
     string? WinnerPlayerId,
     string? WinSummary,
     IReadOnlyList<string> ActionLog);
@@ -268,6 +285,9 @@ public static class CatanEngine
         state.LongestRoadLength = 0;
         state.LargestArmyPlayerId = null;
         state.LargestArmySize = 0;
+        state.DevCardPlayedThisTurn = false;
+        state.DevCardsBoughtThisTurn = [];
+        state.PendingTrades = [];
         state.WinnerPlayerId = null;
         state.WinSummary = null;
         state.Phase = CatanPhase.SetupSettlement;
@@ -525,6 +545,7 @@ public static class CatanEngine
         else
         {
             player.DevCards.Add(card);
+            state.DevCardsBoughtThisTurn.Add(card);
             AppendLog(state, $"📜 {player.DisplayName} mua 1 Thẻ Phát Triển.");
         }
         return CatanActionResult.Ok();
@@ -535,7 +556,16 @@ public static class CatanEngine
         if (state.Phase != CatanPhase.MainTurn) return CatanActionResult.Fail("Chỉ được dùng Thẻ Phát Triển trong lượt chính.");
         var player = state.Players[state.CurrentPlayerIndex];
         if (player.Id != playerId) return CatanActionResult.Fail("Chưa tới lượt bạn.");
-        if (!player.DevCards.Remove(kind)) return CatanActionResult.Fail("Bạn không có thẻ này.");
+        if (state.DevCardPlayedThisTurn)
+            return CatanActionResult.Fail("Mỗi lượt chỉ được sử dụng tối đa 1 Thẻ Phát Triển.");
+        var ownedCount = player.DevCards.Count(c => c == kind);
+        if (ownedCount == 0) return CatanActionResult.Fail("Bạn không có thẻ này.");
+        var boughtThisTurn = state.DevCardsBoughtThisTurn.Count(c => c == kind);
+        if (ownedCount <= boughtThisTurn)
+            return CatanActionResult.Fail("Không thể dùng Thẻ Phát Triển vừa mua trong cùng lượt — hãy chờ lượt sau!");
+
+        player.DevCards.Remove(kind);
+        state.DevCardPlayedThisTurn = true;
 
         switch (kind)
         {
@@ -568,12 +598,107 @@ public static class CatanEngine
         return CatanActionResult.Ok();
     }
 
+    public static CatanActionResult OfferTrade(
+        CatanRoomState state,
+        string fromPlayerId,
+        string toPlayerId,
+        CatanResource giveRes,
+        int giveAmt,
+        CatanResource wantRes,
+        int wantAmt)
+    {
+        if (state.Phase != CatanPhase.MainTurn) return CatanActionResult.Fail("Chỉ được giao dịch trong lượt chính.");
+        var from = state.Players[state.CurrentPlayerIndex];
+        if (from.Id != fromPlayerId) return CatanActionResult.Fail("Chỉ người đang trong lượt mới có thể gửi đề nghị giao dịch.");
+        var to = state.Players.FirstOrDefault(p => p.Id == toPlayerId);
+        if (to is null || to.Id == from.Id) return CatanActionResult.Fail("Người nhận giao dịch không hợp lệ.");
+        if (giveRes == CatanResource.Desert || wantRes == CatanResource.Desert || giveRes == wantRes)
+            return CatanActionResult.Fail("Loại tài nguyên giao dịch không hợp lệ.");
+        if (giveAmt < 1 || giveAmt > 6 || wantAmt < 1 || wantAmt > 6)
+            return CatanActionResult.Fail("Số lượng giao dịch phải từ 1 đến 6.");
+        if (from.Resources[giveRes] < giveAmt)
+            return CatanActionResult.Fail($"Bạn không đủ {giveAmt} {ResName(giveRes)}.");
+
+        if (to.IsBot)
+        {
+            if (to.Resources[wantRes] >= wantAmt && giveAmt >= wantAmt)
+            {
+                from.Resources[giveRes] -= giveAmt;
+                from.Resources[wantRes] += wantAmt;
+                to.Resources[wantRes] -= wantAmt;
+                to.Resources[giveRes] += giveAmt;
+                AppendLog(state, $"🤝 {to.DisplayName} đồng ý đổi {wantAmt} {ResName(wantRes)} lấy {giveAmt} {ResName(giveRes)} của {from.DisplayName}!");
+                return CatanActionResult.Ok();
+            }
+            return CatanActionResult.Fail($"{to.DisplayName} từ chối giao dịch (không đủ {wantAmt} {ResName(wantRes)} hoặc chưa có lợi).");
+        }
+
+        state.PendingTrades.RemoveAll(t => t.FromPlayerId == from.Id && t.ToPlayerId == to.Id);
+        var offer = new CatanTradeOffer(
+            Guid.NewGuid().ToString("N")[..8],
+            from.Id,
+            from.DisplayName,
+            to.Id,
+            to.DisplayName,
+            giveRes,
+            giveAmt,
+            wantRes,
+            wantAmt);
+        state.PendingTrades.Add(offer);
+        AppendLog(state, $"🤝 {from.DisplayName} đề nghị đổi {giveAmt} {ResName(giveRes)} lấy {wantAmt} {ResName(wantRes)} với {to.DisplayName}.");
+        return CatanActionResult.Ok();
+    }
+
+    public static CatanActionResult AcceptTrade(CatanRoomState state, string playerId, string tradeId)
+    {
+        if (state.Phase != CatanPhase.MainTurn) return CatanActionResult.Fail("Giao dịch chỉ khả dụng trong lượt chính.");
+        var offer = state.PendingTrades.FirstOrDefault(t => t.Id == tradeId);
+        if (offer is null) return CatanActionResult.Fail("Đề nghị giao dịch không còn tồn tại.");
+        if (offer.ToPlayerId != playerId) return CatanActionResult.Fail("Chỉ người được mời mới có thể chấp nhận.");
+
+        var from = state.Players.FirstOrDefault(p => p.Id == offer.FromPlayerId);
+        var to = state.Players.FirstOrDefault(p => p.Id == offer.ToPlayerId);
+        if (from is null || to is null) return CatanActionResult.Fail("Không tìm thấy người chơi.");
+        if (from.Resources[offer.GiveResource] < offer.GiveAmount)
+        {
+            state.PendingTrades.Remove(offer);
+            return CatanActionResult.Fail($"{from.DisplayName} không còn đủ {offer.GiveAmount} {ResName(offer.GiveResource)}.");
+        }
+        if (to.Resources[offer.WantResource] < offer.WantAmount)
+            return CatanActionResult.Fail($"Bạn không đủ {offer.WantAmount} {ResName(offer.WantResource)} để đổi.");
+
+        from.Resources[offer.GiveResource] -= offer.GiveAmount;
+        from.Resources[offer.WantResource] += offer.WantAmount;
+        to.Resources[offer.WantResource] -= offer.WantAmount;
+        to.Resources[offer.GiveResource] += offer.GiveAmount;
+        state.PendingTrades.Remove(offer);
+        AppendLog(state, $"✅ {to.DisplayName} đồng ý đổi {offer.WantAmount} {ResName(offer.WantResource)} lấy {offer.GiveAmount} {ResName(offer.GiveResource)} từ {from.DisplayName}!");
+        return CatanActionResult.Ok();
+    }
+
+    public static CatanActionResult RejectTrade(CatanRoomState state, string playerId, string tradeId)
+    {
+        var offer = state.PendingTrades.FirstOrDefault(t => t.Id == tradeId);
+        if (offer is null) return CatanActionResult.Fail("Đề nghị giao dịch không còn tồn tại.");
+        if (offer.ToPlayerId != playerId && offer.FromPlayerId != playerId)
+            return CatanActionResult.Fail("Bạn không liên quan đến giao dịch này.");
+
+        state.PendingTrades.Remove(offer);
+        AppendLog(state, offer.FromPlayerId == playerId
+            ? $"❌ {offer.FromPlayerName} đã hủy đề nghị giao dịch với {offer.ToPlayerName}."
+            : $"❌ {offer.ToPlayerName} từ chối giao dịch của {offer.FromPlayerName}.");
+        return CatanActionResult.Ok();
+    }
+
     public static CatanActionResult EndTurn(CatanRoomState state, string playerId)
     {
         if (state.Phase != CatanPhase.MainTurn) return CatanActionResult.Fail("Chỉ có thể kết thúc lượt ở giai đoạn chính.");
         var player = state.Players[state.CurrentPlayerIndex];
         if (player.Id != playerId) return CatanActionResult.Fail("Chưa tới lượt bạn.");
 
+        state.DevCardPlayedThisTurn = false;
+        state.DevCardsBoughtThisTurn.Clear();
+        state.PendingTrades.Clear();
         state.CurrentPlayerIndex = (state.CurrentPlayerIndex + 1) % state.Players.Count;
         if (state.CurrentPlayerIndex == 0) state.TurnNumber++;
         state.Phase = CatanPhase.RollDice;
@@ -702,6 +827,8 @@ public static class CatanEngine
             playersDto,
             state.LongestRoadPlayerId,
             state.LargestArmyPlayerId,
+            state.PendingTrades.ToList(),
+            state.DevCardPlayedThisTurn,
             state.WinnerPlayerId,
             state.WinSummary,
             state.ActionLog.TakeLast(40).ToList());
@@ -737,11 +864,48 @@ public static class CatanEngine
                 state.LargestArmySize = p.KnightsPlayed;
                 state.LargestArmyPlayerId = p.Id;
             }
-            var roadLen = ComputeLongestRoad(state, p.Id);
-            if (roadLen >= 5 && roadLen > state.LongestRoadLength)
+        }
+
+        // Recompute Longest Road from scratch so broken roads revoke/transfer properly
+        var lengths = state.Players.ToDictionary(p => p.Id, p => ComputeLongestRoad(state, p.Id));
+        if (state.LongestRoadPlayerId is not null)
+        {
+            var holderLen = lengths.GetValueOrDefault(state.LongestRoadPlayerId, 0);
+            if (holderLen < 5)
             {
-                state.LongestRoadLength = roadLen;
-                state.LongestRoadPlayerId = p.Id;
+                state.LongestRoadPlayerId = null;
+                state.LongestRoadLength = 0;
+            }
+            else
+            {
+                state.LongestRoadLength = holderLen;
+            }
+        }
+
+        var maxLen = lengths.Count > 0 ? lengths.Values.Max() : 0;
+        if (maxLen >= 5)
+        {
+            var leaders = state.Players.Where(p => lengths[p.Id] == maxLen).ToList();
+            if (state.LongestRoadPlayerId is null)
+            {
+                if (leaders.Count == 1)
+                {
+                    state.LongestRoadPlayerId = leaders[0].Id;
+                    state.LongestRoadLength = maxLen;
+                }
+            }
+            else if (maxLen > state.LongestRoadLength)
+            {
+                if (leaders.Count == 1)
+                {
+                    state.LongestRoadPlayerId = leaders[0].Id;
+                    state.LongestRoadLength = maxLen;
+                }
+                else
+                {
+                    state.LongestRoadPlayerId = null;
+                    state.LongestRoadLength = 0;
+                }
             }
         }
     }

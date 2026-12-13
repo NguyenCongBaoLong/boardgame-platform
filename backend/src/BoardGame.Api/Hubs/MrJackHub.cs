@@ -19,6 +19,16 @@ public sealed class MrJackHub : Hub
             Context.ConnectionId,
             (state, playerId) => MrJackEngine.MoveCharacter(state, playerId, charId, targetRow, targetCol));
 
+    public Task<HubActionResult> ToggleLamp(int row, int col) =>
+        _roomManager.ExecuteCommandAsync(
+            Context.ConnectionId,
+            (state, playerId) => MrJackEngine.ToggleLamp(state, playerId, row, col));
+
+    public Task<HubActionResult> SkipLewisLamp() =>
+        _roomManager.ExecuteCommandAsync(
+            Context.ConnectionId,
+            (state, playerId) => MrJackEngine.SkipLewisLamp(state, playerId));
+
     public Task<HubActionResult> AccuseCharacter(string suspectCharId) =>
         _roomManager.ExecuteCommandAsync(
             Context.ConnectionId,

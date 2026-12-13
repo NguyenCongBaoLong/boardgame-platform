@@ -19,6 +19,9 @@ interface CatanTableProps {
   onRollDice: () => Promise<void>;
   onMoveRobber: (hexId: number) => Promise<void>;
   onBankTrade: (give: CatanResource, receive: CatanResource) => Promise<void>;
+  onOfferTrade: (toPlayerId: string, give: CatanResource, giveAmt: number, want: CatanResource, wantAmt: number) => Promise<void>;
+  onAcceptTrade: (tradeId: string) => Promise<void>;
+  onRejectTrade: (tradeId: string) => Promise<void>;
   onBuyDevCard: () => Promise<void>;
   onPlayDevCard: (kind: CatanDevCardKind, chosenRes?: CatanResource | null) => Promise<void>;
   onEndTurn: () => Promise<void>;
@@ -47,6 +50,9 @@ export function CatanTable({
   onRollDice,
   onMoveRobber,
   onBankTrade,
+  onOfferTrade,
+  onAcceptTrade,
+  onRejectTrade,
   onBuyDevCard,
   onPlayDevCard,
   onEndTurn,
@@ -56,6 +62,9 @@ export function CatanTable({
   const [buildMode, setBuildMode] = useState<BuildMode>('none');
   const [tradeGive, setTradeGive] = useState<CatanResource>('Wood');
   const [tradeGet, setTradeGet] = useState<CatanResource>('Brick');
+  const [tradeTargetId, setTradeTargetId] = useState<string>('');
+  const [tradeGiveAmt, setTradeGiveAmt] = useState<number>(1);
+  const [tradeWantAmt, setTradeWantAmt] = useState<number>(1);
   const [showTrade, setShowTrade] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [showLog, setShowLog] = useState(false);
@@ -167,7 +176,7 @@ export function CatanTable({
                   📜 Thẻ PT (🐑🌾🪨)
                 </button>
                 <button type="button" className="ct-tool-btn" onClick={() => setShowTrade((v) => !v)}>
-                  🏦 Đổi 4:1
+                  🤝 Giao dịch
                 </button>
               </div>
               <button
@@ -184,24 +193,90 @@ export function CatanTable({
           )}
         </section>
 
-        {/* Bank Trade Drawer */}
+        {/* Pending Player-to-Player Trade Offers */}
+        {state.pendingTrades && state.pendingTrades.length > 0 && (
+          <section className="ct-trade-bar" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.4rem' }}>
+            {state.pendingTrades.map((t) => {
+              const isIncoming = t.toPlayerId === state.viewerPlayerId;
+              const isOutgoing = t.fromPlayerId === state.viewerPlayerId;
+              return (
+                <div key={t.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                  <span>
+                    🤝 <strong>{t.fromPlayerName}</strong> muốn đổi{' '}
+                    <strong>{t.giveAmount} {CATAN_RES_META[t.giveResource].emoji}</strong> lấy{' '}
+                    <strong>{t.wantAmount} {CATAN_RES_META[t.wantResource].emoji}</strong> của{' '}
+                    <strong>{t.toPlayerName}</strong>
+                  </span>
+                  <div style={{ display: 'flex', gap: '0.35rem' }}>
+                    {isIncoming && (
+                      <>
+                        <button type="button" className="ct-btn-gold" onClick={() => void onAcceptTrade(t.id)}>✅ Đồng ý</button>
+                        <button type="button" className="ct-btn-ghost danger" onClick={() => void onRejectTrade(t.id)}>❌ Từ chối</button>
+                      </>
+                    )}
+                    {isOutgoing && (
+                      <button type="button" className="ct-btn-ghost danger" onClick={() => void onRejectTrade(t.id)}>❌ Hủy</button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        )}
+
+        {/* Bank & Player Trade Drawer */}
         {showTrade && state.isMyTurn && state.phase === 'MainTurn' && (
-          <section className="ct-trade-bar">
-            <span>🏦 Đổi 4</span>
-            <select value={tradeGive} onChange={(e) => setTradeGive(e.target.value as CatanResource)}>
-              {CATAN_TRADE_RES.map((r) => (
-                <option key={r} value={r}>{CATAN_RES_META[r].emoji} {CATAN_RES_META[r].label} (có {state.myResources[r] ?? 0})</option>
-              ))}
-            </select>
-            <span>lấy 1</span>
-            <select value={tradeGet} onChange={(e) => setTradeGet(e.target.value as CatanResource)}>
-              {CATAN_TRADE_RES.map((r) => (
-                <option key={r} value={r}>{CATAN_RES_META[r].emoji} {CATAN_RES_META[r].label}</option>
-              ))}
-            </select>
-            <button type="button" className="ct-btn-gold" onClick={() => void onBankTrade(tradeGive, tradeGet)}>
-              Đổi ngay
-            </button>
+          <section className="ct-trade-bar" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.55rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem' }}>
+              <span>🏦 Ngân hàng 4:1 — Đổi 4</span>
+              <select value={tradeGive} onChange={(e) => setTradeGive(e.target.value as CatanResource)}>
+                {CATAN_TRADE_RES.map((r) => (
+                  <option key={r} value={r}>{CATAN_RES_META[r].emoji} {CATAN_RES_META[r].label} (có {state.myResources[r] ?? 0})</option>
+                ))}
+              </select>
+              <span>lấy 1</span>
+              <select value={tradeGet} onChange={(e) => setTradeGet(e.target.value as CatanResource)}>
+                {CATAN_TRADE_RES.map((r) => (
+                  <option key={r} value={r}>{CATAN_RES_META[r].emoji} {CATAN_RES_META[r].label}</option>
+                ))}
+              </select>
+              <button type="button" className="ct-btn-gold" onClick={() => void onBankTrade(tradeGive, tradeGet)}>
+                Đổi 4:1
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem', borderTop: '1px solid rgba(255,255,255,0.12)', paddingTop: '0.45rem' }}>
+              <span>🤝 Đổi với:</span>
+              <select
+                value={tradeTargetId || (state.players.find((p) => p.id !== state.viewerPlayerId)?.id ?? '')}
+                onChange={(e) => setTradeTargetId(e.target.value)}
+              >
+                {state.players
+                  .filter((p) => p.id !== state.viewerPlayerId)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>{p.isBot ? '🤖 ' : ''}{p.displayName} ({p.totalResources} TN)</option>
+                  ))}
+              </select>
+              <span>Đưa</span>
+              <select value={tradeGiveAmt} onChange={(e) => setTradeGiveAmt(Number(e.target.value))}>
+                {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+              <span>{CATAN_RES_META[tradeGive].emoji}</span>
+              <span>lấy</span>
+              <select value={tradeWantAmt} onChange={(e) => setTradeWantAmt(Number(e.target.value))}>
+                {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+              <span>{CATAN_RES_META[tradeGet].emoji}</span>
+              <button
+                type="button"
+                className="ct-btn-gold"
+                onClick={() => {
+                  const target = tradeTargetId || state.players.find((p) => p.id !== state.viewerPlayerId)?.id;
+                  if (target) void onOfferTrade(target, tradeGive, tradeGiveAmt, tradeGet, tradeWantAmt);
+                }}
+              >
+                Gửi đề nghị
+              </button>
+            </div>
           </section>
         )}
 

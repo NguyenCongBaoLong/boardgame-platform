@@ -70,6 +70,7 @@ public sealed class MrJackRoomState
     public string SecretJackCharacterId { get; set; } = string.Empty;
     public bool? LastWitnessSawJack { get; set; }
     public MrJackSide ActiveTurnSide { get; set; } = MrJackSide.Detective;
+    public bool PendingLewisLampToggle { get; set; }
 
     public MrJackSide? WinningSide { get; set; }
     public string? WinReason { get; set; }
@@ -95,6 +96,7 @@ public sealed record MrJackPlayerViewDto(
     int TurnInRound,
     MrJackSide ActiveTurnSide,
     bool IsMyTurn,
+    bool PendingLewisLampToggle,
     int Rows,
     int Cols,
     IReadOnlyList<string> Buildings,
@@ -184,6 +186,7 @@ public static class MrJackEngine
         state.RoundNumber = 1;
         state.TurnInRound = 0;
         state.LastWitnessSawJack = null;
+        state.PendingLewisLampToggle = false;
         state.WinningSide = null;
         state.WinReason = null;
 
@@ -231,6 +234,7 @@ public static class MrJackEngine
         Random? rng = null)
     {
         if (state.Phase != MrJackPhase.PlayingTurn) return MrJackActionResult.Fail("Ván đấu chưa bắt đầu hoặc đã kết thúc.");
+        if (state.PendingLewisLampToggle) return MrJackActionResult.Fail("Hãy bật/tắt 1 đèn đường (kỹ năng Lewis) hoặc bấm Bỏ qua trước!");
         var actor = state.Players.FirstOrDefault(p => p.Id == playerId);
         if (actor is null || actor.Side != state.ActiveTurnSide)
             return MrJackActionResult.Fail("Chưa tới lượt của bạn.");
@@ -277,6 +281,61 @@ public static class MrJackEngine
             return MrJackActionResult.Ok();
         }
 
+        if (ch.Id == "c2")
+        {
+            state.PendingLewisLampToggle = true;
+            AppendLog(state, $"💡 Kỹ năng Lewis: Hãy chạm 1 ô đèn đường (hoặc ô trống) để TẮT/BẬT đèn, hoặc bấm Bỏ qua!");
+            return MrJackActionResult.Ok();
+        }
+
+        AdvanceTurnOrRound(state, rng ?? Random.Shared);
+        return MrJackActionResult.Ok();
+    }
+
+    public static MrJackActionResult ToggleLamp(
+        MrJackRoomState state,
+        string playerId,
+        int row,
+        int col,
+        Random? rng = null)
+    {
+        if (state.Phase != MrJackPhase.PlayingTurn || !state.PendingLewisLampToggle)
+            return MrJackActionResult.Fail("Hiện không phải bước dùng kỹ năng đèn đường của Lewis.");
+        var actor = state.Players.FirstOrDefault(p => p.Id == playerId);
+        if (actor is null || actor.Side != state.ActiveTurnSide)
+            return MrJackActionResult.Fail("Chưa tới lượt của bạn.");
+        if (row < 0 || row >= MrJackRoomState.Rows || col < 0 || col >= MrJackRoomState.Cols)
+            return MrJackActionResult.Fail("Tọa độ ngoài bản đồ.");
+
+        var key = Key(row, col);
+        if (state.Buildings.Contains(key) || state.Subways.Contains(key) || state.Piers.Contains(key))
+            return MrJackActionResult.Fail("Không thể đặt/tắt đèn trên tòa nhà, tàu ngầm hoặc bến tàu.");
+
+        if (state.Lamps.Remove(key))
+        {
+            AppendLog(state, $"🌑 Lewis đã TẮT đèn đường tại ({row + 1},{col + 1})!");
+        }
+        else
+        {
+            state.Lamps.Add(key);
+            AppendLog(state, $"💡 Lewis đã BẬT đèn đường tại ({row + 1},{col + 1})!");
+        }
+
+        state.PendingLewisLampToggle = false;
+        AdvanceTurnOrRound(state, rng ?? Random.Shared);
+        return MrJackActionResult.Ok();
+    }
+
+    public static MrJackActionResult SkipLewisLamp(MrJackRoomState state, string playerId, Random? rng = null)
+    {
+        if (state.Phase != MrJackPhase.PlayingTurn || !state.PendingLewisLampToggle)
+            return MrJackActionResult.Fail("Hiện không có kỹ năng Lewis nào cần bỏ qua.");
+        var actor = state.Players.FirstOrDefault(p => p.Id == playerId);
+        if (actor is null || actor.Side != state.ActiveTurnSide)
+            return MrJackActionResult.Fail("Chưa tới lượt của bạn.");
+
+        state.PendingLewisLampToggle = false;
+        AppendLog(state, "💡 Lewis giữ nguyên hệ thống đèn đường.");
         AdvanceTurnOrRound(state, rng ?? Random.Shared);
         return MrJackActionResult.Ok();
     }
@@ -386,6 +445,16 @@ public static class MrJackEngine
         var bot = state.Players.FirstOrDefault(p => p.IsBot && p.Side == state.ActiveTurnSide);
         if (bot is null) return false;
 
+        if (state.PendingLewisLampToggle)
+        {
+            if (bot.Side == MrJackSide.MrJack && state.Lamps.Count > 0)
+            {
+                var lampParts = state.Lamps.First().Split(',');
+                return ToggleLamp(state, bot.Id, int.Parse(lampParts[0]), int.Parse(lampParts[1]), rng).IsOk;
+            }
+            return SkipLewisLamp(state, bot.Id, rng).IsOk;
+        }
+
         // If Detective Bot has narrowed down to 1 suspect, accuse immediately!
         if (bot.Side == MrJackSide.Detective)
         {
@@ -432,6 +501,7 @@ public static class MrJackEngine
             state.TurnInRound,
             state.ActiveTurnSide,
             state.Phase == MrJackPhase.PlayingTurn && viewer?.Side == state.ActiveTurnSide,
+            state.PendingLewisLampToggle,
             MrJackRoomState.Rows,
             MrJackRoomState.Cols,
             state.Buildings.ToList(),

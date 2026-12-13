@@ -18,6 +18,7 @@ public sealed class RaptorRoomManager
         public Dictionary<string, string> ReconnectTokens { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, HashSet<string>> PlayerConnections { get; } = new(StringComparer.Ordinal);
         public DateTimeOffset LastActivityUtc { get; set; } = DateTimeOffset.UtcNow;
+        public int BotLoopRunning;
     }
 
     private readonly IHubContext<RaptorHub> _hubContext;
@@ -147,22 +148,48 @@ public sealed class RaptorRoomManager
 
     private void TriggerBotLoopIfNeeded(string roomCode, RaptorRoomSession session)
     {
+        if (Interlocked.CompareExchange(ref session.BotLoopRunning, 1, 0) != 0) return;
         _ = Task.Run(async () =>
         {
-            for (var guard = 0; guard < 12; guard++)
+            try
             {
-                await Task.Delay(550);
-                await session.Lock.WaitAsync();
-                try
+                for (var guard = 0; guard < 12; guard++)
                 {
-                    if (!_rooms.ContainsKey(roomCode)) return;
-                    if (!RaptorEngine.StepOneBotAction(session.State)) return;
-                    session.LastActivityUtc = DateTimeOffset.UtcNow;
-                    await BroadcastStateLockedAsync(session);
+                    await Task.Delay(550);
+                    await session.Lock.WaitAsync();
+                    try
+                    {
+                        if (!_rooms.ContainsKey(roomCode)) return;
+                        if (!RaptorEngine.StepOneBotAction(session.State)) return;
+                        session.LastActivityUtc = DateTimeOffset.UtcNow;
+                        await BroadcastStateLockedAsync(session);
+                    }
+                    finally { session.Lock.Release(); }
                 }
-                finally { session.Lock.Release(); }
             }
+            finally { Volatile.Write(ref session.BotLoopRunning, 0); }
         });
+    }
+
+    public async Task<int> EvictIdleRoomsAsync(TimeSpan idleTimeout, CancellationToken ct = default)
+    {
+        var cutoff = DateTimeOffset.UtcNow - idleTimeout;
+        var evicted = 0;
+        foreach (var (code, session) in _rooms.ToArray())
+        {
+            ct.ThrowIfCancellationRequested();
+            if (session.LastActivityUtc > cutoff) continue;
+            await session.Lock.WaitAsync(ct);
+            try
+            {
+                if (session.LastActivityUtc <= cutoff && session.PlayerConnections.Values.All(s => s.Count == 0))
+                {
+                    if (_rooms.TryRemove(code, out _)) evicted++;
+                }
+            }
+            finally { session.Lock.Release(); }
+        }
+        return evicted;
     }
 
     private async Task BroadcastStateLockedAsync(RaptorRoomSession session)

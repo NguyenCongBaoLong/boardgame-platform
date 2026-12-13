@@ -65,6 +65,18 @@ export interface CatanPlayerPublicDto {
   hasLargestArmy: boolean;
 }
 
+export interface CatanTradeOffer {
+  id: string;
+  fromPlayerId: string;
+  fromPlayerName: string;
+  toPlayerId: string;
+  toPlayerName: string;
+  giveResource: CatanResource;
+  giveAmount: number;
+  wantResource: CatanResource;
+  wantAmount: number;
+}
+
 export interface CatanPlayerViewState {
   roomCode: string;
   phase: CatanPhase;
@@ -84,6 +96,8 @@ export interface CatanPlayerViewState {
   players: CatanPlayerPublicDto[];
   longestRoadPlayerId: string | null;
   largestArmyPlayerId: string | null;
+  pendingTrades: CatanTradeOffer[];
+  devCardPlayedThisTurn: boolean;
   winnerPlayerId: string | null;
   winSummary: string | null;
   actionLog: string[];

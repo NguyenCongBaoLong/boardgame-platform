@@ -33,6 +33,7 @@ export interface MrJackPlayerViewState {
   turnInRound: number;
   activeTurnSide: MrJackSide;
   isMyTurn: boolean;
+  pendingLewisLampToggle: boolean;
   rows: number;
   cols: number;
   buildings: string[];

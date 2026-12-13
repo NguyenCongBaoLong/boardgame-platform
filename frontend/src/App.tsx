@@ -566,6 +566,12 @@ export function App() {
           onMoveCharacter={async (cid, r, c) =>
             handleHubResult(await mrJackHubRef.current!.moveCharacter(cid, r, c))
           }
+          onToggleLamp={async (r, c) =>
+            handleHubResult(await mrJackHubRef.current!.toggleLamp(r, c))
+          }
+          onSkipLewisLamp={async () =>
+            handleHubResult(await mrJackHubRef.current!.skipLewisLamp())
+          }
           onAccuseCharacter={async (cid) =>
             handleHubResult(await mrJackHubRef.current!.accuseCharacter(cid))
           }
@@ -592,6 +598,15 @@ export function App() {
           onMoveRobber={async (hid) => handleHubResult(await catanHubRef.current!.moveRobber(hid))}
           onBankTrade={async (give, get) =>
             handleHubResult(await catanHubRef.current!.bankTrade(give, get))
+          }
+          onOfferTrade={async (toId, give, giveAmt, want, wantAmt) =>
+            handleHubResult(await catanHubRef.current!.offerTrade(toId, give, giveAmt, want, wantAmt))
+          }
+          onAcceptTrade={async (tradeId) =>
+            handleHubResult(await catanHubRef.current!.acceptTrade(tradeId))
+          }
+          onRejectTrade={async (tradeId) =>
+            handleHubResult(await catanHubRef.current!.rejectTrade(tradeId))
           }
           onBuyDevCard={async () => handleHubResult(await catanHubRef.current!.buyDevCard())}
           onPlayDevCard={async (kind, res) =>

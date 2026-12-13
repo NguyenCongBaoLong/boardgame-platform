@@ -56,6 +56,12 @@ export class MrJackHubClient {
   moveCharacter(charId: string, targetRow: number, targetCol: number) {
     return this.invoke('MoveCharacter', charId, targetRow, targetCol);
   }
+  toggleLamp(row: number, col: number) {
+    return this.invoke('ToggleLamp', row, col);
+  }
+  skipLewisLamp() {
+    return this.invoke('SkipLewisLamp');
+  }
   accuseCharacter(suspectCharId: string) {
     return this.invoke('AccuseCharacter', suspectCharId);
   }

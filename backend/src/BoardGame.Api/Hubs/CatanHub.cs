@@ -32,6 +32,15 @@ public sealed class CatanHub : Hub
     public Task<HubActionResult> BankTrade(CatanResource give, CatanResource receive) =>
         _roomManager.ExecuteCommandAsync(Context.ConnectionId, (s, pid) => CatanEngine.BankTrade(s, pid, give, receive));
 
+    public Task<HubActionResult> OfferTrade(string toPlayerId, CatanResource give, int giveAmt, CatanResource want, int wantAmt) =>
+        _roomManager.ExecuteCommandAsync(Context.ConnectionId, (s, pid) => CatanEngine.OfferTrade(s, pid, toPlayerId, give, giveAmt, want, wantAmt));
+
+    public Task<HubActionResult> AcceptTrade(string tradeId) =>
+        _roomManager.ExecuteCommandAsync(Context.ConnectionId, (s, pid) => CatanEngine.AcceptTrade(s, pid, tradeId));
+
+    public Task<HubActionResult> RejectTrade(string tradeId) =>
+        _roomManager.ExecuteCommandAsync(Context.ConnectionId, (s, pid) => CatanEngine.RejectTrade(s, pid, tradeId));
+
     public Task<HubActionResult> BuyDevCard() =>
         _roomManager.ExecuteCommandAsync(Context.ConnectionId, (s, pid) => CatanEngine.BuyDevCard(s, pid));
 

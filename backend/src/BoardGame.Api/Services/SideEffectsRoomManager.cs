@@ -340,6 +340,27 @@ public sealed class SideEffectsRoomManager
         }
     }
 
+    public async Task<int> EvictIdleRoomsAsync(TimeSpan idleTimeout, CancellationToken ct = default)
+    {
+        var cutoff = DateTimeOffset.UtcNow - idleTimeout;
+        var evicted = 0;
+        foreach (var (code, session) in _rooms.ToArray())
+        {
+            ct.ThrowIfCancellationRequested();
+            if (session.LastActivityUtc > cutoff) continue;
+            await session.Lock.WaitAsync(ct);
+            try
+            {
+                if (session.LastActivityUtc <= cutoff && session.PlayerConnections.Values.All(s => s.Count == 0))
+                {
+                    if (_rooms.TryRemove(code, out _)) evicted++;
+                }
+            }
+            finally { session.Lock.Release(); }
+        }
+        return evicted;
+    }
+
     private static string GenerateRoomCode()
     {
         Span<char> chars = stackalloc char[5];

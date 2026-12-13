@@ -8,6 +8,8 @@ interface MrJackTableProps {
   signalRConnected: boolean;
   errorMessage: string | null;
   onMoveCharacter: (charId: string, targetRow: number, targetCol: number) => Promise<void>;
+  onToggleLamp: (row: number, col: number) => Promise<void>;
+  onSkipLewisLamp: () => Promise<void>;
   onAccuseCharacter: (suspectCharId: string) => Promise<void>;
   onRestartGame: () => Promise<void>;
   onLeaveRoom: () => void;
@@ -18,6 +20,8 @@ export function MrJackTable({
   signalRConnected,
   errorMessage,
   onMoveCharacter,
+  onToggleLamp,
+  onSkipLewisLamp,
   onAccuseCharacter,
   onRestartGame,
   onLeaveRoom,
@@ -43,6 +47,12 @@ export function MrJackTable({
 
   const handleCellClick = (r: number, c: number) => {
     if (!state.isMyTurn) return;
+
+    if (state.pendingLewisLampToggle) {
+      void onToggleLamp(r, c);
+      return;
+    }
+
     const chHere = state.characters.find((x) => x.row === r && x.col === c);
 
     if (accuseMode && chHere && state.mySide === 'Detective') {
@@ -117,12 +127,23 @@ export function MrJackTable({
             <div className="mj-turn-row">
               <span>
                 {state.isMyTurn
-                  ? accuseMode
-                    ? '🎯 CHẾ ĐỘ KẾT TỘI: Chạm trực tiếp vào nhân vật nghi phạm trên bản đồ để bắt!'
-                    : '✨ Lượt của bạn! Chọn 1 nhân vật còn sáng bên dưới rồi chạm ô đích (hoặc đi tàu 🚇 → 🚇).'
+                  ? state.pendingLewisLampToggle
+                    ? '💡 KỸ NĂNG LEWIS: Chạm 1 ô đèn 💡 để TẮT hoặc 1 ô trống để BẬT đèn đường!'
+                    : accuseMode
+                      ? '🎯 CHẾ ĐỘ KẾT TỘI: Chạm trực tiếp vào nhân vật nghi phạm trên bản đồ để bắt!'
+                      : '✨ Lượt của bạn! Chọn 1 nhân vật còn sáng bên dưới rồi chạm ô đích (hoặc đi tàu 🚇 → 🚇).'
                   : `⏳ Đang chờ ${state.activeTurnSide === 'Detective' ? '🕵️ Thám Tử' : '🎩 Mr. Jack'} đi lượt...`}
               </span>
-              {state.isMyTurn && state.mySide === 'Detective' && (
+              {state.isMyTurn && state.pendingLewisLampToggle && (
+                <button
+                  type="button"
+                  className="mj-btn-ghost"
+                  onClick={() => void onSkipLewisLamp()}
+                >
+                  ⏭️ Bỏ qua đèn
+                </button>
+              )}
+              {state.isMyTurn && !state.pendingLewisLampToggle && state.mySide === 'Detective' && (
                 <button
                   type="button"
                   className={accuseMode ? 'mj-btn-ghost danger' : 'mj-btn-gold'}

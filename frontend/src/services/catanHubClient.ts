@@ -59,6 +59,11 @@ export class CatanHubClient {
   rollDice() { return this.invoke('RollDice'); }
   moveRobber(hexId: number) { return this.invoke('MoveRobber', hexId); }
   bankTrade(give: CatanResource, receive: CatanResource) { return this.invoke('BankTrade', give, receive); }
+  offerTrade(toPlayerId: string, give: CatanResource, giveAmt: number, want: CatanResource, wantAmt: number) {
+    return this.invoke('OfferTrade', toPlayerId, give, giveAmt, want, wantAmt);
+  }
+  acceptTrade(tradeId: string) { return this.invoke('AcceptTrade', tradeId); }
+  rejectTrade(tradeId: string) { return this.invoke('RejectTrade', tradeId); }
   buyDevCard() { return this.invoke('BuyDevCard'); }
   playDevCard(kind: CatanDevCardKind, chosenRes?: CatanResource | null) { return this.invoke('PlayDevCard', kind, chosenRes ?? null); }
   endTurn() { return this.invoke('EndTurn'); }

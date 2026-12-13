@@ -1,4 +1,5 @@
 using BoardGame.Engine;
+using BoardGame.Engine.Uno;
 using Xunit;
 
 namespace BoardGame.Engine.Tests;
@@ -118,5 +119,134 @@ public class NewFourGamesTests
         Assert.Equal(CatanPhase.RollDice, state.Phase);
         Assert.True(CatanEngine.RollDice(state, state.Players[0].Id, rng).IsOk);
         Assert.True(state.Phase is CatanPhase.MainTurn or CatanPhase.MoveRobber);
+    }
+
+    [Fact]
+    public void UnoNoMercy_NormalDrawHitting25Cards_EliminatesPlayer()
+    {
+        var engine = new UnoEngine();
+        var state = engine.CreateRoom("UN99", "p1", "Alice", "tok1");
+        Assert.True(engine.JoinRoom(state, "p2", "Bob", "tok2").Success);
+        Assert.True(engine.JoinRoom(state, "p3", "Carol", "tok3").Success);
+        Assert.True(engine.StartGame(state, "p1", ["uno-nomercy"]).Success);
+
+        var current = state.Players[state.CurrentTurnPlayerIndex];
+        while (current.Hand.Count < 24)
+        {
+            current.Hand.Add(new UnoCard($"extra-{current.Hand.Count}", UnoColor.Red, UnoCardValue.One));
+        }
+
+        Assert.True(engine.DrawCard(state, current.PlayerId).Success);
+        Assert.True(current.IsEliminated);
+    }
+
+    [Fact]
+    public void Catan_DevCardTurnLimits_PlayerTrading_AndLongestRoadRevocation_Work()
+    {
+        var rng = new Random(55);
+        var state = CatanEngine.CreateRoom("CT02", "p1", "Alice");
+        Assert.True(CatanEngine.AddPlayer(state, "p2", "Bob").IsOk);
+        Assert.True(CatanEngine.AddPlayer(state, "p3", "Carol").IsOk);
+        Assert.True(CatanEngine.StartGame(state, "p1", rng).IsOk);
+
+        // Jump into MainTurn for Alice
+        state.Phase = CatanPhase.MainTurn;
+        state.CurrentPlayerIndex = 0;
+        var alice = state.Players[0];
+        var bob = state.Players[1];
+
+        // 1. Dev card bought this turn cannot be played in same turn
+        state.DevDeck.Clear();
+        state.DevDeck.Add(CatanDevCardKind.YearOfPlenty);
+        alice.Resources[CatanResource.Sheep] = 2;
+        alice.Resources[CatanResource.Wheat] = 2;
+        alice.Resources[CatanResource.Ore] = 2;
+        Assert.True(CatanEngine.BuyDevCard(state, alice.Id).IsOk);
+        Assert.False(CatanEngine.PlayDevCard(state, alice.Id, CatanDevCardKind.YearOfPlenty, CatanResource.Wood).IsOk);
+
+        // End turn twice -> next turn Alice can play it, but only 1 per turn
+        alice.DevCards.Add(CatanDevCardKind.Monopoly); // pre-existing card
+        Assert.True(CatanEngine.EndTurn(state, alice.Id).IsOk);
+        state.Phase = CatanPhase.MainTurn;
+        state.CurrentPlayerIndex = 0;
+        Assert.True(CatanEngine.PlayDevCard(state, alice.Id, CatanDevCardKind.YearOfPlenty, CatanResource.Wood).IsOk);
+        Assert.False(CatanEngine.PlayDevCard(state, alice.Id, CatanDevCardKind.Monopoly, CatanResource.Wood).IsOk);
+
+        // 2. Player-to-Player Trade
+        alice.Resources[CatanResource.Wood] = 2;
+        bob.Resources[CatanResource.Brick] = 2;
+        Assert.True(CatanEngine.OfferTrade(state, alice.Id, bob.Id, CatanResource.Wood, 1, CatanResource.Brick, 1).IsOk);
+        Assert.Single(state.PendingTrades);
+        var tradeId = state.PendingTrades[0].Id;
+        Assert.True(CatanEngine.AcceptTrade(state, bob.Id, tradeId).IsOk);
+        Assert.Empty(state.PendingTrades);
+        Assert.Equal(1, alice.Resources[CatanResource.Wood]);
+        Assert.Equal(1, alice.Resources[CatanResource.Brick]);
+        Assert.Equal(1, bob.Resources[CatanResource.Wood]);
+        Assert.Equal(1, bob.Resources[CatanResource.Brick]);
+
+        // 3. Longest Road revocation when cut by opponent settlement
+        // Build a 5-edge chain for Alice
+        var chainVertices = new List<int> { 0 };
+        var chainEdges = new List<CatanEdge>();
+        for (var step = 0; step < 5; step++)
+        {
+            var lastV = chainVertices[^1];
+            var nextEdge = state.Edges.First(e =>
+                !chainEdges.Contains(e) &&
+                (e.VertexA == lastV || e.VertexB == lastV) &&
+                !chainVertices.Contains(e.VertexA == lastV ? e.VertexB : e.VertexA));
+            chainEdges.Add(nextEdge);
+            chainVertices.Add(nextEdge.VertexA == lastV ? nextEdge.VertexB : nextEdge.VertexA);
+        }
+        // Assign 4 edges directly, then place 5th via PlaceRoad to trigger RecalculateAwards
+        for (var i = 0; i < 4; i++) chainEdges[i].OwnerPlayerId = alice.Id;
+        alice.Resources[CatanResource.Wood] = 2;
+        alice.Resources[CatanResource.Brick] = 2;
+        Assert.True(CatanEngine.PlaceRoad(state, alice.Id, chainEdges[4].Id).IsOk);
+        Assert.Equal(alice.Id, state.LongestRoadPlayerId);
+        Assert.Equal(5, state.LongestRoadLength);
+
+        // Now Bob builds a settlement on the middle vertex (chainVertices[2]) cutting Alice's 5-road into 2 + 3!
+        state.CurrentPlayerIndex = 1;
+        // Give Bob an adjacent road to chainVertices[2] so PlaceSettlement is legal
+        var bobEdge = state.Edges.First(e =>
+            e.OwnerPlayerId is null && (e.VertexA == chainVertices[2] || e.VertexB == chainVertices[2]));
+        bobEdge.OwnerPlayerId = bob.Id;
+        bob.Resources[CatanResource.Wood] = 1;
+        bob.Resources[CatanResource.Brick] = 1;
+        bob.Resources[CatanResource.Sheep] = 1;
+        bob.Resources[CatanResource.Wheat] = 1;
+        Assert.True(CatanEngine.PlaceSettlement(state, bob.Id, chainVertices[2]).IsOk);
+        Assert.Null(state.LongestRoadPlayerId);
+        Assert.Equal(0, state.LongestRoadLength);
+    }
+
+    [Fact]
+    public void MrJack_LewisMoveTriggersLampToggle_AndTogglesStreetlamp()
+    {
+        var rng = new Random(77);
+        var state = MrJackEngine.CreateRoom("MJ02", "p1", "Alice");
+        Assert.True(MrJackEngine.AddPlayer(state, "p2", "Bob").IsOk);
+        Assert.True(MrJackEngine.StartGame(state, "p1", rng).IsOk);
+
+        // Ensure Lewis ("c2") is in the active round pool
+        if (!state.RoundCharPool.Contains("c2")) state.RoundCharPool[0] = "c2";
+        var activePlayer = state.Players.First(p => p.Side == state.ActiveTurnSide);
+        var lewis = state.Characters.First(c => c.Id == "c2");
+        var startTurn = state.TurnInRound;
+
+        // Move Lewis 1 step to an adjacent free cell
+        var targetCol = lewis.Col > 0 ? lewis.Col - 1 : lewis.Col + 1;
+        Assert.True(MrJackEngine.MoveCharacter(state, activePlayer.Id, "c2", lewis.Row, targetCol, rng).IsOk);
+        Assert.True(state.PendingLewisLampToggle);
+        Assert.Equal(startTurn, state.TurnInRound); // turn waits for lamp toggle
+
+        // Toggle off an existing lamp (1,4)
+        Assert.Contains("1,4", state.Lamps);
+        Assert.True(MrJackEngine.ToggleLamp(state, activePlayer.Id, 1, 4, rng).IsOk);
+        Assert.DoesNotContain("1,4", state.Lamps);
+        Assert.False(state.PendingLewisLampToggle);
+        Assert.Equal(startTurn + 1, state.TurnInRound);
     }
 }

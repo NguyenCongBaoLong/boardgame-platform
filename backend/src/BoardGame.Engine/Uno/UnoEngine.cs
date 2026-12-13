@@ -492,6 +492,13 @@ public sealed class UnoEngine
         player.Hand.Add(drawn);
         player.HasCalledUno = false;
 
+        if (CheckNoMercyElimination(state, player))
+        {
+            state.HasDrawnThisTurn = false;
+            BumpVersion(state);
+            return EngineResult.Ok();
+        }
+
         if (CanPlayCard(state, drawn))
         {
             state.HasDrawnThisTurn = true;
