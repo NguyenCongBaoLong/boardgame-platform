@@ -1,6 +1,11 @@
 .se-screen {
   min-height: 100vh;
-  background: radial-gradient(circle at top, #172a3a 0%, #0d1822 58%, #070d14 100%);
+  background:
+    radial-gradient(circle at 20% 10%, rgba(56, 189, 248, 0.12) 0%, transparent 45%),
+    linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+    radial-gradient(circle at top, #172a3a 0%, #0d1822 58%, #070d14 100%);
+  background-size: 100% 100%, 28px 28px, 28px 28px, 100% 100%;
   color: #f8fafc;
   padding: 12px;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -385,22 +390,36 @@
 }
 
 .se-hand-card {
+  position: relative;
+  overflow: hidden;
   text-align: left;
-  border-radius: 12px;
-  padding: 10px;
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  background: rgba(30, 41, 59, 0.9);
+  border-radius: 13px;
+  padding: 11px 11px 10px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  background: rgba(30, 41, 59, 0.92);
   color: #f8fafc;
   display: flex;
   flex-direction: column;
   gap: 6px;
   cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.14s ease;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.se-hand-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.55), transparent);
 }
 
 .se-hand-card:hover:not(:disabled) {
-  transform: translateY(-3px);
+  transform: translateY(-4px);
   border-color: #38bdf8;
+  box-shadow: 0 10px 22px rgba(14, 165, 233, 0.25);
 }
 
 .se-hand-card:disabled {

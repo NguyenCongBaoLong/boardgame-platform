@@ -8,7 +8,9 @@
   display: flex;
   justify-content: center;
   padding: 0.65rem 0.75rem 1rem;
-  background: radial-gradient(circle at top, #1e1b4b 0%, #090d1f 80%);
+  background:
+    radial-gradient(circle at 82% 10%, rgba(254, 240, 138, 0.16) 0%, transparent 28%),
+    radial-gradient(circle at top, #1e1b4b 0%, #090d1f 80%);
   color: #f8fafc;
 }
 
@@ -255,10 +257,12 @@
 }
 
 .nj-card {
+  position: relative;
+  overflow: hidden;
   width: 142px;
-  min-height: 172px;
+  min-height: 174px;
   border-radius: 14px;
-  border: 2.5px solid #475569;
+  border: 2.5px solid rgba(250, 204, 21, 0.35);
   background: #1e293b;
   color: #f8fafc;
   padding: 0.65rem;
@@ -268,7 +272,17 @@
   text-align: center;
   gap: 0.38rem;
   cursor: pointer;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   transition: transform 130ms ease, box-shadow 130ms ease;
+}
+
+.nj-card::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 9px;
+  border: 1px solid rgba(254, 240, 138, 0.22);
+  pointer-events: none;
 }
 
 .nj-card.is-playable {
