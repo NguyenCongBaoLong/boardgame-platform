@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384">
+  <defs>
+    <linearGradient id="dsky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="45%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="dune1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="55%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="dune2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fcd34d"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+  </defs>
+  <rect width="384" height="384" fill="url(#dsky)"/>
+  <!-- Warm sun glow -->
+  <circle cx="288" cy="86" r="46" fill="#fef3c7" opacity="0.72"/>
+  <circle cx="288" cy="86" r="28" fill="#fffbeb" opacity="0.92"/>
+  <!-- Far sand dunes -->
+  <path d="M0,185 Q95,120 198,175 T384,165 L384,384 L0,384 Z" fill="#d97706"/>
+  <!-- Mid rolling dune -->
+  <path d="M0,235 Q115,155 235,230 T384,215 L384,384 L0,384 Z" fill="url(#dune1)"/>
+  <!-- Wind ripples -->
+  <path d="M30,248 Q95,232 165,252" fill="none" stroke="#fef3c7" stroke-width="3" opacity="0.5"/>
+  <path d="M210,264 Q275,248 345,266" fill="none" stroke="#fef3c7" stroke-width="3" opacity="0.45"/>
+  <!-- Foreground dune -->
+  <path d="M0,300 Q150,245 275,305 T384,295 L384,384 L0,384 Z" fill="url(#dune2)"/>
+  <!-- Desert sandstone rocks & tiny cactus -->
+  <polygon points="72,308 102,262 146,274 162,316" fill="#9a3412"/>
+  <polygon points="102,262 128,270 116,312 72,308" fill="#c2410c"/>
+  <g fill="#15803d">
+    <rect x="278" y="258" width="12" height="46" rx="6"/>
+    <rect x="264" y="272" width="14" height="9" rx="4"/>
+    <rect x="264" y="262" width="9" height="18" rx="4"/>
+    <rect x="290" y="268" width="14" height="9" rx="4"/>
+    <rect x="295" y="256" width="9" height="20" rx="4"/>
+  </g>
+</svg>

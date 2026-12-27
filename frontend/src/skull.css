@@ -1,6 +1,8 @@
 .sk-screen {
   min-height: 100vh;
-  background: radial-gradient(circle at top, #3b1424 0%, #1d0c16 58%, #10070d 100%);
+  background:
+    radial-gradient(circle at top, rgba(24, 10, 20, 0.52) 0%, rgba(12, 6, 12, 0.84) 100%),
+    url('/assets/skull/bg.webp') center / cover fixed no-repeat;
   color: #fdf2f8;
   padding: 12px;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -289,14 +291,35 @@
 
 .sk-disc-btn {
   flex: 1;
-  min-width: 170px;
+  min-width: 185px;
   border: 2px solid transparent;
-  border-radius: 12px;
-  padding: 12px 16px;
-  font-size: 0.96rem;
+  border-radius: 14px;
+  padding: 8px 14px;
+  font-size: 0.94rem;
   font-weight: 900;
   color: #fff;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.sk-disc-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.48);
+}
+
+.sk-btn-disc-thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(253, 224, 71, 0.78);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  flex-shrink: 0;
 }
 
 .sk-disc-btn.flower {
@@ -489,48 +512,94 @@
 }
 
 .sk-coaster {
-  width: 48px;
-  height: 48px;
+  position: relative;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 1.35rem;
-  border: 2.5px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  border: 2.5px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55), inset 0 1px 2px rgba(255, 255, 255, 0.25);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sk-coaster-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sk-coaster-img.own-facedown {
+  opacity: 0.58;
+  filter: saturate(0.8);
+}
+
+.sk-coaster-back {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fcd34d;
+  font-size: 1.4rem;
+  background:
+    radial-gradient(circle at center, rgba(251, 191, 36, 0.26) 0%, transparent 52%),
+    repeating-conic-gradient(from 0deg, #311042 0deg 15deg, #1f0a2b 15deg 30deg);
 }
 
 .sk-coaster.facedown {
-  background: linear-gradient(135deg, #581c87, #3b0764);
-  border-color: rgba(216, 180, 254, 0.5);
+  border-color: rgba(251, 191, 36, 0.55);
 }
 
 .sk-coaster.revealed.is-flower {
-  background: linear-gradient(135deg, #ec4899, #9d174d);
-  border-color: #fbcfe8;
+  border-color: #fde047;
+  box-shadow: 0 0 14px rgba(236, 72, 153, 0.45), 0 6px 14px rgba(0, 0, 0, 0.55);
+  animation: skFlipIn 0.28s ease-out;
 }
 
 .sk-coaster.revealed.is-skull {
-  background: linear-gradient(135deg, #dc2626, #450a0a);
-  border-color: #fca5a5;
+  border-color: #f87171;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.65), 0 6px 14px rgba(0, 0, 0, 0.55);
+  animation: skFlipIn 0.28s ease-out;
 }
 
 .sk-coaster.pulse-flip {
   border-color: #4ade80;
-  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.45);
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.55), 0 8px 18px rgba(0, 0, 0, 0.5);
+  transform: scale(1.06);
 }
 
 .sk-peek-own {
+  position: relative;
+  width: 100%;
+  height: 100%;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  line-height: 1;
-  font-size: 1rem;
+  justify-content: center;
 }
 
-.sk-peek-own small {
-  font-size: 0.56rem;
-  opacity: 0.8;
+.sk-peek-badge {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.88);
+  color: #fde047;
+  border: 1px solid rgba(253, 224, 71, 0.65);
+  border-radius: 999px;
+  padding: 1px 6px;
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+@keyframes skFlipIn {
+  0% { transform: scaleX(0.15) scaleY(1.08); }
+  100% { transform: scaleX(1) scaleY(1); }
 }
 
 .sk-flip-cta {

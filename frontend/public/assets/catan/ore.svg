@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="55%" stop-color="#64748b"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="m1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="40%" stop-color="#64748b"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="m2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="50%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="ore" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+  </defs>
+  <rect width="384" height="384" fill="url(#sky)"/>
+  <!-- Far peaks -->
+  <polygon points="-20,280 95,95 210,280" fill="#475569"/>
+  <polygon points="160,290 285,82 410,290" fill="#334155"/>
+  <!-- Main central alpine peak -->
+  <polygon points="40,340 192,48 344,340" fill="url(#m1)"/>
+  <polygon points="192,48 250,340 344,340" fill="#1e293b" opacity="0.55"/>
+  <!-- Snow caps -->
+  <polygon points="192,48 152,126 180,115 196,134 214,114 234,128" fill="#f1f5f9"/>
+  <polygon points="285,82 258,136 282,126 308,138" fill="#e2e8f0" opacity="0.9"/>
+  <polygon points="95,95 72,140 94,132 115,142" fill="#e2e8f0" opacity="0.85"/>
+  <!-- Foreground crags -->
+  <polygon points="-20,384 115,195 255,384" fill="url(#m2)"/>
+  <polygon points="165,384 300,200 410,384" fill="#1e293b"/>
+  <!-- Glinting silver-blue ore veins -->
+  <polygon points="118,248 148,225 162,258 134,274" fill="url(#ore)" stroke="#bae6fd" stroke-width="2"/>
+  <polygon points="254,262 288,242 302,276 268,292" fill="url(#ore)" stroke="#bae6fd" stroke-width="2"/>
+  <polygon points="186,294 214,278 228,308 198,322" fill="url(#ore)" stroke="#e0f2fe" stroke-width="2"/>
+  <!-- Pine foothills -->
+  <g fill="#14532d" opacity="0.9">
+    <polygon points="35,384 52,326 69,384"/>
+    <polygon points="62,384 82,316 102,384"/>
+    <polygon points="300,384 322,322 344,384"/>
+    <polygon points="332,384 352,334 372,384"/>
+  </g>
+</svg>

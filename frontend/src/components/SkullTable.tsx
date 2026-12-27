@@ -98,7 +98,8 @@ export function SkullTable({
                     disabled={state.myFlowersInHand <= 0}
                     onClick={() => void onPlaceDisc('Flower')}
                   >
-                    🌸 Đặt Hoa Hồng ({state.myFlowersInHand})
+                    <img src="/assets/skull/flower.webp" alt="Hoa" className="sk-btn-disc-thumb" />
+                    <span>Đặt Hoa Hồng ({state.myFlowersInHand})</span>
                   </button>
                   <button
                     type="button"
@@ -106,7 +107,8 @@ export function SkullTable({
                     disabled={!state.myHasSkullInHand}
                     onClick={() => void onPlaceDisc('Skull')}
                   >
-                    💀 Đặt Đầu Lâu ({state.myHasSkullInHand ? 1 : 0})
+                    <img src="/assets/skull/skull.webp" alt="Đầu Lâu" className="sk-btn-disc-thumb" />
+                    <span>Đặt Đầu Lâu ({state.myHasSkullInHand ? 1 : 0})</span>
                   </button>
                 </div>
               ) : (
@@ -130,7 +132,8 @@ export function SkullTable({
                         disabled={state.myFlowersInHand <= 0}
                         onClick={() => void onPlaceDisc('Flower')}
                       >
-                        🌸 Úp thêm Hoa ({state.myFlowersInHand})
+                        <img src="/assets/skull/flower.webp" alt="Hoa" className="sk-btn-disc-thumb" />
+                        <span>Úp thêm Hoa ({state.myFlowersInHand})</span>
                       </button>
                       <button
                         type="button"
@@ -138,7 +141,8 @@ export function SkullTable({
                         disabled={!state.myHasSkullInHand}
                         onClick={() => void onPlaceDisc('Skull')}
                       >
-                        💀 Úp thêm Đầu Lâu ({state.myHasSkullInHand ? 1 : 0})
+                        <img src="/assets/skull/skull.webp" alt="Đầu Lâu" className="sk-btn-disc-thumb" />
+                        <span>Úp thêm Đầu Lâu ({state.myHasSkullInHand ? 1 : 0})</span>
                       </button>
                     </div>
                   )}
@@ -268,7 +272,8 @@ export function SkullTable({
                     disabled={state.myTotalFlowers <= 0}
                     onClick={() => void onChooseDiscToLose('Flower')}
                   >
-                    🌸 Bỏ 1 Hoa Hồng (còn {state.myTotalFlowers})
+                    <img src="/assets/skull/flower.webp" alt="Hoa" className="sk-btn-disc-thumb" />
+                    <span>Bỏ 1 Hoa Hồng (còn {state.myTotalFlowers})</span>
                   </button>
                   <button
                     type="button"
@@ -276,7 +281,8 @@ export function SkullTable({
                     disabled={!state.myHasTotalSkull}
                     onClick={() => void onChooseDiscToLose('Skull')}
                   >
-                    💀 Bỏ Đầu Lâu của bạn
+                    <img src="/assets/skull/skull.webp" alt="Đầu Lâu" className="sk-btn-disc-thumb" />
+                    <span>Bỏ Đầu Lâu của bạn</span>
                   </button>
                 </div>
               ) : (
@@ -396,14 +402,30 @@ export function SkullTable({
                             }
                           >
                             {slot.isRevealed ? (
-                              <span>{slot.type === 'Flower' ? '🌸' : '💀'}</span>
+                              <img
+                                src={
+                                  slot.type === 'Flower'
+                                    ? '/assets/skull/flower.webp'
+                                    : '/assets/skull/skull.webp'
+                                }
+                                alt={slot.type === 'Flower' ? 'Hoa Hồng' : 'Đầu Lâu'}
+                                className="sk-coaster-img"
+                              />
                             ) : slot.type ? (
                               <span className="sk-peek-own">
-                                {slot.type === 'Flower' ? '🌸' : '💀'}
-                                <small>Úp</small>
+                                <img
+                                  src={
+                                    slot.type === 'Flower'
+                                      ? '/assets/skull/flower.webp'
+                                      : '/assets/skull/skull.webp'
+                                  }
+                                  alt={slot.type === 'Flower' ? 'Hoa Hồng úp' : 'Đầu Lâu úp'}
+                                  className="sk-coaster-img own-facedown"
+                                />
+                                <small className="sk-peek-badge">ÚP</small>
                               </span>
                             ) : (
-                              <span>🎴</span>
+                              <span className="sk-coaster-back" aria-hidden="true">✦</span>
                             )}
                           </div>
                         );

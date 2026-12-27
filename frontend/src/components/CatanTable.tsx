@@ -55,6 +55,39 @@ function DieFace({ value }: { value: number }) {
   );
 }
 
+const CATAN_RES_ART: Record<CatanResource, string> = {
+  Wood: '/assets/catan/wood.webp',
+  Brick: '/assets/catan/brick.webp',
+  Sheep: '/assets/catan/sheep.webp',
+  Wheat: '/assets/catan/wheat.webp',
+  Ore: '/assets/catan/ore.svg',
+  Desert: '/assets/catan/desert.svg',
+};
+
+const CATAN_ALL_RES: CatanResource[] = ['Wood', 'Brick', 'Sheep', 'Wheat', 'Ore', 'Desert'];
+
+function pipDots(token: number): number {
+  switch (token) {
+    case 6:
+    case 8:
+      return 5;
+    case 5:
+    case 9:
+      return 4;
+    case 4:
+    case 10:
+      return 3;
+    case 3:
+    case 11:
+      return 2;
+    case 2:
+    case 12:
+      return 1;
+    default:
+      return 0;
+  }
+}
+
 const DEV_CARD_META: Record<CatanDevCardKind, { icon: string; title: string; desc: string; needsRes: boolean }> = {
   Knight: { icon: '⚔️', title: 'Hiệp Sĩ', desc: 'Dời Kẻ Cướp & cướp 1 lá (+1 Quân đội)', needsRes: false },
   YearOfPlenty: { icon: '🌾', title: 'Mùa Bội Thu', desc: 'Nhận ngay +2 tài nguyên tùy chọn', needsRes: true },
@@ -347,14 +380,39 @@ export function CatanTable({
         {/* Interactive 19-Hex Catan Island SVG */}
         <section className="ct-board-wrap">
           <svg viewBox="0 0 560 480" className="ct-svg">
-            {/* Ocean */}
-            <rect width="560" height="480" rx="22" fill="#0369a1" />
+            <defs>
+              <radialGradient id="ct-ocean-grad" cx="50%" cy="46%" r="62%">
+                <stop offset="0%" stopColor="#0284c7" />
+                <stop offset="65%" stopColor="#0369a1" />
+                <stop offset="100%" stopColor="#0c4a6e" />
+              </radialGradient>
+              {CATAN_ALL_RES.map((res) => (
+                <pattern
+                  key={res}
+                  id={`ct-hex-art-${res}`}
+                  patternContentUnits="objectBoundingBox"
+                  width="1"
+                  height="1"
+                >
+                  <image
+                    href={CATAN_RES_ART[res]}
+                    width="1"
+                    height="1"
+                    preserveAspectRatio="xMidYMid slice"
+                  />
+                </pattern>
+              ))}
+            </defs>
+
+            {/* Ocean with subtle sea rings */}
+            <rect width="560" height="480" rx="22" fill="url(#ct-ocean-grad)" />
+            <circle cx="280" cy="240" r="228" fill="none" stroke="rgba(186,230,253,0.16)" strokeWidth="2" strokeDasharray="8 10" />
 
             {/* 19 Terrain Hexes */}
             {state.hexes.map((h) => {
-              const meta = CATAN_RES_META[h.resource];
               const isRobber = h.id === state.robberHexId;
               const isHot = h.numberToken === 6 || h.numberToken === 8;
+              const dots = pipDots(h.numberToken);
               return (
                 <g
                   key={h.id}
@@ -363,25 +421,49 @@ export function CatanTable({
                     if (state.isMyTurn && state.phase === 'MoveRobber') void onMoveRobber(h.id);
                   }}
                 >
-                  <polygon points={hexPoints(h.x, h.y)} fill={meta.fill} stroke="#fef3c7" strokeWidth="2.5" />
-                  <text x={h.x} y={h.y - 12} textAnchor="middle" fontSize="18">{meta.emoji}</text>
+                  <polygon
+                    points={hexPoints(h.x, h.y)}
+                    fill={`url(#ct-hex-art-${h.resource})`}
+                    stroke="#fef3c7"
+                    strokeWidth="2.8"
+                  />
                   {h.numberToken > 0 && (
                     <>
-                      <circle cx={h.x} cy={h.y + 13} r="14" fill="#fef3c7" stroke="#292524" strokeWidth="1.8" />
+                      <circle
+                        cx={h.x}
+                        cy={h.y + 4}
+                        r="16.5"
+                        fill="rgba(254,249,195,0.95)"
+                        stroke={isHot ? '#b91c1c' : '#44403c'}
+                        strokeWidth={isHot ? '2.2' : '1.6'}
+                      />
                       <text
                         x={h.x}
-                        y={h.y + 18}
+                        y={h.y + 7}
                         textAnchor="middle"
-                        fontSize="13"
+                        fontSize="13.5"
                         fontWeight="900"
                         fill={isHot ? '#dc2626' : '#1c1917'}
                       >
                         {h.numberToken}
                       </text>
+                      <text
+                        x={h.x}
+                        y={h.y + 16}
+                        textAnchor="middle"
+                        fontSize="7"
+                        letterSpacing="0.8"
+                        fill={isHot ? '#dc2626' : '#44403c'}
+                      >
+                        {'•'.repeat(dots)}
+                      </text>
                     </>
                   )}
                   {isRobber && (
-                    <text x={h.x + 22} y={h.y + 6} textAnchor="middle" fontSize="20">🏴‍☠️</text>
+                    <g>
+                      <circle cx={h.x + 22} cy={h.y - 16} r="13" fill="rgba(15,23,42,0.85)" stroke="#f87171" strokeWidth="1.8" />
+                      <text x={h.x + 22} y={h.y - 11} textAnchor="middle" fontSize="15">🏴‍☠️</text>
+                    </g>
                   )}
                 </g>
               );
@@ -474,8 +556,10 @@ export function CatanTable({
                   style={{ '--res-color': meta.fill } as CSSProperties}
                 >
                   <span className="ct-res-badge">×{count}</span>
-                  <span className="ct-res-art">{meta.emoji}</span>
-                  <span className="ct-res-name">{meta.label}</span>
+                  <div className="ct-res-art-frame">
+                    <img src={CATAN_RES_ART[r]} alt={meta.label} className="ct-res-art-img" />
+                  </div>
+                  <span className="ct-res-name">{meta.emoji} {meta.label}</span>
                 </div>
               );
             })}
