@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300">
+  <defs>
+    <linearGradient id="ebg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#064e3b"/>
+      <stop offset="55%" stop-color="#15803d"/>
+      <stop offset="100%" stop-color="#052e16"/>
+    </linearGradient>
+    <linearGradient id="eg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#bbf7d0"/>
+      <stop offset="45%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#065f46"/>
+    </linearGradient>
+  </defs>
+  <rect width="420" height="300" fill="url(#ebg)"/>
+  <!-- Lush botanical arches -->
+  <path d="M0,300 L0,145 Q90,95 160,175 Q240,120 320,170 Q380,120 420,150 L420,300 Z" fill="#14532d" opacity="0.8"/>
+  <!-- Emerald crystal cluster -->
+  <polygon points="210,38 258,86 258,214 210,248 162,214 162,86" fill="url(#eg)" stroke="#dcfce7" stroke-width="2.5"/>
+  <polygon points="162,86 210,122 258,86 210,38" fill="#86efac" opacity="0.55"/>
+  <polygon points="124,132 156,158 148,236 112,226" fill="#059669" stroke="#a7f3d0" stroke-width="2"/>
+  <polygon points="296,126 322,154 312,232 278,224" fill="#047857" stroke="#a7f3d0" stroke-width="2"/>
+</svg>

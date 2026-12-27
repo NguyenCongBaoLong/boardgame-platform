@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300">
+  <defs>
+    <linearGradient id="sbg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="55%" stop-color="#1d4ed8"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="sg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#bae6fd"/>
+      <stop offset="45%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+  </defs>
+  <rect width="420" height="300" fill="url(#sbg)"/>
+  <path d="M0,185 Q105,155 210,182 T420,175 L420,300 L0,300 Z" fill="#0c4a6e"/>
+  <path d="M0,222 Q115,200 230,225 T420,215 L420,300 L0,300 Z" fill="#082f49"/>
+  <!-- Venetian sails silhouette -->
+  <polygon points="86,178 86,84 148,158" fill="#fef3c7" opacity="0.72"/>
+  <polygon points="312,174 312,96 364,158" fill="#fde68a" opacity="0.58"/>
+  <!-- Giant faceted sapphire cluster -->
+  <polygon points="210,48 264,116 244,218 176,218 156,116" fill="url(#sg)" stroke="#e0f2fe" stroke-width="2.5"/>
+  <polygon points="210,48 232,126 210,218 188,126" fill="#93c5fd" opacity="0.55"/>
+  <polygon points="156,116 264,116 210,148" fill="#ffffff" opacity="0.22"/>
+</svg>

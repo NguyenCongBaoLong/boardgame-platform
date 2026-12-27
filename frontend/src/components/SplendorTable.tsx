@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { RulesModal } from './RulesModal';
 import {
   ALL_GEMS,
@@ -13,6 +13,15 @@ import {
   type SplendorPlayerViewState,
 } from '../types/splendor';
 import '../splendor.css';
+
+const SPLENDOR_GEM_ART: Record<SplendorGem, string> = {
+  White: '/assets/splendor/diamond.webp',
+  Blue: '/assets/splendor/sapphire.svg',
+  Green: '/assets/splendor/emerald.svg',
+  Red: '/assets/splendor/ruby.svg',
+  Black: '/assets/splendor/onyx.svg',
+  Gold: '/assets/splendor/diamond.webp',
+};
 
 interface SplendorTableProps {
   state: SplendorPlayerViewState;
@@ -143,7 +152,8 @@ export function SplendorTable({
           <button
             key={c.id}
             type="button"
-            className={`sp-dev-card ${bonusMeta.colorClass}${slot.canAfford && canAct ? ' affordable' : ''}`}
+            className={`sp-dev-card has-art ${bonusMeta.colorClass}${slot.canAfford && canAct ? ' affordable' : ''}`}
+            style={{ '--card-art': `url('${SPLENDOR_GEM_ART[c.bonusGem]}')` } as CSSProperties}
             onClick={() =>
               setInspectedCard({ card: c, canAfford: slot.canAfford, fromReserved: false })
             }

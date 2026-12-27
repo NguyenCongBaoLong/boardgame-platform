@@ -4,8 +4,24 @@ import {
   AVALON_ROLE_META,
   getKnownTagLabel,
   type AvalonPlayerViewState,
+  type AvalonRole,
 } from '../types/avalon';
 import '../avalon.css';
+
+function getAvalonRoleArt(role: AvalonRole): string {
+  switch (role) {
+    case 'Merlin':
+      return '/assets/avalon/merlin.webp';
+    case 'Percival':
+    case 'LoyalServant':
+      return '/assets/avalon/knight.webp';
+    case 'Assassin':
+    case 'Oberon':
+      return '/assets/avalon/assassin.svg';
+    default:
+      return '/assets/avalon/morgana.svg';
+  }
+}
 
 interface AvalonTableProps {
   state: AvalonPlayerViewState;
@@ -168,18 +184,27 @@ export function AvalonTable({
         {roleMeta && (
           <section className={`av-identity-card ${roleMeta.alignment.toLowerCase()}`}>
             <div className="av-identity-top">
-              <div>
-                <span className="av-identity-eyebrow">VAI TRÒ BÍ MẬT CỦA BẠN</span>
-                {hideIdentity ? (
-                  <h2 className="av-identity-hidden">🔒 Đang ẩn vai trò (bấm Hiện để xem)</h2>
+              <div className="av-identity-lead">
+                {!hideIdentity && state.myRole ? (
+                  <div className={`av-role-portrait ${roleMeta.alignment.toLowerCase()}`}>
+                    <img src={getAvalonRoleArt(state.myRole)} alt={roleMeta.name} />
+                  </div>
                 ) : (
-                  <h2>
-                    {roleMeta.icon} {roleMeta.name}{' '}
-                    <span className={`av-align-badge ${roleMeta.alignment.toLowerCase()}`}>
-                      {roleMeta.alignment === 'Good' ? 'PHE THIỆN' : 'PHE ÁC'}
-                    </span>
-                  </h2>
+                  <div className="av-role-portrait locked" aria-hidden="true">🔒</div>
                 )}
+                <div>
+                  <span className="av-identity-eyebrow">VAI TRÒ BÍ MẬT CỦA BẠN</span>
+                  {hideIdentity ? (
+                    <h2 className="av-identity-hidden">🔒 Đang ẩn vai trò (bấm Hiện để xem)</h2>
+                  ) : (
+                    <h2>
+                      {roleMeta.icon} {roleMeta.name}{' '}
+                      <span className={`av-align-badge ${roleMeta.alignment.toLowerCase()}`}>
+                        {roleMeta.alignment === 'Good' ? 'PHE THIỆN' : 'PHE ÁC'}
+                      </span>
+                    </h2>
+                  )}
+                </div>
               </div>
               <button
                 type="button"

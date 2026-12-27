@@ -767,3 +767,47 @@
   font-size: 0.82rem;
   letter-spacing: 0.04em;
 }
+
+/* Framed Arthurian Role Portrait */
+.av-identity-lead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.av-role-portrait {
+  width: 74px;
+  height: 74px;
+  border-radius: 14px;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 2.5px solid #f5c65c;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  background: #0f172a;
+}
+
+.av-role-portrait.good {
+  border-color: #60a5fa;
+  box-shadow: 0 0 18px rgba(59, 130, 246, 0.35), 0 8px 18px rgba(0, 0, 0, 0.55);
+}
+
+.av-role-portrait.evil {
+  border-color: #f87171;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.38), 0 8px 18px rgba(0, 0, 0, 0.55);
+}
+
+.av-role-portrait.locked {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  border-color: rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.85);
+}
+
+.av-role-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
