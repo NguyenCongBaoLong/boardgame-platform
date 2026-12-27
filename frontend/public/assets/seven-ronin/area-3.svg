@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180">
+  <defs>
+    <linearGradient id="g3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#581c87"/>
+      <stop offset="60%" stop-color="#3b0764"/>
+      <stop offset="100%" stop-color="#1c1917"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="180" fill="url(#g3)"/>
+  <circle cx="180" cy="76" r="50" fill="#f472b6" opacity="0.22"/>
+  <!-- Pagoda Shrine -->
+  <polygon points="124,62 180,30 236,62" fill="#1c1917" stroke="#f472b6" stroke-width="2"/>
+  <polygon points="104,104 180,68 256,104" fill="#1c1917" stroke="#f472b6" stroke-width="2"/>
+  <rect x="144" y="104" width="72" height="62" fill="#4c1d95" stroke="#e9d5ff" stroke-width="1.5"/>
+  <circle cx="180" cy="134" r="12" fill="#fde047" opacity="0.88"/>
+</svg>

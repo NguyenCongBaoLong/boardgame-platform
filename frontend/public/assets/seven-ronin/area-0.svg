@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180">
+  <defs>
+    <linearGradient id="g0" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#991b1b"/>
+      <stop offset="60%" stop-color="#450a0a"/>
+      <stop offset="100%" stop-color="#1c1917"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="180" fill="url(#g0)"/>
+  <circle cx="180" cy="68" r="46" fill="#fde68a" opacity="0.85"/>
+  <!-- Torii Village Gate -->
+  <path d="M78,48 Q180,62 282,48 L274,64 Q180,74 86,64 Z" fill="#dc2626" stroke="#1c1917" stroke-width="3"/>
+  <rect x="98" y="76" width="164" height="11" fill="#b91c1c"/>
+  <rect x="122" y="60" width="16" height="112" fill="#991b1b" stroke="#1c1917" stroke-width="2"/>
+  <rect x="222" y="60" width="16" height="112" fill="#991b1b" stroke="#1c1917" stroke-width="2"/>
+  <path d="M0,158 Q180,142 360,158 L360,180 L0,180 Z" fill="#1c1917"/>
+</svg>

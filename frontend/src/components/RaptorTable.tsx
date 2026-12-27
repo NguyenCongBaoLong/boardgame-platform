@@ -232,11 +232,22 @@ export function RaptorTable({
                 <button
                   key={num}
                   type="button"
-                  className="rp-card"
+                  className={`rp-card ${state.mySide === 'Raptors' ? 'raptor-theme' : 'scientist-theme'}`}
                   disabled={state.phase !== 'ChoosingCards' || state.myChosenCard !== null}
                   onClick={() => void onChooseCard(num)}
                 >
-                  <strong className="rp-card-num">#{num}</strong>
+                  <div className="rp-card-art-wrap">
+                    <img
+                      src={
+                        state.mySide === 'Raptors'
+                          ? '/assets/raptor/raptor-card.svg'
+                          : '/assets/raptor/scientist-card.svg'
+                      }
+                      alt=""
+                      className="rp-card-art"
+                    />
+                    <strong className="rp-card-num">#{num}</strong>
+                  </div>
                   <span className="rp-card-desc">{getRaptorCardPower(state.mySide!, num)}</span>
                 </button>
               ))}

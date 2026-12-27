@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { SevenRoninPlayerViewState } from '../types/sevenRonin';
 import { RulesModal } from './RulesModal';
 import '../sevenRonin.css';
@@ -95,7 +95,11 @@ export function SevenRoninTable({
         {/* 6 Village Areas */}
         <section className="sr-areas-grid">
           {state.areas.map((area) => (
-            <div key={area.index} className={`sr-area-card${area.villagers <= 0 ? ' ruined' : ''}`}>
+            <div
+              key={area.index}
+              className={`sr-area-card has-art${area.villagers <= 0 ? ' ruined' : ''}`}
+              style={{ '--area-art': `url('/assets/seven-ronin/area-${area.index % 6}.svg')` } as CSSProperties}
+            >
               <div className="sr-area-head">
                 <strong>{area.icon} {area.name}</strong>
                 <span className="sr-villagers">👥 {area.villagers} dân</span>

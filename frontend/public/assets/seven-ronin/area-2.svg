@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180">
+  <defs>
+    <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="65%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="180" fill="url(#g2)"/>
+  <circle cx="88" cy="46" r="28" fill="#e2e8f0" opacity="0.8"/>
+  <!-- Tall Wooden Watchtower -->
+  <polygon points="128,60 180,26 232,60" fill="#0f172a" stroke="#f87171" stroke-width="2"/>
+  <rect x="148" y="60" width="64" height="32" fill="#475569"/>
+  <rect x="164" y="68" width="32" height="16" fill="#fde047" opacity="0.85"/>
+  <line x1="154" y1="92" x2="132" y2="176" stroke="#1e293b" stroke-width="8"/>
+  <line x1="206" y1="92" x2="228" y2="176" stroke="#1e293b" stroke-width="8"/>
+  <line x1="142" y1="130" x2="218" y2="130" stroke="#1e293b" stroke-width="6"/>
+</svg>

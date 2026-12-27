@@ -199,6 +199,12 @@ export function MrJackTable({
                 const isLamp = lamps.has(key);
                 const isSub = subways.has(key);
                 const isPier = piers.has(key);
+                const isLit =
+                  isLamp ||
+                  lamps.has(`${r - 1},${c}`) ||
+                  lamps.has(`${r + 1},${c}`) ||
+                  lamps.has(`${r},${c - 1}`) ||
+                  lamps.has(`${r},${c + 1}`);
                 const ch = state.characters.find((x) => x.row === r && x.col === c);
                 const isSelected = ch && ch.id === selectedCharId;
                 return (
@@ -207,6 +213,7 @@ export function MrJackTable({
                     type="button"
                     className={[
                       'mj-cell',
+                      isLit && !isBld ? 'lit' : '',
                       isBld ? 'building' : '',
                       isLamp ? 'lamp' : '',
                       isSub ? 'subway' : '',

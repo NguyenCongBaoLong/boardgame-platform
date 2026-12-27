@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180">
+  <defs>
+    <linearGradient id="g4" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7c2d12"/>
+      <stop offset="65%" stop-color="#431407"/>
+      <stop offset="100%" stop-color="#1c1917"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="180" fill="url(#g4)"/>
+  <!-- Peasant Village Houses -->
+  <polygon points="36,112 96,68 156,112" fill="#292524" stroke="#fdba74" stroke-width="2"/>
+  <rect x="52" y="112" width="88" height="54" fill="#78350f"/>
+  <rect x="84" y="124" width="24" height="22" fill="#fef08a" opacity="0.85"/>
+  <polygon points="184,106 254,56 324,106" fill="#292524" stroke="#fdba74" stroke-width="2"/>
+  <rect x="202" y="106" width="104" height="60" fill="#7c2d12"/>
+  <rect x="240" y="120" width="28" height="24" fill="#fde047" opacity="0.85"/>
+</svg>

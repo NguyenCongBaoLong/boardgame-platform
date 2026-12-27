@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#92400e"/>
+      <stop offset="65%" stop-color="#451a03"/>
+      <stop offset="100%" stop-color="#1c1917"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="180" fill="url(#g1)"/>
+  <circle cx="288" cy="48" r="30" fill="#fef3c7" opacity="0.75"/>
+  <!-- Wooden Granary -->
+  <polygon points="84,96 180,38 276,96" fill="#292524" stroke="#f59e0b" stroke-width="2.5"/>
+  <rect x="108" y="96" width="144" height="72" fill="#78350f" stroke="#1c1917" stroke-width="2"/>
+  <rect x="156" y="114" width="48" height="54" fill="#292524"/>
+  <!-- Rice sacks -->
+  <ellipse cx="84" cy="154" rx="22" ry="13" fill="#fde68a"/>
+  <ellipse cx="276" cy="154" rx="22" ry="13" fill="#fcd34d"/>
+</svg>
